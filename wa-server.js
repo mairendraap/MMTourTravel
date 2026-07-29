@@ -66,6 +66,30 @@ client.on('disconnected', (reason) => {
     client.initialize();
 });
 
+const path = require('path');
+const cleanLockFiles = (dir) => {
+    if (!fs.existsSync(dir)) return;
+    try {
+        const files = fs.readdirSync(dir);
+        for (const file of files) {
+            const fullPath = path.join(dir, file);
+            if (fs.statSync(fullPath).isDirectory()) {
+                cleanLockFiles(fullPath);
+            } else if (file === 'SingletonLock' || file === 'SingletonCookie' || file === 'SingletonSocket') {
+                try {
+                    fs.unlinkSync(fullPath);
+                    console.log(`WA-BOT: Deleted lock file: ${fullPath}`);
+                } catch (e) {
+                    console.error(`WA-BOT: Failed to delete lock file ${fullPath}:`, e.message);
+                }
+            }
+        }
+    } catch (err) {
+        console.error('WA-BOT: Error cleaning lock files:', err.message);
+    }
+};
+
+cleanLockFiles(path.join(__dirname, '.wwebjs_auth'));
 client.initialize();
 
 // API: Get Status
