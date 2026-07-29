@@ -34,7 +34,8 @@ RUN npm install
 # Copy application source code
 COPY . .
 
-# Build Next.js
+# Build Next.js with increased memory limit and standalone disabled
+ENV NODE_OPTIONS="--max-old-space-size=2048"
 RUN npm run build
 
 # Expose Next.js port and WA Server port
