@@ -230,8 +230,7 @@ export default function Home() {
           </button>
           <input 
             type="file" 
-            accept="image/*" 
-            capture="environment"
+            accept="image/*"
             className="hidden" 
             ref={fileInputRef}
             onChange={handleFileUpload}

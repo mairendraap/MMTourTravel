@@ -510,7 +510,6 @@ export default function NewOrderPage() {
             <input 
               type="file" 
               accept="image/*" 
-              capture="environment" 
               className="hidden" 
               id="camera-input-ktp"
               onChange={(e) => {
@@ -528,7 +527,6 @@ export default function NewOrderPage() {
             <input 
               type="file" 
               accept="image/*" 
-              capture="environment" 
               className="hidden" 
               id="camera-input-customer"
               onChange={(e) => {
@@ -708,7 +706,6 @@ export default function NewOrderPage() {
                     <input 
                       type="file" 
                       accept="image/*" 
-                      capture="environment" 
                       className="hidden" 
                       id="camera-input-transfer"
                       onChange={(e) => {
