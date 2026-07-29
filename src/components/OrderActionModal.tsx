@@ -420,27 +420,53 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
                 </select>
               </div>
               
-              <div className="mb-4">
-                {captureMode ? (
-                  <div className="space-y-4">
-                    <div className="relative rounded-lg overflow-hidden bg-black aspect-video flex items-center justify-center">
-                      <Webcam audio={false} ref={webcamRef} screenshotFormat="image/jpeg" className="w-full h-full object-cover" />
-                    </div>
-                    <div className="flex gap-2">
-                      <button onClick={capture} className="flex-1 bg-sky-600 hover:bg-sky-500 text-white py-2 rounded-lg font-medium shadow-sm">Ambil Foto</button>
-                      <button onClick={() => setCaptureMode(null)} className="flex-1 bg-white hover:bg-gray-50 text-gray-700 py-2 rounded-lg font-medium border border-gray-300">Batal</button>
-                    </div>
-                  </div>
-                ) : (
+                {/* Mobile Camera Fallback using native file input */}
+                <input 
+                  type="file" 
+                  accept="image/*" 
+                  capture="environment" 
+                  className="hidden" 
+                  id="camera-input-ktp"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) {
+                      const reader = new FileReader();
+                      reader.onloadend = () => {
+                        setPhotoKtp(reader.result as string);
+                        playShutter();
+                      };
+                      reader.readAsDataURL(file);
+                    }
+                  }}
+                />
+                <input 
+                  type="file" 
+                  accept="image/*" 
+                  capture="environment" 
+                  className="hidden" 
+                  id="camera-input-customer"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) {
+                      const reader = new FileReader();
+                      reader.onloadend = () => {
+                        setPhotoCustomer(reader.result as string);
+                        playShutter();
+                      };
+                      reader.readAsDataURL(file);
+                    }
+                  }}
+                />
+                <div className="mb-4">
                   <div className="grid grid-cols-2 gap-4">
-                    <div className={`border border-dashed rounded-lg p-3 flex flex-col items-center justify-center text-center gap-2 transition-colors cursor-pointer ${photoKtp ? 'border-green-300 bg-green-50' : 'border-sky-300 bg-white hover:bg-sky-100/50'}`} onClick={() => setCaptureMode('ktp')}>
+                    <div className={`border border-dashed rounded-lg p-3 flex flex-col items-center justify-center text-center gap-2 transition-colors cursor-pointer ${photoKtp ? 'border-green-300 bg-green-50' : 'border-sky-300 bg-white hover:bg-sky-100/50'}`} onClick={() => document.getElementById('camera-input-ktp')?.click()}>
                       {photoKtp ? (
                         <><img src={photoKtp} alt="KTP" className="h-16 w-full rounded object-cover shadow-sm border border-gray-200" /><span className="text-[10px] font-bold text-green-700 uppercase">KTP Siap</span></>
                       ) : (
                         <><ImageIcon className="w-6 h-6 text-sky-400" /><span className="text-xs font-medium text-sky-700">Ambil Foto KTP</span></>
                       )}
                     </div>
-                    <div className={`border border-dashed rounded-lg p-3 flex flex-col items-center justify-center text-center gap-2 transition-colors cursor-pointer ${photoCustomer ? 'border-green-300 bg-green-50' : 'border-sky-300 bg-white hover:bg-sky-100/50'}`} onClick={() => setCaptureMode('customer')}>
+                    <div className={`border border-dashed rounded-lg p-3 flex flex-col items-center justify-center text-center gap-2 transition-colors cursor-pointer ${photoCustomer ? 'border-green-300 bg-green-50' : 'border-sky-300 bg-white hover:bg-sky-100/50'}`} onClick={() => document.getElementById('camera-input-customer')?.click()}>
                       {photoCustomer ? (
                         <><img src={photoCustomer} alt="Customer" className="h-16 w-full rounded object-cover shadow-sm border border-gray-200" /><span className="text-[10px] font-bold text-green-700 uppercase">Wajah Siap</span></>
                       ) : (
@@ -448,8 +474,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
                       )}
                     </div>
                   </div>
-                )}
-              </div>
+                </div>
 
               <button 
                 onClick={handlePickup} 
@@ -620,25 +645,32 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
             {checkoutPaymentMethod === 'Transfer' && (
               <div className="mb-4">
                 <label className="block text-sm font-bold text-gray-700 mb-2">Bukti Pembayaran (Wajib)</label>
-                {captureMode === 'transfer' ? (
-                  <div className="space-y-4">
-                    <div className="relative rounded-lg overflow-hidden bg-black aspect-video flex items-center justify-center">
-                      <Webcam audio={false} ref={webcamRef} screenshotFormat="image/jpeg" className="w-full h-full object-cover" />
-                    </div>
-                    <div className="flex gap-2">
-                      <button onClick={capture} className="flex-1 bg-amber-600 hover:bg-amber-500 text-white py-2 rounded-lg font-medium shadow-sm">Ambil Foto</button>
-                      <button onClick={() => setCaptureMode(null)} className="flex-1 bg-white hover:bg-gray-50 text-gray-700 py-2 rounded-lg font-medium border border-gray-300">Batal</button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className={`border border-dashed rounded-lg p-4 flex flex-col items-center justify-center text-center gap-2 transition-colors cursor-pointer ${photoTransfer ? 'border-green-300 bg-green-50' : 'border-amber-300 bg-white hover:bg-amber-100/50'}`} onClick={() => setCaptureMode('transfer')}>
-                    {photoTransfer ? (
-                      <><img src={photoTransfer} alt="Transfer" className="h-24 w-full rounded object-contain shadow-sm border border-gray-200 bg-white" /><span className="text-[10px] font-bold text-green-700 uppercase mt-2">Foto Siap (Klik untuk ganti)</span></>
-                    ) : (
-                      <><Camera className="w-8 h-8 text-amber-400 mb-1" /><span className="text-sm font-medium text-amber-700">Ambil Foto Struk Transfer / Layar HP Pelanggan</span></>
-                    )}
-                  </div>
-                )}
+                {/* Mobile Camera Fallback using native file input */}
+                <input 
+                  type="file" 
+                  accept="image/*" 
+                  capture="environment" 
+                  className="hidden" 
+                  id="camera-input-transfer"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) {
+                      const reader = new FileReader();
+                      reader.onloadend = () => {
+                        setPhotoTransfer(reader.result as string);
+                        playBeep();
+                      };
+                      reader.readAsDataURL(file);
+                    }
+                  }}
+                />
+                <div className={`border border-dashed rounded-lg p-4 flex flex-col items-center justify-center text-center gap-2 transition-colors cursor-pointer ${photoTransfer ? 'border-green-300 bg-green-50' : 'border-amber-300 bg-white hover:bg-amber-100/50'}`} onClick={() => document.getElementById('camera-input-transfer')?.click()}>
+                  {photoTransfer ? (
+                    <><img src={photoTransfer} alt="Transfer" className="h-24 w-full rounded object-contain shadow-sm border border-gray-200 bg-white" /><span className="text-[10px] font-bold text-green-700 uppercase mt-2">Foto Siap (Klik untuk ganti)</span></>
+                  ) : (
+                    <><Camera className="w-8 h-8 text-amber-400 mb-1" /><span className="text-sm font-medium text-amber-700">Ambil Foto Struk Transfer / Layar HP Pelanggan</span></>
+                  )}
+                </div>
               </div>
             )}
             
