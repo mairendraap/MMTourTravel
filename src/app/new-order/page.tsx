@@ -506,20 +506,18 @@ export default function NewOrderPage() {
 
           <div className="bg-white rounded-xl p-6 border border-gray-200 shadow-sm">
             <h2 className="text-lg font-semibold text-gray-900 mb-4 border-b border-gray-100 pb-2">Verifikasi Identitas</h2>
-            {/* Mobile Camera Fallback using native file input */}
+            {/* KTP Inputs */}
             <input 
               type="file" 
               accept="image/*" 
+              capture="environment"
               className="hidden" 
               id="camera-input-ktp"
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 if (file) {
                   const reader = new FileReader();
-                  reader.onloadend = () => {
-                    setPhotoKtp(reader.result as string);
-                    playShutter();
-                  };
+                  reader.onloadend = () => { setPhotoKtp(reader.result as string); playShutter(); };
                   reader.readAsDataURL(file);
                 }
               }}
@@ -528,25 +526,64 @@ export default function NewOrderPage() {
               type="file" 
               accept="image/*" 
               className="hidden" 
+              id="gallery-input-ktp"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) {
+                  const reader = new FileReader();
+                  reader.onloadend = () => { setPhotoKtp(reader.result as string); playShutter(); };
+                  reader.readAsDataURL(file);
+                }
+              }}
+            />
+            {/* Customer Inputs */}
+            <input 
+              type="file" 
+              accept="image/*" 
+              capture="environment"
+              className="hidden" 
               id="camera-input-customer"
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 if (file) {
                   const reader = new FileReader();
-                  reader.onloadend = () => {
-                    setPhotoCustomer(reader.result as string);
-                    playShutter();
-                  };
+                  reader.onloadend = () => { setPhotoCustomer(reader.result as string); playShutter(); };
+                  reader.readAsDataURL(file);
+                }
+              }}
+            />
+            <input 
+              type="file" 
+              accept="image/*" 
+              className="hidden" 
+              id="gallery-input-customer"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) {
+                  const reader = new FileReader();
+                  reader.onloadend = () => { setPhotoCustomer(reader.result as string); playShutter(); };
                   reader.readAsDataURL(file);
                 }
               }}
             />
             <div className="grid grid-cols-2 gap-4">
-              <div className="border border-gray-300 border-dashed rounded-lg p-4 flex flex-col items-center justify-center text-center gap-2 hover:bg-gray-50 transition-colors cursor-pointer bg-gray-50/50" onClick={() => document.getElementById('camera-input-ktp')?.click()}>
-                {photoKtp ? <img src={photoKtp} alt="KTP" className="h-24 w-full rounded object-cover shadow-sm border border-gray-200" /> : <><ImageIcon className="w-8 h-8 text-gray-400" /><span className="text-sm font-medium text-gray-600">Foto KTP/ID</span></>}
+              <div className="flex flex-col gap-2">
+                <div className="border border-gray-300 border-dashed rounded-lg p-4 flex flex-col items-center justify-center text-center gap-2 bg-gray-50/50">
+                  {photoKtp ? <img src={photoKtp} alt="KTP" className="h-24 w-full rounded object-cover shadow-sm border border-gray-200" /> : <><ImageIcon className="w-8 h-8 text-gray-400" /><span className="text-sm font-medium text-gray-600">Foto KTP/ID</span></>}
+                </div>
+                <div className="flex gap-1">
+                   <button onClick={() => document.getElementById('camera-input-ktp')?.click()} className="flex-1 text-[10px] bg-sky-100 text-sky-700 py-2 rounded hover:bg-sky-200 font-medium flex items-center justify-center gap-1"><Camera className="w-3 h-3"/> Kamera</button>
+                   <button onClick={() => document.getElementById('gallery-input-ktp')?.click()} className="flex-1 text-[10px] bg-gray-100 text-gray-700 py-2 rounded hover:bg-gray-200 font-medium flex items-center justify-center gap-1"><ImageIcon className="w-3 h-3"/> Galeri</button>
+                </div>
               </div>
-              <div className="border border-gray-300 border-dashed rounded-lg p-4 flex flex-col items-center justify-center text-center gap-2 hover:bg-gray-50 transition-colors cursor-pointer bg-gray-50/50" onClick={() => document.getElementById('camera-input-customer')?.click()}>
-                {photoCustomer ? <img src={photoCustomer} alt="Customer" className="h-24 w-full rounded object-cover shadow-sm border border-gray-200" /> : <><Camera className="w-8 h-8 text-gray-400" /><span className="text-sm font-medium text-gray-600">Foto Wajah</span></>}
+              <div className="flex flex-col gap-2">
+                <div className="border border-gray-300 border-dashed rounded-lg p-4 flex flex-col items-center justify-center text-center gap-2 bg-gray-50/50">
+                  {photoCustomer ? <img src={photoCustomer} alt="Customer" className="h-24 w-full rounded object-cover shadow-sm border border-gray-200" /> : <><Camera className="w-8 h-8 text-gray-400" /><span className="text-sm font-medium text-gray-600">Foto Wajah</span></>}
+                </div>
+                <div className="flex gap-1">
+                   <button onClick={() => document.getElementById('camera-input-customer')?.click()} className="flex-1 text-[10px] bg-sky-100 text-sky-700 py-2 rounded hover:bg-sky-200 font-medium flex items-center justify-center gap-1"><Camera className="w-3 h-3"/> Kamera</button>
+                   <button onClick={() => document.getElementById('gallery-input-customer')?.click()} className="flex-1 text-[10px] bg-gray-100 text-gray-700 py-2 rounded hover:bg-gray-200 font-medium flex items-center justify-center gap-1"><ImageIcon className="w-3 h-3"/> Galeri</button>
+                </div>
               </div>
             </div>
             <p className="text-xs text-gray-500 mt-4 text-center">Jika status pesanan adalah Booking (diambil nanti), foto boleh dikosongkan terlebih dahulu dan difoto saat pelanggan mengambil alat.</p>
@@ -558,7 +595,7 @@ export default function NewOrderPage() {
           <div className="flex flex-col sm:flex-row sm:justify-between sm:items-end gap-3 mb-4 border-b border-gray-100 pb-3">
             <h2 className="text-lg font-semibold text-gray-900 shrink-0">Daftar Sewa</h2>
             <div className="flex gap-2 w-full sm:w-auto overflow-hidden">
-              <select value="" onChange={addCatalogItem} disabled={isLoadingCatalog} className="flex-1 min-w-0 bg-white border border-gray-300 rounded-lg px-3 py-1.5 text-sm text-gray-700 focus:outline-none focus:border-sky-500 disabled:opacity-50 truncate">
+              <select value="" onChange={addCatalogItem} disabled={isLoadingCatalog} className="flex-1 min-w-0 max-w-[60vw] sm:max-w-none bg-white border border-gray-300 rounded-lg px-3 py-1.5 text-sm text-gray-700 focus:outline-none focus:border-sky-500 disabled:opacity-50 text-ellipsis overflow-hidden whitespace-nowrap">
                 <option value="" disabled>{isLoadingCatalog ? 'Memuat Katalog...' : '+ Dari Katalog'}</option>
                 {catalog.map(cat => <option key={cat.id} value={cat.id}>{cat.name} (Rp {cat.pricePerDay.toLocaleString('id-ID')})</option>)}
               </select>
@@ -702,30 +739,47 @@ export default function NewOrderPage() {
                 {customerInfo.paymentMethod === 'Transfer' && (
                   <div className="mb-4">
                     <label className="block text-sm font-bold text-gray-700 mb-2">Bukti Pembayaran (Wajib)</label>
-                    {/* Mobile Camera Fallback using native file input */}
                     <input 
                       type="file" 
                       accept="image/*" 
+                      capture="environment"
                       className="hidden" 
                       id="camera-input-transfer"
                       onChange={(e) => {
                         const file = e.target.files?.[0];
                         if (file) {
                           const reader = new FileReader();
-                          reader.onloadend = () => {
-                            setPhotoTransfer(reader.result as string);
-                            playBeep();
-                          };
+                          reader.onloadend = () => { setPhotoTransfer(reader.result as string); playBeep(); };
                           reader.readAsDataURL(file);
                         }
                       }}
                     />
-                    <div className={`border border-dashed rounded-lg p-4 flex flex-col items-center justify-center text-center gap-2 transition-colors cursor-pointer ${photoTransfer ? 'border-green-300 bg-green-50' : 'border-sky-300 bg-white hover:bg-sky-100/50'}`} onClick={() => document.getElementById('camera-input-transfer')?.click()}>
-                      {photoTransfer ? (
-                        <><img src={photoTransfer} alt="Transfer" className="h-24 w-full rounded object-contain shadow-sm border border-gray-200 bg-white" /><span className="text-[10px] font-bold text-green-700 uppercase mt-2">Foto Siap (Klik untuk ganti)</span></>
-                      ) : (
-                        <><Camera className="w-8 h-8 text-sky-400 mb-1" /><span className="text-sm font-medium text-sky-700">Ambil Foto Struk Transfer / Layar HP Pelanggan</span></>
-                      )}
+                    <input 
+                      type="file" 
+                      accept="image/*" 
+                      className="hidden" 
+                      id="gallery-input-transfer"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) {
+                          const reader = new FileReader();
+                          reader.onloadend = () => { setPhotoTransfer(reader.result as string); playBeep(); };
+                          reader.readAsDataURL(file);
+                        }
+                      }}
+                    />
+                    <div className="flex flex-col gap-2">
+                      <div className={`border border-dashed rounded-lg p-4 flex flex-col items-center justify-center text-center gap-2 transition-colors ${photoTransfer ? 'border-green-300 bg-green-50' : 'border-sky-300 bg-white'}`}>
+                        {photoTransfer ? (
+                          <><img src={photoTransfer} alt="Transfer" className="h-24 w-full rounded object-contain shadow-sm border border-gray-200 bg-white" /><span className="text-[10px] font-bold text-green-700 uppercase mt-2">Foto Siap</span></>
+                        ) : (
+                          <><Camera className="w-8 h-8 text-sky-400 mb-1" /><span className="text-sm font-medium text-sky-700">Bukti Pembayaran / Transfer</span></>
+                        )}
+                      </div>
+                      <div className="flex gap-2">
+                         <button onClick={() => document.getElementById('camera-input-transfer')?.click()} className="flex-1 text-sm bg-sky-100 text-sky-700 py-2 rounded-lg hover:bg-sky-200 font-medium flex items-center justify-center gap-2"><Camera className="w-4 h-4"/> Buka Kamera</button>
+                         <button onClick={() => document.getElementById('gallery-input-transfer')?.click()} className="flex-1 text-sm bg-gray-100 text-gray-700 py-2 rounded-lg hover:bg-gray-200 font-medium flex items-center justify-center gap-2"><ImageIcon className="w-4 h-4"/> Pilih Galeri</button>
+                      </div>
                     </div>
                   </div>
                 )}
