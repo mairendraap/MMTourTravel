@@ -1,0 +1,50 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: var(--font-inter);
+  --color-primary: #0ea5e9; /* Sky Blue */
+  --color-primary-hover: #0284c7;
+  --color-background: #f3f2ef; /* LinkedIn-like background */
+  --color-surface: #ffffff;
+  --color-text-main: #191919;
+  --color-text-muted: #666666;
+  --color-border: #e0e0e0;
+}
+
+:root {
+  --background: #f3f2ef;
+  --foreground: #191919;
+}
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-inter), sans-serif;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--background);
+}
+
+::-webkit-scrollbar-thumb {
+  background: #c1c1c1;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #a8a8a8;
+}
+
+/* Clean UI Cards */
+.clean-card {
+  background: #ffffff;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px rgba(0,0,0,0.02);
+}

@@ -1,0 +1,145 @@
+import { NextResponse } from 'next/server';
+import { google } from 'googleapis';
+import path from 'path';
+
+export async function POST(request: Request) {
+  try {
+    let { orderId, transType, paymentMethod, nominalPaid, customerName, photoProofUrl } = await request.json();
+    if (!orderId) {
+      return NextResponse.json({ success: false, error: 'Order ID is required' }, { status: 400 });
+    }
+
+    const saveImageLocally = async (base64Image: string, fileName: string) => {
+      try {
+        const base64Data = base64Image.replace(/^data:image\/\w+;base64,/, '');
+        const buffer = Buffer.from(base64Data, 'base64');
+        const fs = require('fs');
+        const path = require('path');
+        
+        const uploadsDir = path.join(process.cwd(), 'public', 'uploads');
+        if (!fs.existsSync(uploadsDir)) {
+          fs.mkdirSync(uploadsDir, { recursive: true });
+        }
+        
+        const filePath = path.join(uploadsDir, fileName);
+        fs.writeFileSync(filePath, buffer);
+        
+        return `/uploads/${fileName}`;
+      } catch (e) {
+        console.error('Save local error:', e);
+        return 'Gagal Upload';
+      }
+    };
+
+    if (photoProofUrl && photoProofUrl.startsWith('data:image')) {
+      photoProofUrl = await saveImageLocally(photoProofUrl, `TRANSFER_COMPLETE_${orderId}.jpg`) || 'Gagal Upload';
+    }
+
+    const SPREADSHEET_ID = '1fOiFNf62ujrr34y0uftMa-V69QvntSSh_lAtntUyTs4';
+    const CREDENTIALS_PATH = path.join(process.cwd(), 'skyrent-dashboard-22f942009b59.json');
+
+    const auth = new google.auth.GoogleAuth({
+      keyFile: CREDENTIALS_PATH,
+      scopes: ['https://www.googleapis.com/auth/spreadsheets'],
+    });
+
+    const sheets = google.sheets({ version: 'v4', auth });
+
+    // Fetch Orders, Schedule, and Catalog to find rows to update
+    const [ordersRes, scheduleRes, catalogRes] = await Promise.all([
+      sheets.spreadsheets.values.get({ spreadsheetId: SPREADSHEET_ID, range: 'Orders!A:J' }),
+      sheets.spreadsheets.values.get({ spreadsheetId: SPREADSHEET_ID, range: 'Schedule!A:F' }),
+      sheets.spreadsheets.values.get({ spreadsheetId: SPREADSHEET_ID, range: 'Catalog!A:E' })
+    ]);
+
+    const orderRows = ordersRes.data.values || [];
+    const scheduleRows = scheduleRes.data.values || [];
+    const catalogRows = catalogRes.data.values || [];
+
+    // Find Order Row
+    const orderIndex = orderRows.findIndex(row => row[0] === orderId);
+    if (orderIndex === -1) {
+      return NextResponse.json({ success: false, error: 'Order not found' }, { status: 404 });
+    }
+    const orderRowNumber = orderIndex + 1; // 1-indexed for Sheets
+
+    // Find Schedule Rows matching this orderId
+    const scheduleRowUpdates: any[] = [];
+    const catalogItemIdsToFree: string[] = [];
+    
+    scheduleRows.forEach((row, idx) => {
+      if (row[2] === orderId) { // Column C is Order_ID
+        scheduleRowUpdates.push({
+          range: `Schedule!F${idx + 1}`, // Column F is Status
+          values: [['Selesai']]
+        });
+        if (row[1] && row[1] !== 'CUSTOM') { // Column B is Item_ID
+          catalogItemIdsToFree.push(row[1]);
+        }
+      }
+    });
+
+    // Find Catalog Rows to free
+    const catalogRowUpdates: any[] = [];
+    catalogItemIdsToFree.forEach(catId => {
+      const catIdx = catalogRows.findIndex(row => row[0] === catId);
+      if (catIdx !== -1) {
+        catalogRowUpdates.push({
+          range: `Catalog!E${catIdx + 1}`, // Column E is Stok_Tersedia / Status
+          values: [['Tersedia']]
+        });
+      }
+    });
+
+    // Batch Update Orders and Catalog
+    const data = [
+      { range: `Orders!I${orderRowNumber}`, values: [['Selesai']] }, // Column I is Status
+      { range: `Orders!M${orderRowNumber}`, values: [['Lunas']] },   // Column M is Payment Status
+      ...scheduleRowUpdates,
+      ...catalogRowUpdates
+    ];
+
+    await sheets.spreadsheets.values.batchUpdate({
+      spreadsheetId: SPREADSHEET_ID,
+      requestBody: {
+        valueInputOption: 'USER_ENTERED',
+        data: data
+      }
+    });
+
+    // Log to Cashflow if there's payment
+    if (nominalPaid > 0) {
+      const now = new Date(new Date().toLocaleString("en-US", {timeZone: "Asia/Jakarta"}));
+      const dateStr = now.toISOString().split('T')[0];
+      const timeStr = now.toTimeString().split(' ')[0];
+
+      await sheets.spreadsheets.values.append({
+        spreadsheetId: SPREADSHEET_ID,
+        range: 'Cashflow!A:A',
+        valueInputOption: 'USER_ENTERED',
+        insertDataOption: 'INSERT_ROWS',
+        requestBody: {
+          values: [
+            [
+              dateStr,
+              timeStr,
+              orderId,
+              customerName || 'Customer',
+              transType || 'Pelunasan',
+              paymentMethod || 'Cash',
+              nominalPaid,
+              photoProofUrl || ''
+            ]
+          ]
+        }
+      });
+    }
+
+
+
+    return NextResponse.json({ success: true, message: 'Order marked as Selesai' });
+  } catch (error: any) {
+    console.error('Error completing order:', error);
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  }
+}

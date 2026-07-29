@@ -1,0 +1,193 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { Wallet, TrendingUp, CreditCard, Banknote, RefreshCcw, Search, Filter } from 'lucide-react';
+
+type Transaction = {
+  date: string;
+  time: string;
+  orderId: string;
+  customerName: string;
+  type: string;
+  paymentMethod: string;
+  amount: number;
+  proofUrl: string | null;
+};
+
+export default function FinancePage() {
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [filterMethod, setFilterMethod] = useState('Semua');
+
+  const fetchFinance = async () => {
+    setIsLoading(true);
+    try {
+      const res = await fetch('/api/finance');
+      const result = await res.json();
+      if (result.success) {
+        setTransactions(result.data);
+      }
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchFinance();
+  }, []);
+
+  const filteredData = transactions.filter(t => {
+    const matchSearch = t.customerName.toLowerCase().includes(searchTerm.toLowerCase()) || t.orderId.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchMethod = filterMethod === 'Semua' || t.paymentMethod === filterMethod;
+    return matchSearch && matchMethod;
+  });
+
+  const totalIncome = filteredData.reduce((acc, curr) => acc + curr.amount, 0);
+  const cashIncome = transactions.filter(t => t.paymentMethod === 'Cash').reduce((acc, curr) => acc + curr.amount, 0);
+  const transferIncome = transactions.filter(t => t.paymentMethod === 'Transfer').reduce((acc, curr) => acc + curr.amount, 0);
+  const qrisIncome = transactions.filter(t => t.paymentMethod === 'QRIS').reduce((acc, curr) => acc + curr.amount, 0);
+
+  return (
+    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-10">
+      <header className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">Rekap Keuangan</h1>
+          <p className="text-gray-500 text-sm mt-1">Laporan arus kas masuk dari seluruh transaksi penyewaan.</p>
+        </div>
+        <button onClick={fetchFinance} disabled={isLoading} className="flex items-center gap-2 bg-sky-50 text-sky-700 px-4 py-2 rounded-lg font-medium hover:bg-sky-100 transition-colors">
+          <RefreshCcw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
+          Refresh
+        </button>
+      </header>
+
+      {/* Summary Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm flex flex-col justify-between relative overflow-hidden">
+          <div className="absolute top-0 right-0 p-4 opacity-10"><Wallet className="w-16 h-16" /></div>
+          <div>
+            <p className="text-sm font-medium text-gray-500">Total Pendapatan</p>
+            <h3 className="text-2xl font-bold text-gray-900 mt-1">Rp {totalIncome.toLocaleString('id-ID')}</h3>
+          </div>
+          <div className="mt-4 pt-4 border-t border-gray-100 text-xs text-sky-600 font-medium flex items-center gap-1">
+            <TrendingUp className="w-3 h-3" /> Akumulasi Seluruh Metode
+          </div>
+        </div>
+        
+        <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm flex flex-col justify-between">
+          <div className="flex justify-between items-start mb-2">
+            <p className="text-sm font-medium text-gray-500">Pemasukan Cash</p>
+            <div className="bg-emerald-100 p-2 rounded-lg text-emerald-600"><Banknote className="w-5 h-5" /></div>
+          </div>
+          <h3 className="text-xl font-bold text-gray-900">Rp {cashIncome.toLocaleString('id-ID')}</h3>
+        </div>
+
+        <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm flex flex-col justify-between">
+          <div className="flex justify-between items-start mb-2">
+            <p className="text-sm font-medium text-gray-500">Pemasukan Transfer</p>
+            <div className="bg-blue-100 p-2 rounded-lg text-blue-600"><CreditCard className="w-5 h-5" /></div>
+          </div>
+          <h3 className="text-xl font-bold text-gray-900">Rp {transferIncome.toLocaleString('id-ID')}</h3>
+        </div>
+
+        <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm flex flex-col justify-between">
+          <div className="flex justify-between items-start mb-2">
+            <p className="text-sm font-medium text-gray-500">Pemasukan QRIS</p>
+            <div className="bg-purple-100 p-2 rounded-lg text-purple-600"><Wallet className="w-5 h-5" /></div>
+          </div>
+          <h3 className="text-xl font-bold text-gray-900">Rp {qrisIncome.toLocaleString('id-ID')}</h3>
+        </div>
+      </div>
+
+      <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden flex flex-col h-[500px]">
+        <div className="p-4 border-b border-gray-100 bg-gray-50/50 flex flex-col sm:flex-row gap-3 justify-between items-center shrink-0">
+          <h2 className="font-semibold text-gray-900">Riwayat Transaksi</h2>
+          <div className="flex gap-2 w-full sm:w-auto">
+            <div className="relative flex-1 sm:w-64">
+              <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input 
+                type="text" 
+                placeholder="Cari transaksi..." 
+                value={searchTerm}
+                onChange={e => setSearchTerm(e.target.value)}
+                className="w-full pl-9 pr-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 bg-white"
+              />
+            </div>
+            <div className="relative">
+              <Filter className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <select 
+                value={filterMethod} 
+                onChange={e => setFilterMethod(e.target.value)} 
+                className="pl-9 pr-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:border-sky-500 bg-white cursor-pointer"
+              >
+                <option value="Semua">Semua Metode</option>
+                <option value="Cash">Cash</option>
+                <option value="Transfer">Transfer</option>
+                <option value="QRIS">QRIS</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto flex-1">
+          <table className="w-full text-left text-sm whitespace-nowrap">
+            <thead className="bg-gray-50 border-b border-gray-100 sticky top-0 z-10">
+              <tr>
+                <th className="px-6 py-3 font-semibold text-gray-600">Tanggal</th>
+                <th className="px-6 py-3 font-semibold text-gray-600">Order ID</th>
+                <th className="px-6 py-3 font-semibold text-gray-600">Pelanggan</th>
+                <th className="px-6 py-3 font-semibold text-gray-600">Jenis</th>
+                <th className="px-6 py-3 font-semibold text-gray-600">Info Pembayaran</th>
+                <th className="px-6 py-3 font-semibold text-gray-600 text-right">Nominal Masuk</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-50">
+              {isLoading ? (
+                <tr>
+                  <td colSpan={6} className="px-6 py-8 text-center text-gray-500">Memuat data keuangan...</td>
+                </tr>
+              ) : filteredData.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-6 py-8 text-center text-gray-500">Tidak ada transaksi ditemukan.</td>
+                </tr>
+              ) : (
+                filteredData.map((trx, idx) => (
+                  <tr key={idx} className="hover:bg-sky-50/30 transition-colors">
+                    <td className="px-6 py-3">
+                      <div className="text-gray-900 font-medium">{trx.date}</div>
+                      <div className="text-xs text-gray-500">{trx.time}</div>
+                    </td>
+                    <td className="px-6 py-3 font-medium text-sky-600">{trx.orderId}</td>
+                    <td className="px-6 py-3 text-gray-900">{trx.customerName}</td>
+                    <td className="px-6 py-3">
+                      <span className={`px-2.5 py-1 text-xs font-bold rounded-full ${trx.type === 'DP' ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'}`}>
+                        {trx.type}
+                      </span>
+                    </td>
+                    <td className="px-6 py-3">
+                      <div className="flex flex-col gap-1 items-start">
+                        <span className={`px-2 py-0.5 border text-xs font-semibold rounded uppercase inline-block ${trx.paymentMethod === 'Cash' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : trx.paymentMethod === 'Transfer' ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-purple-50 text-purple-700 border-purple-200'}`}>
+                          {trx.paymentMethod}
+                        </span>
+                        {trx.proofUrl && (
+                          <a href={trx.proofUrl} target="_blank" rel="noopener noreferrer" className="text-[10px] text-sky-600 hover:text-sky-800 underline font-medium">
+                            Lihat Bukti
+                          </a>
+                        )}
+                      </div>
+                    </td>
+                    <td className="px-6 py-3 font-bold text-gray-900 text-right">
+                      Rp {trx.amount.toLocaleString('id-ID')}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,214 @@
+import { NextResponse } from 'next/server';
+import { google } from 'googleapis';
+import path from 'path';
+import { Readable } from 'stream';
+
+const IMGBB_API_KEY = '1c9e7b563358326b0c85f7adf48a0438';
+
+import fs from 'fs';
+
+// Function to save base64 image to local disk
+async function saveImageLocally(base64Data: string, filename: string) {
+  try {
+    // Extract pure base64 string
+    const base64String = base64Data.split(',')[1] || base64Data;
+    const buffer = Buffer.from(base64String, 'base64');
+    
+    const uploadsDir = path.join(process.cwd(), 'public', 'uploads');
+    
+    // Ensure uploads directory exists
+    if (!fs.existsSync(uploadsDir)) {
+      fs.mkdirSync(uploadsDir, { recursive: true });
+    }
+    
+    const filePath = path.join(uploadsDir, filename);
+    fs.writeFileSync(filePath, buffer);
+    
+    // Return the relative URL path to the file
+    return `/uploads/${filename}`;
+  } catch (error: any) {
+    console.error(`Error saving ${filename} locally:`, error.message);
+    return 'Gagal Upload: ' + error.message;
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const body = await request.json();
+    const { 
+      customerInfo, items, totalPerDay, startDate, endDate, 
+      photoKtp, photoCustomer, paymentStatus, discountAmount = 0, voucherCode = '',
+      photoProofUrl = '', grandTotal
+    } = body;
+
+    const SPREADSHEET_ID = '1fOiFNf62ujrr34y0uftMa-V69QvntSSh_lAtntUyTs4';
+    const MAIN_DRIVE_FOLDER_ID = '1mmmI7u2yUXpx7wShnzqDLJikkgxLsQD4';
+    const CREDENTIALS_PATH = path.join(process.cwd(), 'skyrent-dashboard-22f942009b59.json');
+
+    const auth = new google.auth.GoogleAuth({
+      keyFile: CREDENTIALS_PATH,
+      scopes: [
+        'https://www.googleapis.com/auth/spreadsheets'
+      ],
+    });
+
+    const sheets = google.sheets({ version: 'v4', auth });
+    
+    // Generate IDs
+    const orderId = `RNT-${Math.floor(Math.random() * 10000).toString().padStart(4, '0')}`;
+    
+    // Upload photos to ImgBB if they exist
+    let ktpLink = 'Tidak Ada';
+    let customerLink = 'Tidak Ada';
+    
+    if (photoKtp || photoCustomer) {
+      if (photoKtp) {
+        ktpLink = await saveImageLocally(photoKtp, `KTP_${orderId}.jpg`);
+      }
+      if (photoCustomer) {
+        customerLink = await saveImageLocally(photoCustomer, `WAJAH_${orderId}.jpg`);
+      }
+    }
+
+    // Calculate total duration
+    let durationDays = 1;
+    if (startDate && endDate) {
+        const start = new Date(startDate);
+        const end = new Date(endDate);
+        const diffTime = Math.abs(end.getTime() - start.getTime());
+        durationDays = Math.max(1, Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1); // +1 inclusive
+    }
+    
+    const totalPrice = grandTotal !== undefined ? grandTotal : (totalPerDay * durationDays);
+
+    const today = new Date(new Date().toLocaleString("en-US", {timeZone: "Asia/Jakarta"}));
+    const startDateTime = new Date(startDate || today.toISOString());
+    const isBookingStatus = paymentStatus === 'Booking';
+    const scheduleStatus = isBookingStatus ? 'Book' : 'Active';
+
+    // 1. Append to Orders Sheet
+    const itemsDetails = items.map((i: any) => `${i.name} (${i.qty}x)`).join(', ');
+    const dpNominal = customerInfo.dpNominal || 0;
+    const paymentMethod = customerInfo.paymentMethod || 'Cash';
+    
+    await sheets.spreadsheets.values.append({
+      spreadsheetId: SPREADSHEET_ID,
+      range: 'Orders!A:A',
+      valueInputOption: 'USER_ENTERED',
+      insertDataOption: 'INSERT_ROWS',
+      requestBody: {
+        values: [
+          [
+            orderId,
+            startDate || new Date().toISOString().split('T')[0],
+            endDate || new Date().toISOString().split('T')[0],
+            customerInfo.name,
+            customerInfo.phone,
+            customerInfo.gender,
+            customerInfo.address,
+            totalPrice,
+            isBookingStatus ? 'Book' : 'Sedang Disewa',
+            itemsDetails,
+            customerLink,
+            ktpLink,
+            paymentStatus || 'Belum Lunas',
+            discountAmount,
+            voucherCode,
+            dpNominal,
+            paymentMethod
+          ]
+        ]
+      }
+    });
+
+    // Log to Cashflow if there's payment
+    if (paymentStatus === 'DP' || paymentStatus === 'Lunas') {
+      const nominalPaid = paymentStatus === 'Lunas' ? Math.max(0, totalPrice - discountAmount) : dpNominal;
+      const transType = paymentStatus === 'Lunas' ? 'Lunas Awal' : 'DP';
+      
+      const now = new Date(new Date().toLocaleString("en-US", {timeZone: "Asia/Jakarta"}));
+      const dateStr = now.toISOString().split('T')[0];
+      const timeStr = now.toTimeString().split(' ')[0];
+
+      await sheets.spreadsheets.values.append({
+        spreadsheetId: SPREADSHEET_ID,
+        range: 'Cashflow!A:A',
+        valueInputOption: 'USER_ENTERED',
+        insertDataOption: 'INSERT_ROWS',
+        requestBody: {
+          values: [
+            [
+              dateStr,
+              timeStr,
+              orderId,
+              customerInfo.name,
+              transType,
+              paymentMethod,
+              nominalPaid,
+              photoProofUrl
+            ]
+          ]
+        }
+      });
+    }
+
+    // 2. Append to Schedule Sheet for each item
+    const scheduleValues = items.map((item: any) => [
+      `BKG-${Math.floor(Math.random() * 10000)}`,
+      item.catalogId || 'CUSTOM',
+      orderId,
+      startDate || new Date().toISOString().split('T')[0],
+      endDate || new Date().toISOString().split('T')[0],
+      scheduleStatus
+    ]);
+
+    await sheets.spreadsheets.values.append({
+      spreadsheetId: SPREADSHEET_ID,
+      range: 'Schedule!A:A',
+      valueInputOption: 'USER_ENTERED',
+      insertDataOption: 'INSERT_ROWS',
+      requestBody: {
+        values: scheduleValues
+      }
+    });
+
+    // 3. Update Catalog Status
+    try {
+      const catalogRes = await sheets.spreadsheets.values.get({ spreadsheetId: SPREADSHEET_ID, range: 'Catalog!A:E' });
+      const catalogRows = catalogRes.data.values || [];
+      const catalogUpdates: any[] = [];
+      
+      // Check if it's a booking
+      const statusToSet = isBookingStatus ? 'Book' : 'Disewa';
+
+      items.forEach((item: any) => {
+        if (!item.isCustom && item.catalogId) {
+          const catIdx = catalogRows.findIndex(row => row[0] === item.catalogId);
+          if (catIdx !== -1) {
+            catalogUpdates.push({
+              range: `Catalog!E${catIdx + 1}`,
+              values: [[statusToSet]]
+            });
+          }
+        }
+      });
+
+      if (catalogUpdates.length > 0) {
+        await sheets.spreadsheets.values.batchUpdate({
+          spreadsheetId: SPREADSHEET_ID,
+          requestBody: {
+            valueInputOption: 'USER_ENTERED',
+            data: catalogUpdates
+          }
+        });
+      }
+    } catch (catError) {
+      console.warn("Gagal update status katalog, diabaikan:", catError);
+    }
+
+    return NextResponse.json({ success: true, orderId });
+  } catch (error: any) {
+    console.error('Error saving to sheets/drive:', error);
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  }
+}

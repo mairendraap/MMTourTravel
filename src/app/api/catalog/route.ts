@@ -1,0 +1,90 @@
+import { NextResponse } from 'next/server';
+import { google } from 'googleapis';
+import path from 'path';
+
+export async function GET() {
+  try {
+    const SPREADSHEET_ID = '1fOiFNf62ujrr34y0uftMa-V69QvntSSh_lAtntUyTs4';
+    const CREDENTIALS_PATH = path.join(process.cwd(), 'skyrent-dashboard-22f942009b59.json');
+
+    const auth = new google.auth.GoogleAuth({
+      keyFile: CREDENTIALS_PATH,
+      scopes: ['https://www.googleapis.com/auth/spreadsheets.readonly'],
+    });
+
+    const sheets = google.sheets({ version: 'v4', auth });
+    
+    // Format: Item_ID | Kategori | Nama_Barang | Harga_Per_Hari | Stok_Tersedia
+    const res = await sheets.spreadsheets.values.get({
+      spreadsheetId: SPREADSHEET_ID,
+      range: 'Catalog!A:E',
+    });
+
+    const rows = res.data.values || [];
+    
+    // Remove header if first row looks like a header
+    const dataRows = rows.length > 0 && (rows[0][0]?.toLowerCase().includes('id') || rows[0][1]?.toLowerCase().includes('kategori')) ? rows.slice(1) : rows;
+
+    const catalog = dataRows.map((row, index) => {
+      let id = row[0] || `CAT-${index}`;
+      let category = row[1] || 'Kamera';
+      let name = row[2] || 'Unknown Item';
+      let priceStr = row[3] || '0';
+      let stock = row[4] || 'Tersedia';
+
+      const price = parseInt(priceStr.replace(/[^0-9]/g, ''), 10) || 0;
+
+      return {
+        id,
+        category,
+        name,
+        pricePerDay: price,
+        stock: stock.trim()
+      };
+    });
+
+    return NextResponse.json({ success: true, data: catalog });
+  } catch (error: any) {
+    console.error('Error fetching catalog:', error);
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const body = await request.json();
+    const { name, pricePerDay, category, stock } = body;
+
+    if (!name || pricePerDay == null) {
+      return NextResponse.json({ success: false, error: 'Nama dan Harga wajib diisi' }, { status: 400 });
+    }
+
+    const SPREADSHEET_ID = '1fOiFNf62ujrr34y0uftMa-V69QvntSSh_lAtntUyTs4';
+    const CREDENTIALS_PATH = path.join(process.cwd(), 'skyrent-dashboard-22f942009b59.json');
+
+    const auth = new google.auth.GoogleAuth({
+      keyFile: CREDENTIALS_PATH,
+      scopes: ['https://www.googleapis.com/auth/spreadsheets'],
+    });
+
+    const sheets = google.sheets({ version: 'v4', auth });
+    
+    const id = `CAT-${Math.floor(Math.random() * 10000).toString().padStart(4, '0')}`;
+
+    await sheets.spreadsheets.values.append({
+      spreadsheetId: SPREADSHEET_ID,
+      range: 'Catalog!A:E',
+      valueInputOption: 'USER_ENTERED',
+      requestBody: {
+        values: [
+          [id, category || 'Kamera', name, pricePerDay, stock || 'Tersedia']
+        ]
+      }
+    });
+
+    return NextResponse.json({ success: true, item: { id, category, name, pricePerDay, stock } });
+  } catch (error: any) {
+    console.error('Error adding to catalog:', error);
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  }
+}

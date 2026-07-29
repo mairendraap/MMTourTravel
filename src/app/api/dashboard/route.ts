@@ -1,0 +1,135 @@
+import { NextResponse } from 'next/server';
+import { google } from 'googleapis';
+import path from 'path';
+
+export const dynamic = 'force-dynamic';
+
+export async function GET() {
+  try {
+    const SPREADSHEET_ID = '1fOiFNf62ujrr34y0uftMa-V69QvntSSh_lAtntUyTs4';
+    const CREDENTIALS_PATH = path.join(process.cwd(), 'skyrent-dashboard-22f942009b59.json');
+
+    const auth = new google.auth.GoogleAuth({
+      keyFile: CREDENTIALS_PATH,
+      scopes: ['https://www.googleapis.com/auth/spreadsheets.readonly'],
+    });
+
+    const sheets = google.sheets({ version: 'v4', auth });
+    
+    const [ordersRes] = await Promise.all([
+      sheets.spreadsheets.values.get({
+        spreadsheetId: SPREADSHEET_ID,
+        range: 'Orders!A:Q',
+      })
+    ]);
+
+    const orderRows = ordersRes.data.values || [];
+
+    // Parse Data
+    // Use Indonesia timezone (WIB) for today's date safely
+    const today = new Date(new Date().toLocaleString("en-US", {timeZone: "Asia/Jakarta"}));
+    const todayStr = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
+
+    // 1. Active Orders
+    // Column 8 is Status (0-indexed)
+    let activeOrders = 0;
+    let pendingPickups = 0;
+    const recentActivity: any[] = [];
+    const pendingReturnItems: any[] = [];
+
+    // Skip header row if exists
+    const orderData = orderRows.length > 0 && orderRows[0][0] === 'Order_ID' ? orderRows.slice(1) : orderRows;
+
+    for (const row of orderData) {
+      if (!row || row.length === 0) continue;
+      
+      const orderId = row[0];
+      const endDate = row[2]; // Tanggal_Kembali
+      const customerName = row[3];
+      const status = row[8]; // Status
+      const items = row[9]; // Detail_Barang
+      
+      if (status === 'Sedang Disewa' || status === 'Sedang Dipinjam') {
+        activeOrders++;
+      }
+
+      let isDueOrOverdue = false;
+      if (endDate === todayStr || (endDate && endDate.startsWith(todayStr))) {
+        isDueOrOverdue = true;
+      } else if (endDate) {
+        let targetTime = new Date(endDate).getTime();
+        if (!endDate.includes(':')) {
+          targetTime = new Date(endDate + 'T23:59:59').getTime();
+        }
+        if (targetTime < today.getTime()) {
+          isDueOrOverdue = true;
+        }
+      }
+
+      if ((status === 'Sedang Disewa' || status === 'Sedang Dipinjam') && isDueOrOverdue) {
+        pendingReturnItems.push({
+          id: orderId,
+          customer: customerName,
+          items: items
+        });
+      }
+
+      // Clean payment status from trailing spaces/cases
+      let paymentStatus = 'Belum Lunas';
+      if (row[12]) {
+        const raw = String(row[12]).trim().toLowerCase();
+        if (raw === 'lunas') paymentStatus = 'Lunas';
+        else if (raw === 'dp') paymentStatus = 'DP';
+        else paymentStatus = String(row[12]).trim();
+      }
+
+      const scheduleStatus = (status === 'Book') ? 'Book' : 'Active';
+      const itemCodes = items; // Fallback since we don't map to IDs strictly anymore
+
+      recentActivity.push({
+        id: orderId,
+        startDate: row[1] || '-',
+        endDate,
+        customer: customerName,
+        phone: row[4] || '-',
+        address: row[6] || '-',
+        total: row[7] || 0,
+        status: status,
+        items: items,
+        itemCodes: itemCodes,
+        photoCustomer: row[10] || null,
+        photoKtp: row[11] || null,
+        paymentStatus,
+        scheduleStatus,
+        discountAmount: row[13] ? Number(row[13]) : 0,
+        voucherCode: row[14] || '',
+        dpNominal: row[15] ? Number(row[15]) : 0,
+        paymentMethod: row[16] || 'Cash'
+      });
+      // Count pending pickups (Book status)
+      if (status === 'Book') {
+        pendingPickups++;
+      }
+    }
+
+    // Sort recent activity (assuming appended to bottom means newest is last)
+    recentActivity.reverse();
+    // Keep 50 latest activities so frontend has enough to filter active vs completed
+    const latestActivity = recentActivity.slice(0, 50);
+
+    return NextResponse.json({
+      success: true,
+      data: {
+        activeOrders,
+        pendingPickups,
+        pendingReturns: pendingReturnItems.length,
+        pendingReturnItems,
+        recentActivity: latestActivity
+      }
+    });
+
+  } catch (error: any) {
+    console.error('Error fetching dashboard data:', error);
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  }
+}

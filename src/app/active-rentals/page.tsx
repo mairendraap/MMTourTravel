@@ -1,0 +1,254 @@
+'use client';
+
+import { useState, useEffect, useCallback } from 'react';
+import { Search, Clock, RefreshCcw, CheckCircle, AlertCircle } from 'lucide-react';
+import Link from 'next/link';
+import Swal from 'sweetalert2';
+import OrderActionModal from '@/components/OrderActionModal';
+
+export default function ActiveRentalsPage() {
+  const [searchTerm, setSearchTerm] = useState('');
+  const [rentals, setRentals] = useState<any[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  
+  const [selectedOrder, setSelectedOrder] = useState<any | null>(null);
+  const [now, setNow] = useState(new Date());
+
+  const fetchDashboardData = async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/dashboard');
+      const result = await res.json();
+      if (result.success) {
+        // Filter out Selesai, we only want Active
+        const activeOnly = result.data.recentActivity.filter((act: any) => act.status !== 'Selesai');
+        setRentals(activeOnly);
+      } else {
+        throw new Error(result.error);
+      }
+    } catch (err: any) {
+      setError(err.message || 'Gagal mengambil data dari server');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchDashboardData();
+    const timer = setInterval(() => setNow(new Date()), 60000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // Auto-select order from URL query param (from QR Code)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const orderIdParam = params.get('orderId');
+    if (orderIdParam && !isLoading && !selectedOrder) {
+      const order = rentals.find(r => r.id === orderIdParam);
+      if (order) {
+        setSelectedOrder(order);
+        window.history.replaceState(null, '', window.location.pathname);
+      } else {
+        Swal.fire('Tidak Valid', `QR Code tidak valid atau pesanan ${orderIdParam} sudah selesai.`, 'error');
+        window.history.replaceState(null, '', window.location.pathname);
+      }
+    }
+  }, [rentals, selectedOrder, isLoading]);
+
+
+
+  const formatCountdown = (targetDateStr: string) => {
+    if (!targetDateStr) return { text: '-', status: 'normal', targetDateStr: '-' };
+    let target = new Date(targetDateStr).getTime();
+    if (!targetDateStr.includes(':')) {
+      if (targetDateStr.includes('-')) {
+        target = new Date(targetDateStr + 'T23:59:00').getTime();
+      } else {
+        target = new Date(targetDateStr + ' 23:59:00').getTime();
+      }
+    }
+    if (isNaN(target)) {
+      target = new Date(targetDateStr.replace('T', ' ')).getTime();
+      if (isNaN(target)) {
+        return { text: 'Waktu Invalid', status: 'normal', targetDateStr };
+      }
+    }
+    const current = now.getTime();
+    const diffMs = target - current;
+    if (diffMs < 0) {
+      const diffMins = Math.floor(Math.abs(diffMs) / 60000);
+      const hours = Math.floor(diffMins / 60);
+      const mins = diffMins % 60;
+      return { text: `Terlambat ${hours > 0 ? `${hours}j ` : ''}${mins}m`, status: 'overdue', targetDateStr: targetDateStr.replace('T', ' ') };
+    }
+    const diffMins = Math.floor(diffMs / 60000);
+    const days = Math.floor(diffMins / (60 * 24));
+    const hours = Math.floor((diffMins % (60 * 24)) / 60);
+    const mins = diffMins % 60;
+    let text = '';
+    if (days > 0) text += `${days} hari `;
+    if (hours > 0) text += `${hours} jam `;
+    text += `${mins} mnt tersisa`;
+    const status = diffMs <= 3 * 60 * 60 * 1000 ? 'warning' : 'normal';
+    return { text, status, targetDateStr: targetDateStr.replace('T', ' ') };
+  };
+
+  const getComputedStatus = (rental: any) => {
+    // "Terlambat" if countdown is overdue
+    const countdown = formatCountdown(rental.endDate);
+    if (countdown.status === 'overdue') {
+      return 'late';
+    }
+    
+    // "Sedang Disewa" if Order status explicitly says so
+    if (rental.status && rental.status.toLowerCase().includes('disewa')) {
+      return 'picked_up';
+    }
+
+    // "Menunggu Diambil" if Schedule sheet or Order sheet says 'Book'
+    if (rental.scheduleStatus === 'Book' || (rental.status && rental.status.toLowerCase() === 'book')) {
+      return 'waiting';
+    }
+    
+    // Otherwise default to picked up
+    return 'picked_up';
+  };
+
+  const filteredRentals = rentals.filter(r => 
+    r.customer.toLowerCase().includes(searchTerm.toLowerCase()) || 
+    r.id.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
+  const getStatusStyle = (status: string) => {
+    switch(status) {
+      case 'picked_up': return 'bg-sky-50 border-sky-200';
+      case 'late': return 'bg-red-50 border-red-200';
+      case 'waiting': return 'bg-amber-50 border-amber-200';
+      default: return 'bg-gray-50 border-gray-200';
+    }
+  };
+
+  const columns = [
+    { id: 'waiting', title: 'Menunggu Diambil', icon: <Clock className="w-5 h-5 text-amber-500" /> },
+    { id: 'picked_up', title: 'Sedang Disewa', icon: <CheckCircle className="w-5 h-5 text-sky-500" /> },
+    { id: 'late', title: 'Terlambat', icon: <AlertCircle className="w-5 h-5 text-red-500" /> },
+  ];
+
+  return (
+    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-10">
+      <header className="flex flex-col sm:flex-row justify-between sm:items-center bg-white p-6 rounded-xl border border-gray-200 shadow-sm gap-4">
+        <div>
+          <div className="flex items-center gap-3">
+             <Link href="/" className="text-sm font-medium text-gray-500 hover:text-gray-900 bg-gray-100 hover:bg-gray-200 px-3 py-1.5 rounded-lg transition-colors">
+              &larr; Kembali
+            </Link>
+            <h1 className="text-2xl font-bold text-gray-900">Alat Keluar</h1>
+          </div>
+          <p className="text-gray-500 text-sm mt-2">Pantau alat berdasarkan waktu pengambilan dan pengembalian.</p>
+        </div>
+        <div className="relative flex flex-col sm:flex-row items-stretch sm:items-center gap-4">
+          <button onClick={fetchDashboardData} className="p-2.5 text-gray-500 hover:text-sky-600 hover:bg-sky-50 rounded-lg transition-colors border border-gray-200 shadow-sm disabled:opacity-50 flex items-center justify-center gap-2">
+            <RefreshCcw className={`w-5 h-5 ${isLoading ? 'animate-spin' : ''}`} />
+            <span className="sm:hidden font-medium">Refresh Data</span>
+          </button>
+          <div className="relative flex-1">
+            <Search className="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+            <input 
+              type="text" 
+              placeholder="Cari Pesanan/Nama Pelanggan..."
+              className="pl-10 pr-4 py-2.5 bg-white border border-gray-200 rounded-lg text-gray-900 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500 w-full sm:w-64 text-sm shadow-sm"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+          </div>
+        </div>
+      </header>
+
+      {error && (
+        <div className="bg-red-50 border border-red-200 text-red-600 p-4 rounded-xl text-sm">
+          <strong>Error:</strong> {error}
+        </div>
+      )}
+
+      {/* Kanban Board */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
+        {columns.map(col => {
+          let columnItems = filteredRentals.filter(r => getComputedStatus(r) === col.id).reverse();
+          return (
+            <div key={col.id} className="bg-white border border-gray-200 shadow-sm rounded-xl p-4 min-h-[500px] flex flex-col">
+              <div className="flex items-center gap-2 mb-4 border-b border-gray-100 pb-3">
+                {col.icon}
+                <h2 className="text-base font-bold text-gray-800">{col.title}</h2>
+                <span className="ml-auto bg-gray-100 text-xs px-2.5 py-1 rounded-full font-bold text-gray-600">
+                  {columnItems.length}
+                </span>
+              </div>
+              
+              <div className="flex-1 space-y-4">
+                {columnItems.map(rental => {
+                  const countdown = formatCountdown(rental.endDate);
+                  return (
+                    <div key={rental.id} className={`p-4 rounded-xl border ${getStatusStyle(col.id)} cursor-pointer hover:shadow-md hover:scale-[1.01] transition-all relative overflow-hidden group`} onClick={() => setSelectedOrder(rental)}>
+                      <div className="flex justify-between items-start mb-2 gap-2">
+                        <span className="text-xs font-extrabold px-2 py-1 rounded bg-white/60 text-gray-800 shadow-sm border border-gray-100/50">{rental.id}</span>
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider border shadow-sm shrink-0
+                          ${rental.paymentStatus === 'Lunas' ? 'bg-green-600 text-white border-green-700' : 
+                            rental.paymentStatus === 'DP' ? 'bg-amber-400 text-black border-amber-500' : 
+                            rental.paymentStatus === 'Booking' ? 'bg-sky-500 text-white border-sky-600' :
+                            'bg-red-600 text-white border-red-700'}`}>
+                          {rental.paymentStatus || 'Belum Lunas'}
+                        </span>
+                      </div>
+                      <h3 className="font-bold text-gray-900 mb-1">{rental.customer}</h3>
+                      <div className="text-xs text-gray-600 mb-4 line-clamp-2 leading-relaxed">
+                        {rental.items}
+                      </div>
+                      
+                      <div className={`flex items-center gap-1.5 text-xs font-medium mt-auto p-2 rounded-lg border shadow-sm
+                        ${col.id === 'waiting' ? 'bg-amber-400 border-amber-500 text-black' :
+                          countdown.status === 'overdue' ? 'bg-red-600 border-red-700 text-white' :
+                          countdown.status === 'warning' ? 'bg-amber-400 border-amber-500 text-black' :
+                          'bg-gray-50 text-gray-700 border-gray-200'
+                        }`}>
+                        {col.id === 'waiting' ? (
+                          <>
+                            <Clock className="w-3.5 h-3.5" />
+                            <span className="font-bold">Ambil: {rental.startDate ? rental.startDate.replace('T', ' ') : '-'}</span>
+                          </>
+                        ) : (
+                          <>
+                            <Clock className="w-3.5 h-3.5" />
+                            <span className="font-bold">{countdown.text}</span>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+                {isLoading ? (
+                  <div className="flex justify-center items-center h-32">
+                    <RefreshCcw className="w-5 h-5 animate-spin text-gray-300" />
+                  </div>
+                ) : columnItems.length === 0 && (
+                  <div className="flex flex-col items-center justify-center h-32 text-gray-400 text-sm border-2 border-dashed border-gray-100 rounded-xl bg-gray-50/50">
+                    <p>Kosong</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {selectedOrder && (
+        <OrderActionModal
+          selectedOrder={selectedOrder}
+          onClose={() => setSelectedOrder(null)}
+          onRefresh={fetchDashboardData}
+        />
+      )}
+    </div>
+  );
+}

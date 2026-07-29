@@ -1,0 +1,21 @@
+version: '3.8'
+
+services:
+  skyrent-dashboard:
+    build: .
+    container_name: skyrent-dashboard
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+      - "3001:3001"
+    volumes:
+      - wwebjs_auth:/app/.wwebjs_auth
+      - wwebjs_cache:/app/.wwebjs_cache
+      - uploads_data:/app/public/uploads
+    environment:
+      - NODE_ENV=production
+
+volumes:
+  wwebjs_auth:
+  wwebjs_cache:
+  uploads_data:

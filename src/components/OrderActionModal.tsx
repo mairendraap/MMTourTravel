@@ -1,0 +1,677 @@
+'use client';
+
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { Clock, CheckCircle, X, RefreshCcw, Camera, Image as ImageIcon } from 'lucide-react';
+import { playBeep, playShutter, playSuccess } from '@/utils/sound';
+import Webcam from 'react-webcam';
+import Swal from 'sweetalert2';
+import ReturnReceiptGenerator, { ReturnReceiptRef } from '@/components/ReturnReceiptGenerator';
+import PickupInvoiceGenerator, { PickupInvoiceRef } from '@/components/PickupInvoiceGenerator';
+
+interface OrderActionModalProps {
+  selectedOrder: any;
+  onClose: () => void;
+  onRefresh: () => void;
+}
+
+export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: OrderActionModalProps) {
+  const [now, setNow] = useState(new Date());
+  
+  const [isCompleting, setIsCompleting] = useState(false);
+  const [checkoutStep, setCheckoutStep] = useState(0); // 0 = Detail, 1 = Payment Checkout
+  const [checkoutMode, setCheckoutMode] = useState<'return' | 'pickup'>('return');
+  
+  const [checkoutPaymentMethod, setCheckoutPaymentMethod] = useState('Cash');
+  const [pickupDpNominal, setPickupDpNominal] = useState<number>(0);
+
+  // Dynamic QRIS states
+  const [qrisUrl, setQrisUrl] = useState<string | null>(null);
+  const [qrisLoading, setQrisLoading] = useState(false);
+  const [midtransOrderId, setMidtransOrderId] = useState<string | null>(null);
+  const [pickupPaymentStatus, setPickupPaymentStatus] = useState<string>('Lunas');
+  const [dpInputAmount, setDpInputAmount] = useState<number | ''>('');
+  
+  const receiptRef = useRef<ReturnReceiptRef>(null);
+  const pickupInvoiceRef = useRef<PickupInvoiceRef>(null);
+  const webcamRef = useRef<Webcam>(null);
+
+  // Webcam States
+  const [photoKtp, setPhotoKtp] = useState<string | null>(null);
+  const [photoCustomer, setPhotoCustomer] = useState<string | null>(null);
+  const [photoTransfer, setPhotoTransfer] = useState<string | null>(null);
+  const [captureMode, setCaptureMode] = useState<'ktp' | 'customer' | 'transfer' | null>(null);
+  
+  const [isProcessingPickup, setIsProcessingPickup] = useState(false);
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 60000);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (selectedOrder) {
+      setPhotoKtp(null);
+      setPhotoCustomer(null);
+      setPhotoTransfer(null);
+      setCaptureMode(null);
+      setCheckoutStep(0);
+      setCheckoutPaymentMethod('Cash');
+      setQrisUrl(null);
+      setMidtransOrderId(null);
+      setPickupPaymentStatus(
+        ['Booking', 'Belum Lunas'].includes(selectedOrder.paymentStatus) 
+          ? 'Lunas' 
+          : selectedOrder.paymentStatus || 'Lunas'
+      );
+      setDpInputAmount('');
+    }
+  }, [selectedOrder]);
+
+  // Generate QRIS when payment method changes to QRIS
+  useEffect(() => {
+    if (checkoutPaymentMethod === 'QRIS' && !qrisUrl && selectedOrder) {
+      const nominal = (checkoutMode === 'pickup' && pickupPaymentStatus === 'DP')
+        ? Number(dpInputAmount || 0)
+        : Math.max(0, Number(selectedOrder.total) - Number(selectedOrder.discountAmount) - (selectedOrder.paymentStatus === 'DP' ? Number(selectedOrder.dpNominal) : 0));
+        
+      if (nominal > 0) {
+        const timer = setTimeout(() => {
+          generateQris(nominal);
+        }, 800);
+        return () => clearTimeout(timer);
+      }
+    }
+  }, [checkoutPaymentMethod, selectedOrder, qrisUrl, checkoutMode, pickupPaymentStatus, dpInputAmount]);
+
+  const generateQris = async (nominal: number) => {
+    setQrisLoading(true);
+    try {
+      const res = await fetch('/api/payment/qris', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          orderId: selectedOrder.id,
+          grossAmount: nominal,
+          customerName: selectedOrder.customer,
+          customerPhone: selectedOrder.phone
+        })
+      });
+      const data = await res.json();
+      if (data.success) {
+        setQrisUrl(data.qrCodeUrl);
+        setMidtransOrderId(data.midtransOrderId);
+      } else {
+        throw new Error(data.error);
+      }
+    } catch (err: any) {
+      Swal.fire('Error', 'Gagal memuat QRIS: ' + err.message, 'error');
+    } finally {
+      setQrisLoading(false);
+    }
+  };
+
+  // Poll for QRIS payment status
+  useEffect(() => {
+    let interval: NodeJS.Timeout;
+    if (qrisUrl && midtransOrderId) {
+      interval = setInterval(async () => {
+        try {
+          const res = await fetch(`/api/payment/status?orderId=${midtransOrderId}`);
+          const data = await res.json();
+          if (data.success && (data.transaction_status === 'settlement' || data.transaction_status === 'capture')) {
+            clearInterval(interval);
+            playSuccess();
+            Swal.fire({
+              title: 'Pembayaran Berhasil!',
+              text: 'Sistem sedang memproses pesanan...',
+              icon: 'success',
+              timer: 1500,
+              showConfirmButton: false
+            }).then(() => {
+              if (checkoutMode === 'pickup') {
+                handlePickup();
+              } else {
+                confirmCheckout(true);
+              }
+            });
+          }
+        } catch (e) {
+          console.error('Polling error', e);
+        }
+      }, 5000); // Check every 5 seconds
+    }
+    return () => clearInterval(interval);
+  }, [qrisUrl, midtransOrderId, checkoutMode, selectedOrder]);
+
+  const capture = useCallback(() => {
+    const imageSrc = webcamRef.current?.getScreenshot();
+    if (imageSrc && captureMode) {
+      if (captureMode === 'transfer') playBeep();
+      else playShutter();
+      
+      if (captureMode === 'ktp') setPhotoKtp(imageSrc);
+      if (captureMode === 'customer') setPhotoCustomer(imageSrc);
+      if (captureMode === 'transfer') setPhotoTransfer(imageSrc);
+      setCaptureMode(null);
+    }
+  }, [webcamRef, captureMode]);
+
+  const isValidPhoto = (url: string | null | undefined) => {
+    if (!url) return false;
+    if (url.startsWith('Tidak Ada') || url.startsWith('Gagal')) return false;
+    return true;
+  };
+
+  const getComputedStatus = (rental: any) => {
+    if (rental.scheduleStatus === 'Book' || rental.status === 'Book') return 'waiting';
+    if (rental.status === 'Sedang Disewa' || rental.status === 'Sedang Dipinjam') {
+      const current = new Date().getTime();
+      let target = new Date(rental.endDate).getTime();
+      if (!rental.endDate.includes(':')) {
+        target = new Date(rental.endDate + 'T23:59:00').getTime();
+      }
+      if (isNaN(target) && rental.endDate) target = new Date(rental.endDate.replace('T', ' ')).getTime();
+      return (target - current < 0) ? 'late' : 'picked_up';
+    }
+    return 'picked_up';
+  };
+
+  const handlePickup = async () => {
+    if (!selectedOrder) return;
+    
+    const hasKtp = (selectedOrder.photoKtp && selectedOrder.photoKtp !== 'Tidak Ada' && selectedOrder.photoKtp !== 'Gagal Upload') || photoKtp;
+    const hasCustomer = (selectedOrder.photoCustomer && selectedOrder.photoCustomer !== 'Tidak Ada' && selectedOrder.photoCustomer !== 'Gagal Upload') || photoCustomer;
+
+    if (!hasKtp || !hasCustomer) {
+      return Swal.fire('Wajib Foto', 'Foto KTP dan Wajah pelanggan WAJIB diisi (lengkap) sebelum alat diserahkan ke pelanggan!', 'warning');
+    }
+
+    if (checkoutStep === 0 && pickupPaymentStatus !== selectedOrder.paymentStatus && pickupPaymentStatus !== 'Belum Lunas') {
+      setCheckoutMode('pickup');
+      setCheckoutStep(1);
+      return;
+    }
+
+    setCheckoutMode('pickup');
+    confirmCheckout(true);
+  };
+
+  const initiateCompleteOrder = () => {
+    setCheckoutMode('return');
+    setCheckoutStep(1);
+  };
+
+  const confirmCheckout = async (skipConfirm: boolean | any = false) => {
+    if (checkoutPaymentMethod === 'Transfer' && !photoTransfer) {
+      return Swal.fire('Wajib Foto', 'Silakan ambil foto struk transfer / bukti pembayaran terlebih dahulu.', 'warning');
+    }
+
+    if (skipConfirm !== true) {
+      const title = checkoutMode === 'pickup' ? 'Selesaikan Pengambilan?' : 'Selesaikan Pesanan?';
+      const text = checkoutMode === 'pickup' ? 'Tandai alat telah diambil dan simpan data pembayaran?' : 'Terima pengembalian dan tandai pesanan ini sebagai SELESAI?';
+
+      const confirmResult = await Swal.fire({
+        title: title,
+        text: text,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#16a34a',
+        cancelButtonColor: '#d33',
+        confirmButtonText: 'Ya, Selesaikan!',
+        cancelButtonText: 'Batal'
+      });
+      
+      if (!confirmResult.isConfirmed) return;
+    }
+
+    setIsCompleting(true);
+    try {
+      let proofUrl = null;
+      if (photoTransfer) {
+        proofUrl = photoTransfer; // Send base64 directly to backend
+      }
+      
+      const totalAmount = Number(selectedOrder.total);
+      const discount = Number(selectedOrder.discountAmount) || 0;
+      const dpPaid = selectedOrder.paymentStatus === 'DP' ? Number(selectedOrder.dpNominal || 0) : 0;
+      let nominalPaid = selectedOrder.paymentStatus === 'Lunas' ? 0 : Math.max(0, totalAmount - discount - dpPaid);
+
+      if (checkoutMode === 'pickup') {
+         if (pickupPaymentStatus === 'DP') {
+            if (!dpInputAmount || Number(dpInputAmount) <= 0) {
+              return Swal.fire('Data Tidak Lengkap', 'Harap masukkan nominal DP terlebih dahulu!', 'warning');
+            }
+            nominalPaid = Number(dpInputAmount);
+         } else if (pickupPaymentStatus === 'Belum Lunas') {
+            nominalPaid = 0;
+         }
+      }
+
+      const transType = checkoutMode === 'pickup' ? (pickupPaymentStatus === 'DP' ? 'DP' : 'Pelunasan') : 'Pelunasan';
+
+      if (checkoutMode === 'pickup') {
+        const res = await fetch('/api/order/pickup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            orderId: selectedOrder.id,
+            photoKtp,
+            photoCustomer,
+            paymentStatus: pickupPaymentStatus,
+            nominalPaid,
+            transType,
+            paymentMethod: checkoutPaymentMethod,
+            customerName: selectedOrder.customer,
+            photoProofUrl: proofUrl,
+            dpNominal: pickupPaymentStatus === 'DP' ? nominalPaid : 0
+          })
+        });
+        const data = await res.json();
+        if (data.success) {
+          await Swal.fire('Berhasil!', 'Alat berhasil diambil! Status pesanan kini Sedang Disewa.', 'success');
+          onRefresh();
+          
+          if (pickupInvoiceRef.current) {
+            await pickupInvoiceRef.current.generateAndSend({
+              id: selectedOrder.id,
+              customer: selectedOrder.customer,
+              phone: selectedOrder.phone || '',
+              address: selectedOrder.address || '',
+              items: selectedOrder.items,
+              total: selectedOrder.total || '0',
+              discountAmount: Number(selectedOrder.discountAmount || 0),
+              dpNominal: pickupPaymentStatus === 'DP' ? nominalPaid : Number(selectedOrder.dpNominal || 0),
+              paymentStatus: pickupPaymentStatus,
+              startDate: selectedOrder.startDate,
+              endDate: selectedOrder.endDate,
+              photoKtp: photoKtp || selectedOrder.photoKtp,
+              photoCustomer: photoCustomer || selectedOrder.photoCustomer,
+              gender: selectedOrder.gender || 'L'
+            });
+          }
+          
+          onClose();
+        } else {
+          throw new Error(data.error);
+        }
+      } else {
+        await completeOrder(selectedOrder, transType, checkoutPaymentMethod, nominalPaid, proofUrl);
+      }
+    } catch (e: any) {
+      Swal.fire('Error', e.message, 'error');
+      setIsCompleting(false);
+    }
+  };
+
+  const completeOrder = async (orderData: any, transType: string = 'Pelunasan', paymentMethod: string = 'Cash', nominalPaid: number = 0, proofUrl: string | null = null) => {
+    try {
+      const res = await fetch('/api/order/complete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+          orderId: orderData.id,
+          transType,
+          paymentMethod,
+          nominalPaid,
+          customerName: orderData.customer,
+          photoProofUrl: proofUrl
+        })
+      });
+
+      const result = await res.json();
+      if (result.success) {
+        if (receiptRef.current) {
+          try {
+            await receiptRef.current.generateAndSend({
+              id: orderData.id,
+              customer: orderData.customer,
+              phone: orderData.phone || '',
+              address: orderData.address || '',
+              items: orderData.items,
+              total: orderData.total || '0'
+            });
+          } catch (e) {
+            console.error("Failed to generate/send receipt:", e);
+          }
+        }
+        
+        await Swal.fire('Berhasil!', 'Pesanan berhasil diselesaikan. Nota sudah diunduh & dikirim ke WA pelanggan.', 'success');
+        onRefresh();
+        onClose();
+      } else {
+        Swal.fire('Gagal', 'Gagal menyelesaikan pesanan: ' + result.error, 'error');
+      }
+    } catch (err: any) {
+      Swal.fire('Error', 'Terjadi kesalahan: ' + err.message, 'error');
+    } finally {
+      setIsCompleting(false);
+    }
+  };
+
+  if (!selectedOrder) return null;
+
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-gray-900/50 backdrop-blur-sm animate-in fade-in duration-200">
+      <div className="bg-white rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200 max-h-[90vh] flex flex-col">
+        <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50/50 shrink-0">
+          <h2 className="text-lg font-semibold text-gray-900">
+            {checkoutStep === 0 ? 'Detail Pesanan' : (checkoutMode === 'pickup' ? 'Pembayaran Pengambilan' : 'Pelunasan Pesanan')}
+          </h2>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 p-1 rounded-md hover:bg-gray-100 transition-colors">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+        
+        {checkoutStep === 0 ? (
+        <div className="p-6 space-y-6 overflow-y-auto">
+          <div className="flex justify-between items-start border-b border-gray-100 pb-4">
+            <div>
+              <h3 className="text-xl font-bold text-gray-900">{selectedOrder.id}</h3>
+              <p className="text-sm font-medium text-gray-700">{selectedOrder.customer}</p>
+              <p className="text-sm text-gray-500 mt-1">{selectedOrder.phone}</p>
+            </div>
+            <div className="text-right flex flex-col items-end gap-1">
+              <span className={`inline-block px-3 py-1 text-xs font-bold rounded-full uppercase tracking-wider shadow-sm border ${getComputedStatus(selectedOrder) === 'waiting' ? 'bg-amber-400 text-black border-amber-500' : getComputedStatus(selectedOrder) === 'late' ? 'bg-red-600 text-white border-red-700' : 'bg-sky-600 text-white border-sky-700'}`}>
+                {getComputedStatus(selectedOrder) === 'waiting' ? 'Menunggu Diambil' : getComputedStatus(selectedOrder) === 'late' ? 'Terlambat' : 'Sedang Disewa'}
+              </span>
+              <span className={`inline-block px-2 py-0.5 text-[10px] font-bold rounded uppercase shadow-sm border ${selectedOrder.paymentStatus === 'Lunas' ? 'bg-green-600 text-white border-green-700' : selectedOrder.paymentStatus === 'DP' ? 'bg-amber-400 text-black border-amber-500' : selectedOrder.paymentStatus === 'Booking' ? 'bg-sky-500 text-white border-sky-600' : 'bg-red-600 text-white border-red-700'}`}>
+                {selectedOrder.paymentStatus || 'Belum Lunas'}
+              </span>
+            </div>
+          </div>
+
+          {isValidPhoto(selectedOrder.photoCustomer) || isValidPhoto(selectedOrder.photoKtp) ? (
+            <div className="grid grid-cols-2 gap-4">
+              {isValidPhoto(selectedOrder.photoKtp) && (
+                <div>
+                  <p className="text-xs text-gray-500 font-medium mb-1">KTP / Identitas</p>
+                  <a href={selectedOrder.photoKtp} target="_blank" rel="noreferrer" className="block w-full aspect-video bg-gray-100 rounded-lg overflow-hidden hover:opacity-90 transition-opacity">
+                    <img src={selectedOrder.photoKtp} alt="KTP" className="w-full h-full object-cover" />
+                  </a>
+                </div>
+              )}
+              {isValidPhoto(selectedOrder.photoCustomer) && (
+                <div>
+                  <p className="text-xs text-gray-500 font-medium mb-1">Foto Wajah</p>
+                  <a href={selectedOrder.photoCustomer} target="_blank" rel="noreferrer" className="block w-full aspect-video bg-gray-100 rounded-lg overflow-hidden hover:opacity-90 transition-opacity">
+                    <img src={selectedOrder.photoCustomer} alt="Wajah" className="w-full h-full object-cover" />
+                  </a>
+                </div>
+              )}
+            </div>
+          ) : null}
+
+          {getComputedStatus(selectedOrder) === 'waiting' && (
+            <div className="bg-sky-50 border border-sky-200 rounded-xl p-5 shadow-inner mt-4">
+              <h3 className="text-sky-900 font-bold mb-3 flex items-center gap-2">
+                <CheckCircle className="w-5 h-5 text-sky-600" /> Verifikasi Pelanggan & Ambil Alat
+              </h3>
+              
+              <div className="mb-4 bg-white p-3 rounded-lg border border-sky-100">
+                <label className="block text-sm font-bold text-gray-700 mb-1">Update Status Pembayaran</label>
+                <select 
+                  value={pickupPaymentStatus} 
+                  onChange={e => setPickupPaymentStatus(e.target.value)} 
+                  className="w-full bg-gray-50 border border-gray-300 rounded-lg px-3 py-2 text-gray-900 focus:outline-none focus:border-sky-500 font-medium"
+                >
+                  <option value="Belum Lunas">Belum Bayar / Belum Lunas</option>
+                  <option value="DP">DP (Down Payment)</option>
+                  <option value="Lunas">Lunas</option>
+                </select>
+              </div>
+              
+              <div className="mb-4">
+                {captureMode ? (
+                  <div className="space-y-4">
+                    <div className="relative rounded-lg overflow-hidden bg-black aspect-video flex items-center justify-center">
+                      <Webcam audio={false} ref={webcamRef} screenshotFormat="image/jpeg" className="w-full h-full object-cover" />
+                    </div>
+                    <div className="flex gap-2">
+                      <button onClick={capture} className="flex-1 bg-sky-600 hover:bg-sky-500 text-white py-2 rounded-lg font-medium shadow-sm">Ambil Foto</button>
+                      <button onClick={() => setCaptureMode(null)} className="flex-1 bg-white hover:bg-gray-50 text-gray-700 py-2 rounded-lg font-medium border border-gray-300">Batal</button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className={`border border-dashed rounded-lg p-3 flex flex-col items-center justify-center text-center gap-2 transition-colors cursor-pointer ${photoKtp ? 'border-green-300 bg-green-50' : 'border-sky-300 bg-white hover:bg-sky-100/50'}`} onClick={() => setCaptureMode('ktp')}>
+                      {photoKtp ? (
+                        <><img src={photoKtp} alt="KTP" className="h-16 w-full rounded object-cover shadow-sm border border-gray-200" /><span className="text-[10px] font-bold text-green-700 uppercase">KTP Siap</span></>
+                      ) : (
+                        <><ImageIcon className="w-6 h-6 text-sky-400" /><span className="text-xs font-medium text-sky-700">Ambil Foto KTP</span></>
+                      )}
+                    </div>
+                    <div className={`border border-dashed rounded-lg p-3 flex flex-col items-center justify-center text-center gap-2 transition-colors cursor-pointer ${photoCustomer ? 'border-green-300 bg-green-50' : 'border-sky-300 bg-white hover:bg-sky-100/50'}`} onClick={() => setCaptureMode('customer')}>
+                      {photoCustomer ? (
+                        <><img src={photoCustomer} alt="Customer" className="h-16 w-full rounded object-cover shadow-sm border border-gray-200" /><span className="text-[10px] font-bold text-green-700 uppercase">Wajah Siap</span></>
+                      ) : (
+                        <><Camera className="w-6 h-6 text-sky-400" /><span className="text-xs font-medium text-sky-700">Ambil Foto Wajah</span></>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <button 
+                onClick={handlePickup} 
+                disabled={isProcessingPickup}
+                className="w-full bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white font-bold py-3 rounded-lg shadow-sm transition-colors flex items-center justify-center gap-2"
+              >
+                {isProcessingPickup ? <RefreshCcw className="w-5 h-5 animate-spin" /> : <CheckCircle className="w-5 h-5" />}
+                {isProcessingPickup ? 'Memproses...' : (pickupPaymentStatus !== selectedOrder.paymentStatus && pickupPaymentStatus !== 'Belum Lunas' ? 'Lanjut ke Pembayaran' : 'Konfirmasi Alat Diambil')}
+              </button>
+              <p className="text-[10px] text-sky-700 text-center mt-2 opacity-80">Pastikan identitas pelanggan sesuai sebelum konfirmasi.</p>
+            </div>
+          )}
+
+          {(getComputedStatus(selectedOrder) === 'picked_up' || getComputedStatus(selectedOrder) === 'late') && (
+            <div className="bg-green-50 border border-green-200 rounded-xl p-5 shadow-inner mt-4">
+              <h3 className="text-green-900 font-bold mb-3 flex items-center gap-2">
+                <CheckCircle className="w-5 h-5 text-green-600" /> Proses Pengembalian Alat
+              </h3>
+              <p className="text-sm text-green-800 mb-4">Pastikan alat dikembalikan dalam kondisi lengkap dan baik sebelum menyelesaikan pesanan.</p>
+              <button 
+                onClick={initiateCompleteOrder} 
+                disabled={isCompleting}
+                className="w-full bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white font-bold py-3 rounded-lg shadow-sm transition-colors flex items-center justify-center gap-2"
+              >
+                {isCompleting ? <RefreshCcw className="w-5 h-5 animate-spin" /> : <CheckCircle className="w-5 h-5" />}
+                {isCompleting ? 'Memproses...' : 'Terima Alat & Selesaikan Pesanan'}
+              </button>
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-4 text-sm mt-4">
+            <div>
+              <p className="text-gray-500 font-medium">Waktu Ambil</p>
+              <p className="font-semibold text-gray-900">{selectedOrder.startDate ? selectedOrder.startDate.replace('T', ' ') : '-'}</p>
+            </div>
+            <div>
+              <p className="text-gray-500 font-medium">Batas Kembali</p>
+              <p className="font-semibold text-gray-900">{selectedOrder.endDate ? selectedOrder.endDate.replace('T', ' ') : '-'}</p>
+            </div>
+            <div className="col-span-2">
+              <p className="text-gray-500 font-medium">Alamat</p>
+              <p className="font-semibold text-gray-900">{selectedOrder.address}</p>
+            </div>
+          </div>
+
+          <div className="bg-gray-50 p-4 rounded-lg border border-gray-100 mt-4">
+            <p className="text-sm text-gray-500 font-medium mb-2">Daftar Alat</p>
+            <div className="bg-gray-50 p-4 rounded-lg border border-gray-200">
+              <ul className="list-disc list-inside space-y-1 text-gray-700">
+                {selectedOrder.items.split(/,\s*(?![^()]*\))/g).map((item: string, idx: number) => (
+                  <li key={idx}>{item}</li>
+                ))}
+              </ul>
+            </div>
+          </div>
+
+          <div className="flex justify-between items-center bg-gray-50 p-4 rounded-lg border border-gray-200">
+            <span className="font-bold text-gray-900">Grand Total</span>
+            <span className="text-xl font-bold text-gray-800">Rp {Number(selectedOrder.total).toLocaleString('id-ID')}</span>
+          </div>
+        </div>
+        ) : (
+        <div className="p-6 space-y-6 overflow-y-auto">
+          <div className="bg-amber-50 border border-amber-200 rounded-xl p-5 shadow-inner">
+            <h3 className="text-amber-900 font-bold mb-3 flex items-center gap-2">Detail Pembayaran</h3>
+            <div className="space-y-2 mb-4">
+              <div className="flex justify-between text-sm text-amber-800">
+                <span>Grand Total:</span>
+                <span>Rp {Number(selectedOrder.total).toLocaleString('id-ID')}</span>
+              </div>
+              {selectedOrder.discountAmount > 0 && (
+                <div className="flex justify-between text-sm text-amber-800">
+                  <span>Diskon ({selectedOrder.voucherCode}):</span>
+                  <span>- Rp {Number(selectedOrder.discountAmount).toLocaleString('id-ID')}</span>
+                </div>
+              )}
+              {selectedOrder.paymentStatus === 'DP' && checkoutMode !== 'pickup' && (
+                <div className="flex justify-between text-sm text-amber-800">
+                  <span>DP (Sudah Dibayar):</span>
+                  <span>- Rp {Number(selectedOrder.dpNominal).toLocaleString('id-ID')}</span>
+                </div>
+              )}
+              <div className="flex justify-between font-bold text-lg text-amber-900 pt-2 border-t border-amber-200">
+                <span>Total Ditagihkan:</span>
+                <span>Rp {selectedOrder.paymentStatus === 'Lunas' ? 0 : Math.max(0, Number(selectedOrder.total) - Number(selectedOrder.discountAmount) - (selectedOrder.paymentStatus === 'DP' && checkoutMode !== 'pickup' ? Number(selectedOrder.dpNominal) : 0)).toLocaleString('id-ID')}</span>
+              </div>
+            </div>
+
+            {selectedOrder.paymentStatus !== 'Lunas' && (
+              <>
+                <label className="block text-sm font-bold text-gray-700 mb-2">Metode Pembayaran</label>
+                <select 
+                  value={checkoutPaymentMethod} 
+                  onChange={e => {
+                    setCheckoutPaymentMethod(e.target.value);
+                    setQrisUrl(null);
+                  }} 
+                  className="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-gray-900 focus:outline-none focus:border-amber-500 font-medium mb-4"
+                >
+                  <option value="Cash">Cash</option>
+                  <option value="Transfer">Transfer</option>
+                  <option value="QRIS">QRIS</option>
+                </select>
+              </>
+            )}
+
+            {checkoutMode === 'pickup' && pickupPaymentStatus === 'DP' && (
+              <div className="mb-4">
+                <label className="block text-sm font-bold text-gray-700 mb-2">Nominal DP yang dibayarkan</label>
+                <div className="relative">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 font-medium">Rp</span>
+                  <input 
+                    type="number" 
+                    value={dpInputAmount} 
+                    onChange={e => {
+                      setDpInputAmount(e.target.value === '' ? '' : Number(e.target.value));
+                      if (checkoutPaymentMethod === 'QRIS') setQrisUrl(null); // Force QRIS reload on change
+                    }} 
+                    className="w-full bg-white border border-gray-300 rounded-lg pl-10 pr-4 py-2 text-gray-900 focus:outline-none focus:border-amber-500 font-medium" 
+                    placeholder="Contoh: 50000" 
+                  />
+                </div>
+              </div>
+            )}
+
+            {selectedOrder.paymentStatus !== 'Lunas' && checkoutPaymentMethod === 'QRIS' && (
+              <div className="mb-4 flex flex-col items-center justify-center p-4 bg-white border border-gray-200 rounded-lg">
+                {qrisLoading ? (
+                  <div className="flex flex-col items-center py-4">
+                    <RefreshCcw className="w-8 h-8 animate-spin text-sky-600 mb-2" />
+                    <p className="text-sm font-medium text-gray-600">Membuat QRIS...</p>
+                  </div>
+                ) : qrisUrl ? (
+                  <div className="flex flex-col items-center w-full">
+                    <img src="/qris-logo.png" alt="QRIS" className="h-8 mx-auto mb-2 object-contain" />
+                    <div className="bg-white p-2 border-2 border-gray-100 rounded-xl mb-3 shadow-sm w-full max-w-[250px]">
+                      <img src={qrisUrl} alt="QRIS Payment" className="w-full h-auto object-contain" />
+                    </div>
+                    <p className="text-[10px] text-gray-400 text-center px-4">Didukung oleh Midtrans. Saldo akan otomatis terverifikasi jika pembayaran berhasil.</p>
+                  </div>
+                ) : (
+                  <button 
+                    onClick={() => {
+                      let nominal = Math.max(0, Number(selectedOrder.total) - Number(selectedOrder.discountAmount) - (selectedOrder.paymentStatus === 'DP' ? Number(selectedOrder.dpNominal) : 0));
+                      if (checkoutMode === 'pickup' && pickupPaymentStatus === 'DP') {
+                        if (!dpInputAmount || dpInputAmount <= 0) return Swal.fire('Error', 'Harap isi nominal DP', 'error');
+                        nominal = dpInputAmount;
+                      }
+                      if (nominal > 0) generateQris(nominal);
+                    }}
+                    className="bg-sky-600 hover:bg-sky-700 text-white font-bold py-2 px-4 rounded-lg w-full transition-colors flex justify-center items-center gap-2 shadow-sm"
+                  >
+                    <RefreshCcw className="w-4 h-4" /> Generate QRIS
+                  </button>
+                )}
+              </div>
+            )}
+            
+            {checkoutPaymentMethod === 'Transfer' && (
+              <div className="bg-white p-4 rounded-lg border border-gray-200 text-center mb-4 space-y-1">
+                <p className="text-sm text-gray-500 font-medium">Transfer ke Rekening:</p>
+                <p className="font-bold text-gray-900 text-lg">BCA 1801390523</p>
+                <p className="font-medium text-gray-700 mb-2">a.n. Ananda Aldiansyah</p>
+                <img src="/bca-logo.png" alt="BCA" className="h-8 mx-auto object-contain mt-2" />
+              </div>
+            )}
+            
+            {checkoutPaymentMethod === 'Transfer' && (
+              <div className="mb-4">
+                <label className="block text-sm font-bold text-gray-700 mb-2">Bukti Pembayaran (Wajib)</label>
+                {captureMode === 'transfer' ? (
+                  <div className="space-y-4">
+                    <div className="relative rounded-lg overflow-hidden bg-black aspect-video flex items-center justify-center">
+                      <Webcam audio={false} ref={webcamRef} screenshotFormat="image/jpeg" className="w-full h-full object-cover" />
+                    </div>
+                    <div className="flex gap-2">
+                      <button onClick={capture} className="flex-1 bg-amber-600 hover:bg-amber-500 text-white py-2 rounded-lg font-medium shadow-sm">Ambil Foto</button>
+                      <button onClick={() => setCaptureMode(null)} className="flex-1 bg-white hover:bg-gray-50 text-gray-700 py-2 rounded-lg font-medium border border-gray-300">Batal</button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className={`border border-dashed rounded-lg p-4 flex flex-col items-center justify-center text-center gap-2 transition-colors cursor-pointer ${photoTransfer ? 'border-green-300 bg-green-50' : 'border-amber-300 bg-white hover:bg-amber-100/50'}`} onClick={() => setCaptureMode('transfer')}>
+                    {photoTransfer ? (
+                      <><img src={photoTransfer} alt="Transfer" className="h-24 w-full rounded object-contain shadow-sm border border-gray-200 bg-white" /><span className="text-[10px] font-bold text-green-700 uppercase mt-2">Foto Siap (Klik untuk ganti)</span></>
+                    ) : (
+                      <><Camera className="w-8 h-8 text-amber-400 mb-1" /><span className="text-sm font-medium text-amber-700">Ambil Foto Struk Transfer / Layar HP Pelanggan</span></>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+            
+            <div className="flex gap-2">
+              <button onClick={() => setCheckoutStep(0)} className="flex-1 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 font-bold py-3 rounded-lg shadow-sm transition-colors">Kembali</button>
+              {checkoutPaymentMethod === 'Transfer' && (
+                <button 
+                  onClick={() => confirmCheckout(false)} 
+                  disabled={isCompleting || (!photoTransfer)}
+                  className="flex-[2] bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white font-bold py-3 rounded-lg shadow-sm transition-colors flex items-center justify-center gap-2"
+                >
+                  {isCompleting ? <RefreshCcw className="w-5 h-5 animate-spin" /> : <CheckCircle className="w-5 h-5" />}
+                  {isCompleting ? 'Mengupload & Memproses...' : 'Selesaikan Pesanan'}
+                </button>
+              )}
+              {checkoutPaymentMethod !== 'Transfer' && checkoutPaymentMethod !== 'QRIS' && (
+                <button 
+                  onClick={() => confirmCheckout(false)} 
+                  disabled={isCompleting}
+                  className="flex-[2] bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white font-bold py-3 rounded-lg shadow-sm transition-colors flex items-center justify-center gap-2"
+                >
+                  {isCompleting ? <RefreshCcw className="w-5 h-5 animate-spin" /> : <CheckCircle className="w-5 h-5" />}
+                  {isCompleting ? 'Memproses...' : 'Selesaikan Pesanan'}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+        )}
+      </div>
+      
+      <ReturnReceiptGenerator ref={receiptRef} />
+      <PickupInvoiceGenerator ref={pickupInvoiceRef} />
+    </div>
+  );
+}
