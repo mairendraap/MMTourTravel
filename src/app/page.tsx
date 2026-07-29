@@ -75,10 +75,7 @@ export default function Home() {
     }
   };
 
-    return () => {
-      // Cleanup if needed
-    };
-  }, [data.recentActivity]);
+
 
   const fetchDashboardData = async () => {
     setIsLoading(true);
