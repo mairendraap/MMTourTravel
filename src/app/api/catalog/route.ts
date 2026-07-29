@@ -88,3 +88,58 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 }
+
+export async function PUT(request: Request) {
+  try {
+    const body = await request.json();
+    const { id, name, pricePerDay, category, stock } = body;
+
+    if (!id || !name || pricePerDay == null) {
+      return NextResponse.json({ success: false, error: 'ID, Nama, dan Harga wajib diisi' }, { status: 400 });
+    }
+
+    const SPREADSHEET_ID = '1fOiFNf62ujrr34y0uftMa-V69QvntSSh_lAtntUyTs4';
+    const CREDENTIALS_PATH = path.join(process.cwd(), 'skyrent-dashboard-22f942009b59.json');
+
+    const auth = new google.auth.GoogleAuth({
+      keyFile: CREDENTIALS_PATH,
+      scopes: ['https://www.googleapis.com/auth/spreadsheets'],
+    });
+
+    const sheets = google.sheets({ version: 'v4', auth });
+    
+    const res = await sheets.spreadsheets.values.get({
+      spreadsheetId: SPREADSHEET_ID,
+      range: 'Catalog!A:E',
+    });
+
+    const rows = res.data.values || [];
+    let rowIndex = -1;
+    for (let i = 0; i < rows.length; i++) {
+      if (rows[i][0] === id) {
+        rowIndex = i + 1; // 1-indexed for Sheets
+        break;
+      }
+    }
+
+    if (rowIndex === -1) {
+      return NextResponse.json({ success: false, error: 'Item tidak ditemukan di katalog' }, { status: 404 });
+    }
+
+    await sheets.spreadsheets.values.update({
+      spreadsheetId: SPREADSHEET_ID,
+      range: `Catalog!A${rowIndex}:E${rowIndex}`,
+      valueInputOption: 'USER_ENTERED',
+      requestBody: {
+        values: [
+          [id, category || 'Kamera', name, pricePerDay, stock || 'Tersedia']
+        ]
+      }
+    });
+
+    return NextResponse.json({ success: true, item: { id, category, name, pricePerDay, stock } });
+  } catch (error: any) {
+    console.error('Error updating catalog:', error);
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  }
+}

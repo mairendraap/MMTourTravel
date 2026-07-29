@@ -20,6 +20,7 @@ export default function CatalogPage() {
   // Modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [newItem, setNewItem] = useState({ name: '', pricePerDay: '', category: 'Kamera', stock: 'Tersedia' });
 
   const fetchCatalog = async () => {
@@ -63,25 +64,31 @@ export default function CatalogPage() {
     
     setIsSubmitting(true);
     try {
-      const res = await fetch('/api/catalog', {
-        method: 'POST',
+      const url = '/api/catalog';
+      const method = editingItemId ? 'PUT' : 'POST';
+      const bodyPayload: any = {
+        name: newItem.name,
+        pricePerDay: Number(newItem.pricePerDay),
+        category: newItem.category,
+        stock: newItem.stock
+      };
+      if (editingItemId) bodyPayload.id = editingItemId;
+
+      const res = await fetch(url, {
+        method: method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: newItem.name,
-          pricePerDay: Number(newItem.pricePerDay),
-          category: newItem.category,
-          stock: newItem.stock
-        })
+        body: JSON.stringify(bodyPayload)
       });
       const data = await res.json();
       
       if (data.success) {
-        alert("Berhasil menambahkan alat ke Katalog!");
+        alert(`Berhasil ${editingItemId ? 'memperbarui' : 'menambahkan'} alat!`);
         setIsModalOpen(false);
         setNewItem({ name: '', pricePerDay: '', category: 'Kamera', stock: 'Tersedia' });
+        setEditingItemId(null);
         fetchCatalog(); // Refresh list
       } else {
-        alert("Gagal menambahkan: " + data.error);
+        alert("Gagal menyimpan: " + data.error);
       }
     } catch (err: any) {
       alert("Terjadi kesalahan: " + err.message);
@@ -123,7 +130,7 @@ export default function CatalogPage() {
             <button onClick={fetchCatalog} className="p-2 bg-gray-50 text-gray-600 hover:text-sky-600 border border-gray-200 rounded-lg transition-colors">
                <RefreshCcw className={`w-5 h-5 ${isLoading ? 'animate-spin text-sky-600' : ''}`} />
             </button>
-            <button onClick={() => setIsModalOpen(true)} className="flex items-center gap-2 px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-sm font-medium transition-colors shadow-sm">
+            <button onClick={() => { setEditingItemId(null); setNewItem({ name: '', pricePerDay: '', category: 'Kamera', stock: 'Tersedia' }); setIsModalOpen(true); }} className="flex items-center gap-2 px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-sm font-medium transition-colors shadow-sm">
               <Plus className="w-4 h-4" /> Tambah Alat
             </button>
           </div>
@@ -187,7 +194,19 @@ export default function CatalogPage() {
                         </span>
                       </td>
                       <td className="px-6 py-4 text-center">
-                        <button className="p-2 text-gray-400 hover:text-sky-600 hover:bg-sky-50 rounded-lg transition-colors" title="Fitur Edit (Segera Hadir)">
+                        <button 
+                          onClick={() => {
+                            setEditingItemId(item.id);
+                            setNewItem({
+                              name: item.name,
+                              pricePerDay: item.pricePerDay.toString(),
+                              category: item.category,
+                              stock: item.stock
+                            });
+                            setIsModalOpen(true);
+                          }}
+                          className="p-2 text-gray-400 hover:text-sky-600 hover:bg-sky-50 rounded-lg transition-colors" title="Edit Alat"
+                        >
                           <Edit2 className="w-4 h-4" />
                         </button>
                       </td>
@@ -205,7 +224,7 @@ export default function CatalogPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/50 backdrop-blur-sm animate-in fade-in duration-200">
           <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
             <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
-              <h2 className="text-lg font-semibold text-gray-900">Tambah Alat ke Katalog</h2>
+              <h2 className="text-lg font-semibold text-gray-900">{editingItemId ? 'Edit Alat' : 'Tambah Alat ke Katalog'}</h2>
               <button onClick={() => setIsModalOpen(false)} className="text-gray-400 hover:text-gray-600 p-1 rounded-md hover:bg-gray-100 transition-colors">
                 <X className="w-5 h-5" />
               </button>
