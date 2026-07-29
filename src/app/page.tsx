@@ -75,46 +75,10 @@ export default function Home() {
     }
   };
 
-  useEffect(() => {
-    if (showScanner) {
-      isScanning.current = false;
-      import('html5-qrcode').then(({ Html5QrcodeScanner }) => {
-        setTimeout(() => {
-          // Check if it's running on HTTPS or localhost. If not, don't auto-start webcam.
-          const isSecure = window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-          
-          if (isSecure) {
-            html5QrcodeScanner.current = new Html5QrcodeScanner("reader", {
-              qrbox: { width: 250, height: 250 },
-              fps: 5,
-            }, false);
-
-            let scanReady = false;
-            setTimeout(() => scanReady = true, 1500);
-
-            html5QrcodeScanner.current.render(
-              (decodedText: string) => {
-                if (isScanning.current || !scanReady) return;
-                isScanning.current = true;
-                processQrText(decodedText);
-              },
-              (error: any) => {}
-            );
-          }
-        }, 100);
-      }).catch(err => console.error("Error loading scanner:", err));
-    } else {
-      if (html5QrcodeScanner.current) {
-        html5QrcodeScanner.current.clear().catch(console.error);
-      }
-    }
-    
     return () => {
-      if (html5QrcodeScanner.current) {
-        html5QrcodeScanner.current.clear().catch(console.error);
-      }
+      // Cleanup if needed
     };
-  }, [showScanner, data.recentActivity]);
+  }, [data.recentActivity]);
 
   const fetchDashboardData = async () => {
     setIsLoading(true);
@@ -259,11 +223,19 @@ export default function Home() {
             <RefreshCcw className={`w-5 h-5 ${isLoading ? 'animate-spin' : ''}`} />
           </button>
           <button 
-            onClick={() => setShowScanner(true)} 
+            onClick={() => fileInputRef.current?.click()} 
             className="px-4 py-2 bg-gray-800 hover:bg-gray-900 text-white rounded-lg font-medium transition-colors shadow-sm flex items-center justify-center gap-2"
           >
             <Camera className="w-4 h-4" /> <span className="hidden sm:inline">Scan Invoice</span>
           </button>
+          <input 
+            type="file" 
+            accept="image/*" 
+            capture="environment"
+            className="hidden" 
+            ref={fileInputRef}
+            onChange={handleFileUpload}
+          />
           <Link href="/new-order" className="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-lg font-medium transition-colors shadow-sm flex items-center justify-center">
             + Pesanan Baru
           </Link>
@@ -478,52 +450,8 @@ export default function Home() {
         />
       )}
 
-      {/* QR SCANNER MODAL */}
-      {showScanner && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-gray-900/80 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200 flex flex-col">
-            <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
-              <h2 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
-                <Camera className="w-5 h-5 text-sky-600" />
-                Scan QR Invoice
-              </h2>
-              <button onClick={() => setShowScanner(false)} className="text-gray-400 hover:text-gray-600 p-1 rounded-md hover:bg-gray-100 transition-colors">
-                <X className="w-6 h-6" />
-              </button>
-            </div>
-            <div className="p-6">
-              <div id="reader" className="w-full rounded-xl overflow-hidden bg-black aspect-square max-h-[400px] flex items-center justify-center">
-                {/* Fallback UI if camera doesn't start */}
-                <div className="text-gray-400 text-sm text-center p-4">
-                  <Camera className="w-12 h-12 mx-auto mb-2 opacity-20" />
-                  Kamera menyala... <br/>(Jika layar tetap hitam, gunakan tombol di bawah)
-                </div>
-              </div>
-              
-              <div className="mt-4 flex flex-col items-center justify-center gap-3">
-                <input 
-                  type="file" 
-                  accept="image/*" 
-                  capture="environment"
-                  className="hidden" 
-                  ref={fileInputRef}
-                  onChange={handleFileUpload}
-                />
-                <button 
-                  onClick={() => fileInputRef.current?.click()}
-                  className="w-full py-3 bg-sky-50 text-sky-700 border border-sky-200 rounded-xl font-medium hover:bg-sky-100 transition-colors shadow-sm flex items-center justify-center gap-2"
-                >
-                  <Camera className="w-5 h-5" />
-                  Buka Kamera / Upload Foto QR
-                </button>
-                <p className="text-center text-xs text-gray-400">
-                  Browser HP memblokir kamera otomatis karena alasan keamanan. Klik tombol di atas untuk memotret QR secara manual.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Hidden reader element required by html5-qrcode to process images via file upload */}
+      <div id="reader" style={{ display: 'none' }}></div>
     </div>
   );
 }
