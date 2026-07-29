@@ -29,8 +29,7 @@ export default function Navbar() {
   useEffect(() => {
     const fetchWaStatus = async () => {
       try {
-        const hostname = typeof window !== 'undefined' ? window.location.hostname : 'localhost';
-        const res = await fetch(`http://${hostname}:3001/status`);
+        const res = await fetch(`/api/wa/status`);
         if (res.ok) {
           const data = await res.json();
           setWaStatus(data.status);
@@ -203,8 +202,7 @@ export default function Navbar() {
                   
                   <button 
                     onClick={async () => {
-                      const hostname = typeof window !== 'undefined' ? window.location.hostname : 'localhost';
-                      await fetch(`http://${hostname}:3001/logout`, { method: 'POST' });
+                      await fetch(`/api/wa/logout`, { method: 'POST' });
                       setWaStatus('DISCONNECTED');
                     }}
                     className="px-4 py-2 bg-red-50 text-red-600 border border-red-200 rounded-lg hover:bg-red-100 transition-colors font-medium text-sm"
