@@ -8,10 +8,13 @@ services:
     ports:
       - "3000:3000"
       - "3001:3001"
+    env_file:
+      - .env.local
     volumes:
       - wwebjs_auth:/app/.wwebjs_auth
       - wwebjs_cache:/app/.wwebjs_cache
       - uploads_data:/app/public/uploads
+      - ./skyrent-dashboard-22f942009b59.json:/app/skyrent-dashboard-22f942009b59.json
     environment:
       - NODE_ENV=production
 
