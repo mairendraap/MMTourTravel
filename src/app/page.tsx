@@ -100,17 +100,20 @@ export default function Home() {
               { facingMode: "environment" },
               { fps: 5, qrbox: { width: 250, height: 250 } },
               (decodedText: string) => {
-                if (isScanning.current || !scanReady) return;
-                isScanning.current = true;
-                
-                // Stop camera before processing
-                html5QrCode.stop().then(() => {
-                  html5QrCode.clear();
-                  processQrText(decodedText);
-                }).catch(() => {
-                  processQrText(decodedText);
-                });
-              },
+              if (isScanning.current || !scanReady) return;
+              // Ignore non-invoice QR codes (e.g. Midtrans QRIS)
+              if (!decodedText.includes('RNT-') && !decodedText.includes('orderId=')) return;
+              
+              isScanning.current = true;
+              
+              // Stop camera before processing
+              html5QrCode.stop().then(() => {
+                html5QrCode.clear();
+                processQrText(decodedText);
+              }).catch(() => {
+                processQrText(decodedText);
+              });
+            },
               (error: any) => {}
             ).catch((err: any) => console.error("Camera start failed", err));
           }

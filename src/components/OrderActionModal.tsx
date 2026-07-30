@@ -128,7 +128,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
         
       if (nominal > 0) {
         const timer = setTimeout(() => {
-          generateQris(nominal);
+          generateQris(Math.round(nominal));
         }, 800);
         return () => clearTimeout(timer);
       }

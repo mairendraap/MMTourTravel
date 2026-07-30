@@ -290,9 +290,7 @@ export default function NewOrderPage() {
   useEffect(() => {
     if (customerInfo.paymentMethod === 'QRIS' && !qrisUrl && (customerInfo.paymentStatus === 'Lunas' || customerInfo.paymentStatus === 'DP')) {
       const nominal = customerInfo.paymentStatus === 'DP' ? Number(customerInfo.dpNominal) : grandTotal;
-      if (nominal > 0) {
-        generateQris(nominal);
-      }
+      generateQris(Math.round(nominal));
     }
   }, [customerInfo.paymentMethod, customerInfo.paymentStatus, qrisUrl, grandTotal, customerInfo.dpNominal]);
 
@@ -1084,7 +1082,7 @@ export default function NewOrderPage() {
                   <div style={{ color: '#059669' }}>Diskon ({appliedVoucher?.code}): <strong>- Rp {discountAmount.toLocaleString('id-ID')}</strong></div>
                 )}
                 {customerInfo.paymentStatus === 'DP' && (
-                  <div style={{ color: '#d97706' }}>DP Dibayar: <strong>- Rp {customerInfo.dpNominal.toLocaleString('id-ID')}</strong></div>
+                  <div style={{ color: '#d97706' }}>DP Dibayar ({customerInfo.paymentMethod}): <strong>- Rp {customerInfo.dpNominal.toLocaleString('id-ID')}</strong></div>
                 )}
               </div>
               <div style={{ width: '300px', backgroundColor: '#f0f9ff', padding: '24px', borderRadius: '8px', border: '1px solid #e0f2fe' }}>

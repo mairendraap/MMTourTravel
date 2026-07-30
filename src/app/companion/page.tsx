@@ -32,6 +32,9 @@ function CompanionContent() {
             { fps: 5, qrbox: { width: 250, height: 250 } },
             (decodedText: string) => {
               if (isScanning.current || !scanReady) return;
+              // Ignore non-invoice QR codes (e.g. Midtrans QRIS)
+              if (!decodedText.includes('RNT-') && !decodedText.includes('orderId=')) return;
+              
               isScanning.current = true;
               
               html5QrCode.stop().then(() => {
