@@ -19,7 +19,7 @@ export async function GET() {
     const [ordersRes] = await Promise.all([
       sheets.spreadsheets.values.get({
         spreadsheetId: SPREADSHEET_ID,
-        range: 'Orders!A:Q',
+        range: 'Orders!A:T',
       })
     ]);
 

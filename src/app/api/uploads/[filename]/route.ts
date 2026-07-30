@@ -5,7 +5,8 @@ import fs from 'fs';
 export async function GET(request: NextRequest, context: any) {
   try {
     const { params } = context;
-    const filename = await params.filename;
+    const resolvedParams = await params;
+    const filename = resolvedParams.filename;
 
     if (!filename) {
       return NextResponse.json({ error: 'Filename is required' }, { status: 400 });

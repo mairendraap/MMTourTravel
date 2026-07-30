@@ -7,6 +7,7 @@ import { Camera, Plus, Trash2, Image as ImageIcon, FileText, RefreshCcw, Send } 
 import { playBeep, playShutter, playSuccess } from '@/utils/sound';
 import Swal from 'sweetalert2';
 import { toBlob, toPng } from 'html-to-image';
+import jsPDF from 'jspdf';
 
 type OrderItem = {
   id: string;

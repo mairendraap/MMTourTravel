@@ -68,7 +68,7 @@ export async function POST(request: Request) {
     }
 
     // 1. Update Orders sheet
-    const ordersRes = await sheets.spreadsheets.values.get({ spreadsheetId: SPREADSHEET_ID, range: 'Orders!A:M' });
+    const ordersRes = await sheets.spreadsheets.values.get({ spreadsheetId: SPREADSHEET_ID, range: 'Orders!A:T' });
     const ordersRows = ordersRes.data.values || [];
     let orderRowIndex = -1;
     for (let i = 0; i < ordersRows.length; i++) {
@@ -83,7 +83,7 @@ export async function POST(request: Request) {
     }
     
     const rowToUpdate = [...ordersRows[orderRowIndex]];
-    while(rowToUpdate.length < 18) rowToUpdate.push(''); // Ensure length up to index 17
+    while(rowToUpdate.length < 20) rowToUpdate.push(''); // Ensure length up to index 19 (Column T)
     rowToUpdate[8] = 'Sedang Disewa';
     if (photoCustomer && photoCustomer.startsWith('data:image')) rowToUpdate[10] = customerLink;
     if (photoKtp && photoKtp.startsWith('data:image')) rowToUpdate[11] = ktpLink;
@@ -92,7 +92,7 @@ export async function POST(request: Request) {
 
     await sheets.spreadsheets.values.update({
       spreadsheetId: SPREADSHEET_ID,
-      range: `Orders!A${orderRowIndex + 1}:R${orderRowIndex + 1}`,
+      range: `Orders!A${orderRowIndex + 1}:T${orderRowIndex + 1}`,
       valueInputOption: 'USER_ENTERED',
       requestBody: { values: [rowToUpdate] }
     });
