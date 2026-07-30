@@ -312,7 +312,7 @@ export default function NewOrderPage() {
 
     if (customerInfo.paymentStatus !== 'Booking') {
       if (!photoKtp || !photoCustomer) {
-        return Swal.fire('Wajib Foto', 'Untuk pesanan dengan status Lunas, DP, atau Belum Lunas (aktif), Foto KTP dan Foto Wajah WAJIB diisi!', 'warning');
+        return Swal.fire('Wajib Foto', 'Untuk pesanan dengan status Lunas, DP, atau Belum Lunas (aktif), Foto KTP dan Foto Setengah Badan WAJIB diisi!', 'warning');
       }
     }
 
@@ -643,7 +643,7 @@ export default function NewOrderPage() {
               </div>
               <div className="flex flex-col gap-2">
                 <div className="border border-gray-300 border-dashed rounded-lg p-4 flex flex-col items-center justify-center text-center gap-2 bg-gray-50/50">
-                  {photoCustomer ? <img src={photoCustomer} alt="Customer" className="h-24 w-full rounded object-cover shadow-sm border border-gray-200" /> : <><Camera className="w-8 h-8 text-gray-400" /><span className="text-sm font-medium text-gray-600">Foto Wajah</span></>}
+                  {photoCustomer ? <img src={photoCustomer} alt="Customer" className="h-24 w-full rounded object-cover shadow-sm border border-gray-200" /> : <><Camera className="w-8 h-8 text-gray-400" /><span className="text-sm font-medium text-gray-600">Foto Setengah Badan</span></>}
                 </div>
                 <div className="flex gap-1">
                    <button onClick={() => setCaptureMode('customer')} className="flex-1 text-[10px] bg-sky-100 text-sky-700 py-2 rounded hover:bg-sky-200 font-medium flex items-center justify-center gap-1"><Camera className="w-3 h-3"/> Kamera</button>
@@ -911,7 +911,7 @@ export default function NewOrderPage() {
                 audio={false}
                 ref={webcamRef}
                 screenshotFormat="image/jpeg"
-                videoConstraints={{ facingMode: captureMode === 'ktp' || captureMode === 'transfer' ? 'environment' : 'user' }}
+                videoConstraints={{ facingMode: 'environment' }}
                 className="w-full h-full object-cover"
               />
               {/* Guides */}

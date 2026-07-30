@@ -184,7 +184,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
     const hasCustomer = (selectedOrder.photoCustomer && selectedOrder.photoCustomer !== 'Tidak Ada' && selectedOrder.photoCustomer !== 'Gagal Upload') || photoCustomer;
 
     if (!hasKtp || !hasCustomer) {
-      return Swal.fire('Wajib Foto', 'Foto KTP dan Wajah pelanggan WAJIB diisi (lengkap) sebelum alat diserahkan ke pelanggan!', 'warning');
+      return Swal.fire('Wajib Foto', 'Foto KTP dan Setengah Badan pelanggan WAJIB diisi (lengkap) sebelum alat diserahkan ke pelanggan!', 'warning');
     }
 
     if (checkoutStep === 0 && pickupPaymentStatus !== selectedOrder.paymentStatus && pickupPaymentStatus !== 'Belum Lunas') {
@@ -527,9 +527,9 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
               )}
               {isValidPhoto(selectedOrder.photoCustomer) && (
                 <div>
-                  <p className="text-xs text-gray-500 font-medium mb-1">Foto Wajah</p>
+                  <p className="text-xs text-gray-500 font-medium mb-1">Foto Setengah Badan</p>
                   <a href={selectedOrder.photoCustomer} target="_blank" rel="noreferrer" className="block w-full aspect-video bg-gray-100 rounded-lg overflow-hidden hover:opacity-90 transition-opacity">
-                    <img src={selectedOrder.photoCustomer} alt="Wajah" className="w-full h-full object-cover" />
+                    <img src={selectedOrder.photoCustomer} alt="Setengah Badan" className="w-full h-full object-cover" />
                   </a>
                 </div>
               )}
@@ -636,9 +636,9 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
                     <div className="flex flex-col gap-2">
                       <div className={`border border-dashed rounded-lg p-3 flex flex-col items-center justify-center text-center gap-2 transition-colors ${photoCustomer ? 'border-green-300 bg-green-50' : 'border-sky-300 bg-white'}`}>
                         {photoCustomer ? (
-                          <><img src={photoCustomer} alt="Customer" className="h-16 w-full rounded object-cover shadow-sm border border-gray-200" /><span className="text-[10px] font-bold text-green-700 uppercase">Wajah Siap</span></>
+                          <><img src={photoCustomer} alt="Customer" className="h-16 w-full rounded object-cover shadow-sm border border-gray-200" /><span className="text-[10px] font-bold text-green-700 uppercase">Foto Siap</span></>
                         ) : (
-                          <><Camera className="w-6 h-6 text-sky-400" /><span className="text-xs font-medium text-sky-700">Foto Wajah</span></>
+                          <><Camera className="w-6 h-6 text-sky-400" /><span className="text-xs font-medium text-sky-700">Setengah Badan</span></>
                         )}
                       </div>
                       <div className="flex gap-1">
@@ -938,7 +938,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
           <div className="w-full max-w-lg flex flex-col items-center">
             <div className="w-full flex justify-between items-center mb-4 px-2">
               <h3 className="text-white font-bold text-lg">
-                Ambil Foto {captureMode === 'ktp' ? 'KTP/ID' : captureMode === 'customer' ? 'Wajah Pelanggan' : 'Bukti Transfer'}
+                Ambil Foto {captureMode === 'ktp' ? 'KTP/ID' : captureMode === 'customer' ? 'Setengah Badan' : 'Bukti Transfer'}
               </h3>
               <button onClick={() => setCaptureMode(null)} className="text-white/70 hover:text-white p-2">
                 <X className="w-6 h-6" />
@@ -950,7 +950,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
                 audio={false}
                 ref={webcamRef}
                 screenshotFormat="image/jpeg"
-                videoConstraints={{ facingMode: captureMode === 'ktp' || captureMode === 'transfer' ? 'environment' : 'user' }}
+                videoConstraints={{ facingMode: 'environment' }}
                 className="w-full h-full object-cover"
               />
               {/* Guides */}
