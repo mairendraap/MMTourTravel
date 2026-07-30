@@ -502,7 +502,7 @@ export default function NewOrderPage() {
         <div className="space-y-6">
           <div className="bg-white rounded-xl p-6 border border-gray-200 shadow-sm">
             <h2 className="text-lg font-semibold text-gray-900 mb-4 border-b border-gray-100 pb-2">Jadwal Sewa & Pembayaran</h2>
-            <div className="grid grid-cols-2 gap-4 mb-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Tanggal Ambil</label>
                 <input type="datetime-local" value={customerInfo.startDate} onChange={e => setCustomerInfo({...customerInfo, startDate: e.target.value})} className="w-full bg-white border border-gray-300 rounded-lg px-4 py-2 text-gray-900 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500" />
@@ -524,7 +524,7 @@ export default function NewOrderPage() {
             
             {(customerInfo.paymentStatus === 'DP' || customerInfo.paymentStatus === 'Lunas') && (
               <div className="mt-4 pt-4 border-t border-gray-100">
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Metode Bayar</label>
                     <select value={customerInfo.paymentMethod} onChange={e => setCustomerInfo({...customerInfo, paymentMethod: e.target.value})} className="w-full bg-white border border-gray-300 rounded-lg px-4 py-2 text-gray-900 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500">
@@ -554,7 +554,7 @@ export default function NewOrderPage() {
                 <label className="block text-sm font-medium text-gray-700 mb-1">Nama Lengkap</label>
                 <input type="text" value={customerInfo.name} onChange={e => setCustomerInfo({...customerInfo, name: e.target.value})} className="w-full bg-white border border-gray-300 rounded-lg px-4 py-2 text-gray-900 focus:outline-none focus:border-sky-500" placeholder="Masukkan nama..." />
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Nomor HP / WA</label>
                   <input type="text" value={customerInfo.phone} onChange={e => setCustomerInfo({...customerInfo, phone: e.target.value})} className="w-full bg-white border border-gray-300 rounded-lg px-4 py-2 text-gray-900 focus:outline-none focus:border-sky-500" placeholder="08..." />
@@ -636,7 +636,7 @@ export default function NewOrderPage() {
                 }
               }}
             />
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="flex flex-col gap-2">
                 <div className="border border-gray-300 border-dashed rounded-lg p-4 flex flex-col items-center justify-center text-center gap-2 bg-gray-50/50">
                   {photoKtp ? <img src={photoKtp} alt="KTP" className="h-24 w-full rounded object-cover shadow-sm border border-gray-200" /> : <><ImageIcon className="w-8 h-8 text-gray-400" /><span className="text-sm font-medium text-gray-600">Foto KTP/ID</span></>}

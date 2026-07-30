@@ -516,7 +516,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
           </div>
 
           {isValidPhoto(selectedOrder.photoCustomer) || isValidPhoto(selectedOrder.photoKtp) ? (
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {isValidPhoto(selectedOrder.photoKtp) && (
                 <div>
                   <p className="text-xs text-gray-500 font-medium mb-1">KTP / Identitas</p>
@@ -618,7 +618,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
                 />
 
                 <div className="mb-4">
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="flex flex-col gap-2">
                       <div className={`border border-dashed rounded-lg p-3 flex flex-col items-center justify-center text-center gap-2 transition-colors ${photoKtp ? 'border-green-300 bg-green-50' : 'border-sky-300 bg-white'}`}>
                         {photoKtp ? (
@@ -678,7 +678,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-4 text-sm mt-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm mt-4">
             <div>
               <p className="text-gray-500 font-medium">Waktu Ambil</p>
               <p className="font-semibold text-gray-900">{selectedOrder.startDate ? selectedOrder.startDate.replace('T', ' ') : '-'}</p>
@@ -901,7 +901,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
               </div>
             )}
             
-            <div className="flex gap-2">
+            <div className="flex flex-col sm:flex-row gap-2">
               <button onClick={() => setCheckoutStep(0)} className="flex-1 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 font-bold py-3 rounded-lg shadow-sm transition-colors">Kembali</button>
               {checkoutPaymentMethod === 'Transfer' && (
                 <button 
