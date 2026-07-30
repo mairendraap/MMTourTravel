@@ -1,0 +1,3 @@
+skyrentdashboard.web.id {
+    reverse_proxy skyrent-dashboard:3000
+}
