@@ -315,6 +315,7 @@ export default function NewOrderPage() {
         throw new Error(data.error);
       }
     } catch (err: any) {
+      if (err.message.includes('orderId') && err.message.includes('grossAmount')) return;
       Swal.fire('Error', 'Gagal memuat QRIS: ' + err.message, 'error');
     } finally {
       setQrisLoading(false);
