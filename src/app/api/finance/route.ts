@@ -40,12 +40,8 @@ export async function GET() {
       });
     }
 
-    // Sort descending by date & time
-    transactions.sort((a, b) => {
-      const dtA = new Date(`${a.date}T${a.time}`).getTime();
-      const dtB = new Date(`${b.date}T${b.time}`).getTime();
-      return dtB - dtA;
-    });
+    // Reverse the array so the most recently appended row (newest) is at the top
+    transactions.reverse();
 
     return NextResponse.json({ success: true, data: transactions });
   } catch (error: any) {

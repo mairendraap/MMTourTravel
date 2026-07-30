@@ -2,7 +2,8 @@
 
 import { useState, useRef, useCallback, useEffect } from 'react';
 import Webcam from 'react-webcam';
-import { Camera, Plus, Trash2, Image as ImageIcon, FileText, RefreshCcw } from 'lucide-react';
+import { Camera, Plus, Trash2, Image as ImageIcon, FileText, RefreshCcw, Send } from 'lucide-react';
+import html2canvas from 'html2canvas';
 import { playBeep, playShutter, playSuccess } from '@/utils/sound';
 import Swal from 'sweetalert2';
 import jsPDF from 'jspdf';
@@ -39,7 +40,7 @@ export default function NewOrderPage() {
   };
 
   const [customerInfo, setCustomerInfo] = useState({ 
-    name: '', phone: '', gender: 'L', address: '', startDate: getLocalISO(), endDate: getLocalISO(), paymentStatus: 'Belum Lunas', dpNominal: 0, paymentMethod: 'Cash' 
+    name: '', phone: '', gender: 'L', address: '', startDate: getLocalISO(), endDate: getLocalISO(), paymentStatus: 'Belum Lunas', dpNominal: 0, paymentMethod: 'Cash', notes: '' 
   });
   const customerInfoRef = useRef(customerInfo);
   useEffect(() => { customerInfoRef.current = customerInfo; }, [customerInfo]);
@@ -110,7 +111,47 @@ export default function NewOrderPage() {
         setItems([...items, { id: Math.random().toString(), catalogId: item.id, name: item.name, pricePerDay: item.pricePerDay, qty: 1, isCustom: false }]);
       }
     }
-    e.target.value = "";
+  };
+
+  const sendBillingWA = async () => {
+    try {
+      const el = document.getElementById('billing-capture-area');
+      if (!el) return Swal.fire('Error', 'Elemen tagihan tidak ditemukan', 'error');
+      
+      Swal.fire({ title: 'Menyiapkan Tagihan...', text: 'Membuat gambar tagihan...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+      await new Promise(r => setTimeout(r, 100));
+      
+      const canvas = await html2canvas(el, { scale: 2, useCORS: true, backgroundColor: '#f0f9ff' });
+      
+      canvas.toBlob(async (blob) => {
+        if (!blob) return Swal.fire('Error', 'Gagal membuat gambar', 'error');
+        
+        const formData = new FormData();
+        let formattedPhone = (customerInfo.phone || '').trim().replace(/\D/g, '');
+        if (formattedPhone.startsWith('0')) formattedPhone = '62' + formattedPhone.substring(1);
+        
+        const nominal = customerInfo.paymentStatus === 'DP' ? Number(customerInfo.dpNominal) : Math.max(0, grandTotal);
+        
+        const message = `Halo *${customerInfo.name}*, berikut rincian tagihan pesanan alat Anda.\n\nSilakan lakukan transfer sebesar *Rp ${nominal.toLocaleString('id-ID')}* ke:\n🏦 *BCA 1801390523*\n👤 a.n. *Ananda Aldiansyah*\n\nMohon kirimkan bukti transfer/pembayaran jika sudah selesai. Terima kasih!`;
+        
+        formData.append('phone', formattedPhone);
+        formData.append('message', message);
+        formData.append('file', blob, `Tagihan_${formattedPhone}.jpg`);
+        formData.append('filename', `Tagihan_${formattedPhone}.jpg`);
+        
+        Swal.fire({ title: 'Mengirim WA...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+        const res = await fetch('/api/whatsapp', { method: 'POST', body: formData });
+        const data = await res.json();
+        
+        if (data.success) {
+          Swal.fire('Terkirim!', 'Informasi tagihan & rekening berhasil dikirim ke WhatsApp pelanggan.', 'success');
+        } else {
+          Swal.fire('Gagal', data.error || 'Gagal kirim WA', 'error');
+        }
+      }, 'image/jpeg');
+    } catch (e: any) {
+      Swal.fire('Error', e.message, 'error');
+    }
   };
 
   const addCustomItem = () => setItems([...items, { id: Math.random().toString(), name: 'Barang Custom', pricePerDay: '', qty: 1, isCustom: true }]);
@@ -292,7 +333,8 @@ export default function NewOrderPage() {
           photoKtp: photoKtp,
           photoCustomer: photoCustomer,
           paymentStatus: currentCustomerInfo.paymentStatus,
-          photoProofUrl: proofUrl
+          photoProofUrl: proofUrl,
+          notes: currentCustomerInfo.notes
         })
       });
       const data = await res.json();
@@ -323,6 +365,15 @@ export default function NewOrderPage() {
       const imgProps2 = pdf.getImageProperties(canvas2.toDataURL('image/jpeg'));
       const pdfHeight2 = (imgProps2.height * pdfWidth) / imgProps2.width;
       pdf.addImage(canvas2.toDataURL('image/jpeg'), 'JPEG', 0, 0, pdfWidth, pdfHeight2);
+
+      const page3 = invoiceRef.current!.querySelector('#invoice-page-3') as HTMLElement;
+      if (page3) {
+        const canvas3 = await html2canvas(page3, { scale: 2, useCORS: true, allowTaint: true, backgroundColor: '#ffffff' });
+        pdf.addPage();
+        const imgProps3 = pdf.getImageProperties(canvas3.toDataURL('image/jpeg'));
+        const pdfHeight3 = (imgProps3.height * pdfWidth) / imgProps3.width;
+        pdf.addImage(canvas3.toDataURL('image/jpeg'), 'JPEG', 0, 0, pdfWidth, pdfHeight3);
+      }
       
       pdf.save(`Invoice_Skyrent_${currentCustomerInfo.name || 'Customer'}.pdf`);
       const pdfBlob = pdf.output('blob');
@@ -586,6 +637,17 @@ export default function NewOrderPage() {
                 </div>
               </div>
             </div>
+            
+            <div className="mt-4">
+              <label className="block text-sm font-medium text-gray-700 mb-1">Catatan Internal (Tidak Tampil di Nota)</label>
+              <textarea 
+                value={customerInfo.notes} 
+                onChange={(e) => setCustomerInfo({...customerInfo, notes: e.target.value})} 
+                className="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-sm text-gray-900 focus:outline-none focus:border-sky-500 min-h-[80px]" 
+                placeholder="Contoh: Titip KTP di laci, atau info penting lainnya..." 
+              />
+            </div>
+            
             <p className="text-xs text-gray-500 mt-4 text-center">Jika status pesanan adalah Booking (diambil nanti), foto boleh dikosongkan terlebih dahulu dan difoto saat pelanggan mengambil alat.</p>
           </div>
         </div>
@@ -691,53 +753,61 @@ export default function NewOrderPage() {
             
             <div className="p-6 space-y-6 overflow-y-auto">
               <div className="bg-sky-50 border border-sky-200 rounded-xl p-5 shadow-inner">
-                <h3 className="text-sky-900 font-bold mb-3 flex items-center gap-2">Konfirmasi {customerInfo.paymentMethod}</h3>
-                
-                <div className="mb-4">
-                  <div className="flex justify-between text-sm text-sky-800 mb-2">
-                    <span>Jumlah yang harus dibayar:</span>
-                    <span className="font-bold text-lg">Rp {(customerInfo.paymentStatus === 'DP' ? customerInfo.dpNominal : Math.max(0, grandTotal)).toLocaleString('id-ID')}</span>
+                <div id="billing-capture-area" className="space-y-4 pb-2">
+                  <h3 className="text-sky-900 font-bold mb-3 flex items-center gap-2">Konfirmasi {customerInfo.paymentMethod}</h3>
+                  
+                  <div className="mb-4">
+                    <div className="flex justify-between text-sm text-sky-800 mb-2">
+                      <span>Jumlah yang harus dibayar:</span>
+                      <span className="font-bold text-lg">Rp {(customerInfo.paymentStatus === 'DP' ? customerInfo.dpNominal : Math.max(0, grandTotal)).toLocaleString('id-ID')}</span>
+                    </div>
                   </div>
-                </div>
 
-                {customerInfo.paymentMethod === 'QRIS' && (
-                  <div className="bg-white p-4 rounded-lg border border-sky-200 text-center mb-4">
-                    {qrisLoading ? (
-                      <div className="flex flex-col items-center justify-center h-48 bg-gray-50 rounded-lg border border-gray-100">
-                        <RefreshCcw className="w-8 h-8 animate-spin text-sky-500 mb-2" />
-                        <p className="text-sm text-gray-500 font-medium">Memuat QRIS Midtrans...</p>
-                      </div>
-                    ) : qrisUrl ? (
-                      <>
-                        <img src="/qris-logo.png" alt="QRIS" className="h-6 mx-auto mb-2 object-contain" />
-                        <img src={qrisUrl} alt="QRIS" className="w-48 h-48 object-contain mx-auto border border-gray-100 rounded-lg" onError={(e) => e.currentTarget.style.display = 'none'} />
-                        <div className="flex items-center justify-center gap-2 mt-3 text-sky-600">
-                          <RefreshCcw className="w-4 h-4 animate-spin" />
-                          <span className="text-xs font-bold">Menunggu Pembayaran...</span>
+                  {customerInfo.paymentMethod === 'QRIS' && (
+                    <div className="bg-white p-4 rounded-lg border border-sky-200 text-center mb-4">
+                      {qrisLoading ? (
+                        <div className="flex flex-col items-center justify-center h-48 bg-gray-50 rounded-lg border border-gray-100">
+                          <RefreshCcw className="w-8 h-8 animate-spin text-sky-500 mb-2" />
+                          <p className="text-sm text-gray-500 font-medium">Memuat QRIS Midtrans...</p>
                         </div>
-                      </>
-                    ) : (
-                      <p className="text-sm text-red-500 font-medium py-10">
-                        {((customerInfo.paymentStatus === 'DP' ? Number(customerInfo.dpNominal) : grandTotal) <= 0) 
-                          ? 'Nominal transaksi Rp 0. Masukkan alat / nominal DP terlebih dahulu.' 
-                          : 'Gagal memuat QRIS.'}
-                      </p>
-                    )}
-                    <p className="text-[10px] text-gray-400 mt-2">Scan QRIS menggunakan Mobile Banking atau e-Wallet.</p>
-                  </div>
-                )}
-                
-                {customerInfo.paymentMethod === 'Transfer' && (
-                  <div className="bg-white p-4 rounded-lg border border-sky-200 text-center mb-4 space-y-1">
-                    <p className="text-sm text-gray-500 font-medium">Transfer ke Rekening:</p>
-                    <p className="font-bold text-gray-900 text-lg">BCA 1801390523</p>
-                    <p className="font-medium text-gray-700 mb-2">a.n. Ananda Aldiansyah</p>
-                    <img src="/bca-logo.png" alt="BCA" className="h-8 mx-auto object-contain mt-2" />
-                  </div>
-                )}
+                      ) : qrisUrl ? (
+                        <>
+                          <img src="/qris-logo.png" alt="QRIS" className="h-6 mx-auto mb-2 object-contain" />
+                          <img src={qrisUrl} alt="QRIS" className="w-48 h-48 object-contain mx-auto border border-gray-100 rounded-lg" onError={(e) => e.currentTarget.style.display = 'none'} />
+                          <div className="flex items-center justify-center gap-2 mt-3 text-sky-600">
+                            <RefreshCcw className="w-4 h-4 animate-spin" />
+                            <span className="text-xs font-bold">Menunggu Pembayaran...</span>
+                          </div>
+                        </>
+                      ) : (
+                        <p className="text-sm text-red-500 font-medium py-10">
+                          {((customerInfo.paymentStatus === 'DP' ? Number(customerInfo.dpNominal) : grandTotal) <= 0) 
+                            ? 'Nominal transaksi Rp 0. Masukkan alat / nominal DP terlebih dahulu.' 
+                            : 'Gagal memuat QRIS.'}
+                        </p>
+                      )}
+                      <p className="text-[10px] text-gray-400 mt-2">Scan QRIS menggunakan Mobile Banking atau e-Wallet.</p>
+                    </div>
+                  )}
+                  
+                  {customerInfo.paymentMethod === 'Transfer' && (
+                    <div className="bg-white p-4 rounded-lg border border-sky-200 text-center mb-4 space-y-1">
+                      <p className="text-sm text-gray-500 font-medium">Transfer ke Rekening:</p>
+                      <p className="font-bold text-gray-900 text-lg">BCA 1801390523</p>
+                      <p className="font-medium text-gray-700 mb-2">a.n. Ananda Aldiansyah</p>
+                      <img src="/bca-logo.png" alt="BCA" className="h-8 mx-auto object-contain mt-2" />
+                    </div>
+                  )}
+                </div>
 
                 {customerInfo.paymentMethod === 'Transfer' && (
                   <div className="mb-4">
+                    <button 
+                      onClick={sendBillingWA}
+                      className="w-full mb-6 bg-[#25D366] hover:bg-[#128C7E] text-white font-bold py-3 px-4 rounded-lg shadow-sm transition-colors flex items-center justify-center gap-2 mt-2"
+                    >
+                      <Send className="w-5 h-5" /> Kirim Tagihan ke WA Pelanggan
+                    </button>
                     <label className="block text-sm font-bold text-gray-700 mb-2">Bukti Pembayaran (Wajib)</label>
                     <input 
                       type="file" 
@@ -997,6 +1067,18 @@ export default function NewOrderPage() {
             <p style={{ margin: 0 }}>Dokumen ini adalah bukti resmi penyewaan di Skyrent.</p>
           </div>
         </div>
+
+        {/* PAGE 3: Transfer Proof (Optional) */}
+        {photoTransfer && (
+          <div id="invoice-page-3" style={{ padding: '48px', minHeight: '1131px', display: 'flex', flexDirection: 'column', backgroundColor: '#ffffff', borderTop: '8px solid #0284c7' }}>
+            <div style={{ marginBottom: '40px', textAlign: 'center' }}>
+              <h2 style={{ fontSize: '30px', fontWeight: 'bold', color: '#0369a1', borderBottom: '2px solid #bae6fd', display: 'inline-block', paddingBottom: '8px', paddingLeft: '32px', paddingRight: '32px', margin: 0 }}>LAMPIRAN BUKTI TRANSFER</h2>
+            </div>
+            <div style={{ flex: 1, display: 'flex', justifyContent: 'center', alignItems: 'flex-start' }}>
+              <img src={photoTransfer} alt="Bukti Transfer" style={{ maxWidth: '100%', maxHeight: '900px', objectFit: 'contain', borderRadius: '12px', border: '2px solid #e5e7eb' }} />
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -12,6 +12,7 @@ export type ReceiptData = {
   address?: string;
   items: string;
   total?: string;
+  transferUrl?: string | null;
 };
 
 export interface ReturnReceiptRef {
@@ -32,13 +33,23 @@ const ReturnReceiptGenerator = forwardRef<ReturnReceiptRef, {}>((props, ref) => 
       
       try {
         const page1 = receiptRef.current.querySelector('#receipt-page') as HTMLElement;
-        const canvas = await html2canvas(page1, { scale: 2, useCORS: true, allowTaint: true, backgroundColor: '#ffffff' });
+        const page2 = receiptRef.current.querySelector('#receipt-page-2') as HTMLElement;
+        
+        const canvas1 = await html2canvas(page1, { scale: 2, useCORS: true, allowTaint: true, backgroundColor: '#ffffff' });
+        const canvas2 = page2 ? await html2canvas(page2, { scale: 2, useCORS: true, allowTaint: true, backgroundColor: '#ffffff' }) : null;
         
         const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-        const imgProps = pdf.getImageProperties(canvas.toDataURL('image/jpeg'));
+        const imgProps = pdf.getImageProperties(canvas1.toDataURL('image/jpeg'));
         const pdfWidth = pdf.internal.pageSize.getWidth();
         const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
-        pdf.addImage(canvas.toDataURL('image/jpeg'), 'JPEG', 0, 0, pdfWidth, pdfHeight);
+        pdf.addImage(canvas1.toDataURL('image/jpeg'), 'JPEG', 0, 0, pdfWidth, pdfHeight);
+        
+        if (canvas2) {
+          pdf.addPage();
+          const imgProps2 = pdf.getImageProperties(canvas2.toDataURL('image/jpeg'));
+          const pdfHeight2 = (imgProps2.height * pdfWidth) / imgProps2.width;
+          pdf.addImage(canvas2.toDataURL('image/jpeg'), 'JPEG', 0, 0, pdfWidth, pdfHeight2);
+        }
         
         pdf.save(`Nota_Pengembalian_${data.customer.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`);
         const pdfBlob = pdf.output('blob');
@@ -131,6 +142,18 @@ const ReturnReceiptGenerator = forwardRef<ReturnReceiptRef, {}>((props, ref) => 
         </div>
 
       </div>
+
+      {/* PAGE 2: Transfer Proof (Optional) */}
+      {receiptData.transferUrl && (
+        <div id="receipt-page-2" style={{ padding: '48px', minHeight: '1131px', display: 'flex', flexDirection: 'column', backgroundColor: '#ffffff', borderTop: '8px solid #16a34a' }}>
+          <div style={{ marginBottom: '40px', textAlign: 'center' }}>
+            <h2 style={{ fontSize: '30px', fontWeight: 'bold', color: '#15803d', borderBottom: '2px solid #bbf7d0', display: 'inline-block', paddingBottom: '8px', paddingLeft: '32px', paddingRight: '32px', margin: 0 }}>LAMPIRAN BUKTI TRANSFER</h2>
+          </div>
+          <div style={{ flex: 1, display: 'flex', justifyContent: 'center', alignItems: 'flex-start' }}>
+            <img src={receiptData.transferUrl} alt="Bukti Transfer" style={{ maxWidth: '100%', maxHeight: '900px', objectFit: 'contain', borderRadius: '12px', border: '2px solid #e5e7eb' }} crossOrigin="anonymous" />
+          </div>
+        </div>
+      )}
     </div>
   );
 });

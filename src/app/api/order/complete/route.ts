@@ -99,6 +99,10 @@ export async function POST(request: Request) {
       ...catalogRowUpdates
     ];
 
+    if (photoProofUrl && photoProofUrl.startsWith('/uploads')) {
+      data.push({ range: `Orders!R${orderRowNumber}`, values: [[photoProofUrl]] }); // Column R is transfer proof
+    }
+
     await sheets.spreadsheets.values.batchUpdate({
       spreadsheetId: SPREADSHEET_ID,
       requestBody: {

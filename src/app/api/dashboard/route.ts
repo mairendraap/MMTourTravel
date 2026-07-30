@@ -96,7 +96,9 @@ export async function GET() {
         discountAmount: row[13] ? Number(row[13]) : 0,
         voucherCode: row[14] || '',
         dpNominal: row[15] ? Number(row[15]) : 0,
-        paymentMethod: row[16] || 'Cash'
+        paymentMethod: row[16] || 'Cash',
+        photoTransferUrl: row[17] || null,
+        notes: row[18] || ''
       };
 
       recentActivity.push(orderObj);

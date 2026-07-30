@@ -1,9 +1,10 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { Clock, CheckCircle, X, RefreshCcw, Camera, Image as ImageIcon } from 'lucide-react';
+import { Clock, CheckCircle, X, RefreshCcw, Camera, Image as ImageIcon, FileText, Send } from 'lucide-react';
 import { playBeep, playShutter, playSuccess } from '@/utils/sound';
 import Webcam from 'react-webcam';
+import html2canvas from 'html2canvas';
 import Swal from 'sweetalert2';
 import ReturnReceiptGenerator, { ReturnReceiptRef } from '@/components/ReturnReceiptGenerator';
 import PickupInvoiceGenerator, { PickupInvoiceRef } from '@/components/PickupInvoiceGenerator';
@@ -285,7 +286,8 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
               endDate: selectedOrder.endDate,
               photoKtp: photoKtp || selectedOrder.photoKtp,
               photoCustomer: photoCustomer || selectedOrder.photoCustomer,
-              gender: selectedOrder.gender || 'L'
+              gender: selectedOrder.gender || 'L',
+              transferUrl: proofUrl || selectedOrder.photoTransferUrl
             });
           }
           
@@ -327,7 +329,8 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
               phone: orderData.phone || '',
               address: orderData.address || '',
               items: orderData.items,
-              total: orderData.total || '0'
+              total: orderData.total || '0',
+              transferUrl: proofUrl || orderData.photoTransferUrl
             });
           } catch (e) {
             console.error("Failed to generate/send receipt:", e);
@@ -347,6 +350,55 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
     }
   };
 
+  const sendBillingWA = async () => {
+    try {
+      const el = document.getElementById('billing-capture-area');
+      if (!el) return Swal.fire('Error', 'Elemen tagihan tidak ditemukan', 'error');
+      
+      Swal.fire({ title: 'Menyiapkan Tagihan...', text: 'Membuat gambar tagihan...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+      
+      // Allow slight delay for rendering if needed
+      await new Promise(r => setTimeout(r, 100));
+      
+      const canvas = await html2canvas(el, { scale: 2, useCORS: true, backgroundColor: '#fffbeb' });
+      
+      canvas.toBlob(async (blob) => {
+        if (!blob) return Swal.fire('Error', 'Gagal membuat gambar', 'error');
+        
+        const formData = new FormData();
+        let formattedPhone = (selectedOrder.phone || '').trim().replace(/\D/g, '');
+        if (formattedPhone.startsWith('0')) formattedPhone = '62' + formattedPhone.substring(1);
+        
+        const totalAmount = Number(selectedOrder.total);
+        const dpPaid = selectedOrder.paymentStatus === 'DP' && checkoutMode !== 'pickup' ? Number(selectedOrder.dpNominal || 0) : 0;
+        let nominal = selectedOrder.paymentStatus === 'Lunas' ? 0 : Math.max(0, totalAmount - dpPaid);
+        if (checkoutMode === 'pickup' && pickupPaymentStatus === 'DP') {
+           nominal = Number(dpInputAmount || 0);
+        }
+        
+        const message = `Halo *${selectedOrder.customer}*, berikut rincian tagihan pesanan Anda (Order: *${selectedOrder.id}*).\n\nSilakan lakukan transfer sebesar *Rp ${nominal.toLocaleString('id-ID')}* ke:\n🏦 *BCA 1801390523*\n👤 a.n. *Ananda Aldiansyah*\n\nMohon kirimkan bukti transfer/pembayaran jika sudah selesai. Terima kasih!`;
+        
+        formData.append('phone', formattedPhone);
+        formData.append('orderId', selectedOrder.id);
+        formData.append('message', message);
+        formData.append('file', blob, `Tagihan_${selectedOrder.id}.jpg`);
+        formData.append('filename', `Tagihan_${selectedOrder.id}.jpg`);
+        
+        Swal.fire({ title: 'Mengirim WA...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+        const res = await fetch('/api/whatsapp', { method: 'POST', body: formData });
+        const data = await res.json();
+        
+        if (data.success) {
+          Swal.fire('Terkirim!', 'Informasi tagihan & rekening berhasil dikirim ke WhatsApp pelanggan.', 'success');
+        } else {
+          Swal.fire('Gagal', data.error || 'Gagal kirim WA', 'error');
+        }
+      }, 'image/jpeg');
+    } catch (e: any) {
+      Swal.fire('Error', e.message, 'error');
+    }
+  };
+
   if (!selectedOrder) return null;
 
   return (
@@ -360,8 +412,90 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
             <X className="w-5 h-5" />
           </button>
         </div>
+        </div>
         
-        {checkoutStep === 0 ? (
+        {selectedOrder.status === 'Selesai' ? (
+          <div className="p-6 space-y-6 overflow-y-auto bg-gray-50/30">
+            <div className="bg-green-50 border border-green-200 rounded-xl p-5 shadow-sm text-center">
+              <CheckCircle className="w-12 h-12 text-green-500 mx-auto mb-2" />
+              <h3 className="text-xl font-black text-green-800 uppercase tracking-wide">Pesanan Selesai</h3>
+              <p className="text-sm text-green-700 font-medium">Alat telah dikembalikan & pembayaran lunas.</p>
+            </div>
+            
+            <div className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm">
+              <h4 className="font-bold text-gray-800 border-b border-gray-100 pb-2 mb-3">Detail Pelanggan</h4>
+              <p className="font-bold text-gray-900 text-lg">{selectedOrder.customer}</p>
+              <p className="text-gray-600">{selectedOrder.phone}</p>
+              <p className="text-gray-600 text-sm mt-1">{selectedOrder.address || '-'}</p>
+            </div>
+
+            <div className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm">
+              <h4 className="font-bold text-gray-800 border-b border-gray-100 pb-2 mb-3">Daftar Alat</h4>
+              <ul className="list-disc list-inside space-y-1 text-gray-700 text-sm font-medium">
+                {selectedOrder.items.split(/,\s*(?![^()]*\))/g).map((item: string, idx: number) => (
+                  <li key={idx}>{item}</li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm space-y-2">
+              <h4 className="font-bold text-gray-800 border-b border-gray-100 pb-2 mb-3">Rincian Pembayaran</h4>
+              <div className="flex justify-between text-sm text-gray-600">
+                <span>Metode Pembayaran:</span>
+                <span className="font-bold">{selectedOrder.paymentMethod || 'Cash'}</span>
+              </div>
+              <div className="flex justify-between text-sm text-gray-600">
+                <span>Subtotal:</span>
+                <span>Rp {(Number(selectedOrder.total) + Number(selectedOrder.discountAmount || 0)).toLocaleString('id-ID')}</span>
+              </div>
+              {selectedOrder.discountAmount > 0 && (
+                <div className="flex justify-between text-sm text-emerald-600 font-medium">
+                  <span>Diskon:</span>
+                  <span>- Rp {Number(selectedOrder.discountAmount).toLocaleString('id-ID')}</span>
+                </div>
+              )}
+              {selectedOrder.dpNominal > 0 && (
+                <div className="flex justify-between text-sm text-amber-600 font-medium">
+                  <span>DP / Uang Muka:</span>
+                  <span>- Rp {Number(selectedOrder.dpNominal).toLocaleString('id-ID')}</span>
+                </div>
+              )}
+              <div className="flex justify-between font-black text-lg text-gray-900 pt-3 border-t border-gray-100 mt-2">
+                <span>Grand Total:</span>
+                <span>Rp {Number(selectedOrder.total).toLocaleString('id-ID')}</span>
+              </div>
+            </div>
+
+            {selectedOrder.photoTransferUrl && selectedOrder.photoTransferUrl !== 'Tidak Ada' && (
+              <div className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm">
+                <h4 className="font-bold text-gray-800 border-b border-gray-100 pb-2 mb-3 text-center">Lampiran Bukti Transfer</h4>
+                <a href={selectedOrder.photoTransferUrl} target="_blank" rel="noreferrer" className="block w-full bg-gray-100 rounded-lg overflow-hidden hover:opacity-90 transition-opacity">
+                  <img src={selectedOrder.photoTransferUrl} alt="Bukti Transfer" className="w-full h-auto object-contain max-h-[300px] mx-auto" />
+                </a>
+              </div>
+            )}
+            
+            <button 
+              onClick={async () => {
+                if (receiptRef.current) {
+                  await receiptRef.current.generateAndSend({
+                    id: selectedOrder.id,
+                    customer: selectedOrder.customer,
+                    phone: selectedOrder.phone || '',
+                    address: selectedOrder.address || '',
+                    items: selectedOrder.items,
+                    total: selectedOrder.total || '0',
+                    transferUrl: selectedOrder.photoTransferUrl
+                  });
+                  Swal.fire('Berhasil', 'Nota PDF berhasil dibuat ulang!', 'success');
+                }
+              }}
+              className="w-full bg-sky-600 hover:bg-sky-700 text-white font-bold py-3 rounded-lg shadow-sm transition-colors flex items-center justify-center gap-2"
+            >
+              <FileText className="w-5 h-5" /> Cetak / Unduh Ulang Nota
+            </button>
+          </div>
+        ) : checkoutStep === 0 ? (
         <div className="p-6 space-y-6 overflow-y-auto">
           <div className="flex justify-between items-start border-b border-gray-100 pb-4">
             <div>
@@ -557,6 +691,13 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
             </div>
           </div>
 
+          {selectedOrder.notes && (
+            <div className="bg-amber-50/50 p-4 rounded-lg border border-amber-200 mt-4">
+              <p className="text-sm text-amber-800 font-bold mb-1">Catatan Internal</p>
+              <p className="text-sm text-amber-900 whitespace-pre-wrap">{selectedOrder.notes}</p>
+            </div>
+          )}
+
           <div className="bg-gray-50 p-4 rounded-lg border border-gray-100 mt-4">
             <p className="text-sm text-gray-500 font-medium mb-2">Daftar Alat</p>
             <div className="bg-gray-50 p-4 rounded-lg border border-gray-200">
@@ -575,8 +716,9 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
         </div>
         ) : (
         <div className="p-6 space-y-6 overflow-y-auto">
-          <div className="bg-amber-50 border border-amber-200 rounded-xl p-5 shadow-inner">
-            <h3 className="text-amber-900 font-bold mb-3 flex items-center gap-2">Detail Pembayaran</h3>
+          <div id="billing-capture-area" className="space-y-6">
+            <div className="bg-amber-50 border border-amber-200 rounded-xl p-5 shadow-inner">
+              <h3 className="text-amber-900 font-bold mb-3 flex items-center gap-2">Detail Pembayaran</h3>
             <div className="space-y-2 mb-4">
               <div className="flex justify-between text-sm text-amber-800">
                 <span>Subtotal:</span>
@@ -678,9 +820,16 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
                 <img src="/bca-logo.png" alt="BCA" className="h-8 mx-auto object-contain mt-2" />
               </div>
             )}
+          </div>
             
             {checkoutPaymentMethod === 'Transfer' && (
               <div className="mb-4">
+                <button 
+                  onClick={sendBillingWA}
+                  className="w-full mb-6 bg-[#25D366] hover:bg-[#128C7E] text-white font-bold py-3 px-4 rounded-lg shadow-sm transition-colors flex items-center justify-center gap-2"
+                >
+                  <Send className="w-5 h-5" /> Kirim Tagihan ke WA Pelanggan
+                </button>
                 <label className="block text-sm font-bold text-gray-700 mb-2">Bukti Pembayaran (Wajib)</label>
                 <input 
                   type="file" 

@@ -38,7 +38,7 @@ export async function POST(request: Request) {
     const { 
       customerInfo, items, totalPerDay, startDate, endDate, 
       photoKtp, photoCustomer, paymentStatus, discountAmount = 0, voucherCode = '',
-      photoProofUrl = '', grandTotal
+      photoProofUrl = '', grandTotal, notes = ''
     } = body;
 
     const SPREADSHEET_ID = '1fOiFNf62ujrr34y0uftMa-V69QvntSSh_lAtntUyTs4';
@@ -115,7 +115,9 @@ export async function POST(request: Request) {
             discountAmount,
             voucherCode,
             dpNominal,
-            paymentMethod
+            paymentMethod,
+            photoProofUrl || '',
+            notes
           ]
         ]
       }

@@ -19,6 +19,7 @@ export type PickupInvoiceData = {
   photoKtp?: string | null;
   photoCustomer?: string | null;
   gender?: string;
+  transferUrl?: string | null;
 };
 
 export interface PickupInvoiceRef {
@@ -340,6 +341,18 @@ const PickupInvoiceGenerator = forwardRef<PickupInvoiceRef, {}>((props, ref) => 
           
           <div style={{ marginTop: '32px', textAlign: 'center', color: '#9ca3af', fontSize: '14px' }}>
             <p style={{ margin: 0 }}>Dokumen ini adalah bukti resmi penyewaan di Skyrent.</p>
+          </div>
+        </div>
+      )}
+
+      {/* PAGE 3: Transfer Proof (Optional) */}
+      {data?.transferUrl && (
+        <div id="invoice-page-3" style={{ padding: '48px', minHeight: '1131px', display: 'flex', flexDirection: 'column', backgroundColor: '#ffffff', borderTop: '8px solid #0284c7' }}>
+          <div style={{ marginBottom: '40px', textAlign: 'center' }}>
+            <h2 style={{ fontSize: '30px', fontWeight: 'bold', color: '#0369a1', borderBottom: '2px solid #bae6fd', display: 'inline-block', paddingBottom: '8px', paddingLeft: '32px', paddingRight: '32px', margin: 0 }}>LAMPIRAN BUKTI TRANSFER</h2>
+          </div>
+          <div style={{ flex: 1, display: 'flex', justifyContent: 'center', alignItems: 'flex-start' }}>
+            <img src={data.transferUrl} alt="Bukti Transfer" style={{ maxWidth: '100%', maxHeight: '900px', objectFit: 'contain', borderRadius: '12px', border: '2px solid #e5e7eb' }} crossOrigin="anonymous" />
           </div>
         </div>
       )}

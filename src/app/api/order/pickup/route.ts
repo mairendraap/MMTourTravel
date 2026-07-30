@@ -83,15 +83,16 @@ export async function POST(request: Request) {
     }
     
     const rowToUpdate = [...ordersRows[orderRowIndex]];
-    while(rowToUpdate.length < 13) rowToUpdate.push(''); // Ensure length
+    while(rowToUpdate.length < 18) rowToUpdate.push(''); // Ensure length up to index 17
     rowToUpdate[8] = 'Sedang Disewa';
     if (photoCustomer && photoCustomer.startsWith('data:image')) rowToUpdate[10] = customerLink;
     if (photoKtp && photoKtp.startsWith('data:image')) rowToUpdate[11] = ktpLink;
     if (paymentStatus) rowToUpdate[12] = paymentStatus;
+    if (photoProofUrl) rowToUpdate[17] = photoProofUrl;
 
     await sheets.spreadsheets.values.update({
       spreadsheetId: SPREADSHEET_ID,
-      range: `Orders!A${orderRowIndex + 1}:M${orderRowIndex + 1}`,
+      range: `Orders!A${orderRowIndex + 1}:R${orderRowIndex + 1}`,
       valueInputOption: 'USER_ENTERED',
       requestBody: { values: [rowToUpdate] }
     });
