@@ -83,15 +83,14 @@ export default function Navbar() {
               body: JSON.stringify({ session: syncSession, clear: true })
             });
             
-            // Save to localStorage for page load pickup
-            localStorage.setItem('skyrent_pending_scan', payload);
-            
-            // Dispatch event for active page
-            window.dispatchEvent(new CustomEvent('SKYRENT_OPEN_ORDER', { detail: payload }));
-            
-            // If not on dashboard, go there
+            // Dispatch event or redirect
             if (window.location.pathname !== '/') {
+              // Save to localStorage for page load pickup
+              localStorage.setItem('skyrent_pending_scan', payload);
               window.location.href = '/';
+            } else {
+              // Dispatch event for active page immediately
+              window.dispatchEvent(new CustomEvent('SKYRENT_OPEN_ORDER', { detail: payload }));
             }
           }
         }
