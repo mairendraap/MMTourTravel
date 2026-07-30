@@ -9,6 +9,106 @@ import Swal from 'sweetalert2';
 import ReturnReceiptGenerator, { ReturnReceiptRef } from '@/components/ReturnReceiptGenerator';
 import PickupInvoiceGenerator, { PickupInvoiceRef } from '@/components/PickupInvoiceGenerator';
 import EditOrderModal from '@/components/EditOrderModal';
+import { parseOrderItems } from '@/utils/order-utils';
+
+function OrderSummaryDetails({ order }: { order: any }) {
+  const parsed = parseOrderItems(order);
+  
+  if (!parsed.hasParsedItems) {
+    return (
+      <>
+        <div className="bg-gray-50 p-4 rounded-lg border border-gray-100 mt-4">
+          <p className="text-sm text-gray-500 font-medium mb-2">Daftar Alat</p>
+          <div className="bg-white p-4 rounded-lg border border-gray-200 shadow-sm">
+            <ul className="list-disc list-inside space-y-1 text-gray-700">
+              {parsed.originalItems.map((item: any, idx: number) => (
+                <li key={idx}><span className="font-medium">{item.name}</span> ({item.qty}x)</li>
+              ))}
+            </ul>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm space-y-2 mt-4">
+          <h4 className="font-bold text-gray-800 border-b border-gray-100 pb-2 mb-3">Rincian Pembayaran</h4>
+          <div className="flex justify-between text-sm text-gray-600">
+            <span>Metode Pembayaran:</span>
+            <span className="font-bold">{order.paymentMethod || 'Cash'}</span>
+          </div>
+          <div className="flex justify-between text-sm text-gray-600">
+            <span>Subtotal:</span>
+            <span>Rp {(Number(order.total) + Number(order.discountAmount || 0)).toLocaleString('id-ID')}</span>
+          </div>
+          {Number(order.discountAmount || 0) > 0 && (
+            <div className="flex justify-between text-sm text-emerald-600 font-medium">
+              <span>Diskon:</span>
+              <span>- Rp {Number(order.discountAmount).toLocaleString('id-ID')}</span>
+            </div>
+          )}
+          {Number(order.dpNominal || 0) > 0 && (
+            <div className="flex justify-between text-sm text-amber-600 font-medium">
+              <span>DP / Uang Muka:</span>
+              <span>- Rp {Number(order.dpNominal).toLocaleString('id-ID')}</span>
+            </div>
+          )}
+          <div className="flex justify-between font-black text-lg text-gray-900 pt-3 border-t border-gray-100 mt-2">
+            <span>Grand Total / Sisa Bayar:</span>
+            <span>Rp {parsed.sisaTagihan.toLocaleString('id-ID')}</span>
+          </div>
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <div className="bg-gray-50 p-4 rounded-lg border border-gray-100 mt-4">
+        <p className="text-sm text-gray-500 font-medium mb-2">Daftar Alat Awal</p>
+        <div className="bg-white p-3 rounded-lg border border-gray-200 shadow-sm mb-4">
+          <ul className="list-disc list-inside space-y-1 text-gray-700">
+            {parsed.originalItems.map((item: any, idx: number) => (
+              <li key={idx}><span className="font-medium">{item.name}</span> ({item.qty}x)</li>
+            ))}
+          </ul>
+        </div>
+
+        {parsed.addedItems.length > 0 && (
+          <>
+            <p className="text-sm text-sky-600 font-bold mb-2">Tambahan Alat</p>
+            <div className="bg-sky-50 p-3 rounded-lg border border-sky-200 shadow-sm mb-2">
+              <ul className="list-disc list-inside space-y-1 text-gray-700">
+                {parsed.addedItems.map((item: any, idx: number) => (
+                  <li key={idx}><span className="font-medium">{item.name}</span> ({item.qty}x)</li>
+                ))}
+              </ul>
+            </div>
+          </>
+        )}
+      </div>
+
+      <div className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm space-y-2 mt-4">
+        <h4 className="font-bold text-gray-800 border-b border-gray-100 pb-2 mb-3">Rincian Pembayaran Keseluruhan</h4>
+        <div className="flex justify-between text-sm text-gray-600">
+          <span>Subtotal:</span>
+          <span>Rp {parsed.subTotal.toLocaleString('id-ID')}</span>
+        </div>
+        {parsed.discountAmount > 0 && (
+          <div className="flex justify-between text-sm text-emerald-600 font-medium">
+            <span>Diskon Merger:</span>
+            <span>- Rp {parsed.discountAmount.toLocaleString('id-ID')}</span>
+          </div>
+        )}
+        <div className="flex justify-between text-sm text-amber-600 font-medium border-b border-gray-100 pb-2 mb-2">
+          <span>Sudah Dibayar (Awal):</span>
+          <span>- Rp {parsed.originalPaid.toLocaleString('id-ID')}</span>
+        </div>
+        <div className="flex justify-between font-black text-lg text-gray-900 pt-1">
+          <span>Sisa Tagihan / Grand Total:</span>
+          <span className="text-sky-700">Rp {parsed.sisaTagihan.toLocaleString('id-ID')}</span>
+        </div>
+      </div>
+    </>
+  );
+}
 
 interface OrderActionModalProps {
   selectedOrder: any;
@@ -493,48 +593,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
               <p className="text-gray-600 text-sm mt-1">{selectedOrder.address || '-'}</p>
             </div>
 
-            <div className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm">
-              <h4 className="font-bold text-gray-800 border-b border-gray-100 pb-2 mb-3">Daftar Alat</h4>
-              <ul className="list-disc list-inside space-y-1 text-gray-700 text-sm font-medium">
-                {selectedOrder.items.split(/,\s*(?![^()]*\))/g).map((item: string, idx: number) => (
-                  <li key={idx}>{item}</li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm space-y-2">
-              <h4 className="font-bold text-gray-800 border-b border-gray-100 pb-2 mb-3">Rincian Pembayaran</h4>
-              <div className="flex flex-col sm:flex-row sm:justify-between text-sm text-gray-600 gap-1 sm:gap-0">
-                <span>Metode Pembayaran:</span>
-                <span className="font-bold text-right">
-                  {selectedOrder.dpNominal > 0 && selectedOrder.paymentStatus === 'Lunas' && selectedOrder.pelunasanMethod
-                    ? `DP (${selectedOrder.paymentMethod || 'Cash'}) & Pelunasan (${selectedOrder.pelunasanMethod})`
-                    : selectedOrder.paymentStatus === 'Lunas' && selectedOrder.pelunasanMethod && selectedOrder.dpNominal === 0
-                    ? selectedOrder.pelunasanMethod
-                    : selectedOrder.paymentMethod || 'Cash'}
-                </span>
-              </div>
-              <div className="flex justify-between text-sm text-gray-600">
-                <span>Subtotal:</span>
-                <span>Rp {(Number(selectedOrder.total) + Number(selectedOrder.discountAmount || 0)).toLocaleString('id-ID')}</span>
-              </div>
-              {selectedOrder.discountAmount > 0 && (
-                <div className="flex justify-between text-sm text-emerald-600 font-medium">
-                  <span>Diskon:</span>
-                  <span>- Rp {Number(selectedOrder.discountAmount).toLocaleString('id-ID')}</span>
-                </div>
-              )}
-              {selectedOrder.dpNominal > 0 && (
-                <div className="flex justify-between text-sm text-amber-600 font-medium">
-                  <span>DP / Uang Muka ({selectedOrder.paymentMethod || 'Cash'}):</span>
-                  <span>- Rp {Number(selectedOrder.dpNominal).toLocaleString('id-ID')}</span>
-                </div>
-              )}
-              <div className="flex justify-between font-black text-lg text-gray-900 pt-3 border-t border-gray-100 mt-2">
-                <span>Grand Total:</span>
-                <span>Rp {Number(selectedOrder.total).toLocaleString('id-ID')}</span>
-              </div>
-            </div>
+            <OrderSummaryDetails order={selectedOrder} />
 
             {selectedOrder.photoTransferUrl && selectedOrder.photoTransferUrl !== 'Tidak Ada' && (
               <div className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm">
@@ -789,43 +848,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
             </div>
           )}
 
-          <div className="bg-gray-50 p-4 rounded-lg border border-gray-100 mt-4">
-            <p className="text-sm text-gray-500 font-medium mb-2">Daftar Alat</p>
-            <div className="bg-gray-50 p-4 rounded-lg border border-gray-200">
-              <ul className="list-disc list-inside space-y-1 text-gray-700">
-                {selectedOrder.items.split(/,\s*(?![^()]*\))/g).map((item: string, idx: number) => (
-                  <li key={idx}>{item}</li>
-                ))}
-              </ul>
-            </div>
-          </div>
-
-          <div className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm space-y-2 mt-4">
-            <h4 className="font-bold text-gray-800 border-b border-gray-100 pb-2 mb-3">Rincian Pembayaran</h4>
-            <div className="flex justify-between text-sm text-gray-600">
-              <span>Metode Pembayaran:</span>
-              <span className="font-bold">{selectedOrder.paymentMethod || 'Cash'}</span>
-            </div>
-            <div className="flex justify-between text-sm text-gray-600">
-              <span>Subtotal:</span>
-              <span>Rp {(Number(selectedOrder.total) + Number(selectedOrder.discountAmount || 0)).toLocaleString('id-ID')}</span>
-            </div>
-            {selectedOrder.discountAmount > 0 && (
-              <div className="flex justify-between text-sm text-emerald-600 font-medium">
-                <span>Diskon:</span>
-                <span>- Rp {Number(selectedOrder.discountAmount).toLocaleString('id-ID')}</span>
-              </div>
-            )}
-            {selectedOrder.dpNominal > 0 && (
-              <div className="flex justify-between text-sm text-amber-600 font-medium">
-                <span>DP / Uang Muka:</span>
-                <span>- Rp {Number(selectedOrder.dpNominal).toLocaleString('id-ID')}</span>
-              </div>
-            )}
-            <div className="flex justify-between font-black text-lg text-gray-900 pt-3 border-t border-gray-100 mt-2">
-              <span>Grand Total / Sisa Bayar:</span>
-              <span>Rp {selectedOrder.paymentStatus === 'Lunas' ? 0 : Math.max(0, Number(selectedOrder.total) - (selectedOrder.paymentStatus === 'DP' ? Number(selectedOrder.dpNominal) : 0)).toLocaleString('id-ID')}</span>
-            </div>
+          <OrderSummaryDetails order={selectedOrder} />
             
             <div className="grid grid-cols-2 gap-3 mt-4 pt-4 border-t border-gray-100">
               <button

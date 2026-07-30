@@ -4,6 +4,7 @@ import { forwardRef, useImperativeHandle, useRef, useState } from 'react';
 import jsPDF from 'jspdf';
 import { toJpeg } from 'html-to-image';
 import Swal from 'sweetalert2';
+import { parseOrderItems } from '@/utils/order-utils';
 
 export type ReceiptData = {
   id: string;
@@ -12,7 +13,14 @@ export type ReceiptData = {
   address?: string;
   institution?: string;
   items: string;
+  itemsJson?: string;
   total?: string;
+  paymentMethod?: string;
+  paymentStatus?: string;
+  dpNominal?: number;
+  discountAmount?: number;
+  startDate?: string;
+  endDate?: string;
   transferUrl?: string | null;
 };
 
@@ -117,14 +125,56 @@ const ReturnReceiptGenerator = forwardRef<ReturnReceiptRef, {}>((props, ref) => 
           )}
           <p style={{ color: '#4b5563', margin: '4px 0' }}>{receiptData.phone}</p>
           <p style={{ color: '#4b5563', margin: '4px 0' }}>{receiptData.address || '-'}</p>
-        </div>
+          
+          <div style={{ marginTop: '15px' }}>
+            {receiptData && (() => {
+              const parsed = parseOrderItems(receiptData);
+              
+              if (!parsed.hasParsedItems) {
+                return (
+                  <div style={{ backgroundColor: '#f9fafb', padding: '12px', borderRadius: '8px', border: '1px solid #e5e7eb' }}>
+                    <h4 style={{ fontSize: '13px', fontWeight: 'bold', marginBottom: '8px', color: '#1f2937' }}>Daftar Alat</h4>
+                    <ul style={{ margin: 0, paddingLeft: '20px', fontSize: '12px', color: '#4b5563', lineHeight: '1.6' }}>
+                      {receiptData.items.split(/,\s*(?![^()]*\))/g).map((item, idx) => (
+                        <li key={idx}>{item}</li>
+                      ))}
+                    </ul>
+                  </div>
+                );
+              }
 
-        <div style={{ marginBottom: '32px' }}>
-          <h3 style={{ fontSize: '16px', fontWeight: 'bold', borderBottom: '1px solid #e5e7eb', paddingBottom: '8px', marginBottom: '16px' }}>Barang yang Dikembalikan:</h3>
-          <div style={{ backgroundColor: '#f9fafb', padding: '16px', borderRadius: '8px', border: '1px solid #e5e7eb', whiteSpace: 'pre-wrap', lineHeight: '1.6', fontSize: '14px' }}>
-            <p style={{ fontWeight: 'bold', color: '#111827', margin: 0, marginTop: '4px', whiteSpace: 'pre-line' }}>
-              {receiptData.items.split(/,\s*(?![^()]*\))/g).join('\n')}
-            </p>
+              return (
+                <div style={{ backgroundColor: '#f9fafb', padding: '12px', borderRadius: '8px', border: '1px solid #e5e7eb' }}>
+                  <h4 style={{ fontSize: '13px', fontWeight: 'bold', marginBottom: '8px', color: '#1f2937' }}>Daftar Sewa Awal</h4>
+                  <table style={{ width: '100%', fontSize: '12px', borderCollapse: 'collapse', marginBottom: '8px' }}>
+                    <tbody>
+                      {parsed.originalItems.map((item: any, idx: number) => (
+                        <tr key={idx} style={{ borderBottom: '1px solid #eee' }}>
+                          <td style={{ padding: '4px 0', color: '#4b5563' }}>{item.name}</td>
+                          <td style={{ padding: '4px 0', color: '#1f2937', fontWeight: 'bold', textAlign: 'right' }}>{item.qty}x</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+
+                  {parsed.addedItems.length > 0 && (
+                    <>
+                      <h4 style={{ fontSize: '13px', fontWeight: 'bold', margin: '12px 0 8px', color: '#0369a1' }}>Tambahan Sewa</h4>
+                      <table style={{ width: '100%', fontSize: '12px', borderCollapse: 'collapse' }}>
+                        <tbody>
+                          {parsed.addedItems.map((item: any, idx: number) => (
+                            <tr key={idx} style={{ borderBottom: '1px solid #eee' }}>
+                              <td style={{ padding: '4px 0', color: '#4b5563' }}>{item.name}</td>
+                              <td style={{ padding: '4px 0', color: '#1f2937', fontWeight: 'bold', textAlign: 'right' }}>{item.qty}x</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </>
+                  )}
+                </div>
+              );
+            })()}
           </div>
         </div>
 
@@ -139,15 +189,34 @@ const ReturnReceiptGenerator = forwardRef<ReturnReceiptRef, {}>((props, ref) => 
           
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
             <div style={{ width: '300px', backgroundColor: '#f0fdf4', padding: '24px', borderRadius: '8px', border: '1px solid #bbf7d0' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                <span style={{ fontWeight: 'bold', color: '#166534' }}>
-                  TOTAL BAYAR
-                  <span style={{ display: 'block', fontSize: '11px', fontWeight: 'normal', color: '#15803d', marginTop: '4px' }}>
-                    {receiptData.dpNominal > 0 ? `DP (${receiptData.paymentMethod || 'Cash'}) & Pelunasan (${receiptData.pelunasanMethod || 'Cash'})` : (receiptData.pelunasanMethod || receiptData.paymentMethod || 'Cash')}
-                  </span>
-                </span>
-                <span style={{ fontSize: '24px', fontWeight: '900', color: '#15803d' }}>Rp {Number(receiptData.total || 0).toLocaleString('id-ID')}</span>
-              </div>
+              {receiptData && (() => {
+                  const parsed = parseOrderItems(receiptData);
+                  return (
+                    <>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+                        <span style={{ color: '#6b7280', fontSize: '12px' }}>Metode Pembayaran:</span>
+                        <span style={{ color: '#1f2937', fontWeight: 'bold', fontSize: '12px' }}>{receiptData.paymentMethod || 'Cash'}</span>
+                      </div>
+                      
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+                        <span style={{ color: '#6b7280', fontSize: '12px' }}>Subtotal:</span>
+                        <span style={{ color: '#1f2937', fontSize: '12px' }}>Rp {parsed.subTotal.toLocaleString('id-ID')}</span>
+                      </div>
+
+                      {parsed.discountAmount > 0 && (
+                        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', color: '#059669', fontWeight: 'bold', fontSize: '12px' }}>
+                          <span>Diskon:</span>
+                          <span>- Rp {parsed.discountAmount.toLocaleString('id-ID')}</span>
+                        </div>
+                      )}
+                      
+                      <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: '8px', borderTop: '1px solid #e5e7eb', marginTop: '8px', fontSize: '14px', fontWeight: 'bold', color: '#111827' }}>
+                        <span>Grand Total Lunas:</span>
+                        <span>Rp {parsed.newGrandTotal.toLocaleString('id-ID')}</span>
+                      </div>
+                    </>
+                  );
+                })()}
             </div>
           </div>
         </div>
