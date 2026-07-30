@@ -66,14 +66,6 @@ export async function GET() {
         }
       }
 
-      if ((status === 'Sedang Disewa' || status === 'Sedang Dipinjam') && isDueOrOverdue) {
-        pendingReturnItems.push({
-          id: orderId,
-          customer: customerName,
-          items: items
-        });
-      }
-
       // Clean payment status from trailing spaces/cases
       let paymentStatus = 'Belum Lunas';
       if (row[12]) {
@@ -86,7 +78,7 @@ export async function GET() {
       const scheduleStatus = (status === 'Book') ? 'Book' : 'Active';
       const itemCodes = items; // Fallback since we don't map to IDs strictly anymore
 
-      recentActivity.push({
+      const orderObj = {
         id: orderId,
         startDate: row[1] || '-',
         endDate,
@@ -105,7 +97,14 @@ export async function GET() {
         voucherCode: row[14] || '',
         dpNominal: row[15] ? Number(row[15]) : 0,
         paymentMethod: row[16] || 'Cash'
-      });
+      };
+
+      recentActivity.push(orderObj);
+
+      if ((status === 'Sedang Disewa' || status === 'Sedang Dipinjam') && isDueOrOverdue) {
+        pendingReturnItems.push(orderObj);
+      }
+
       // Count pending pickups (Book status)
       if (status === 'Book') {
         pendingPickups++;
