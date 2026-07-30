@@ -6,7 +6,7 @@ import { Camera, Plus, Trash2, Image as ImageIcon, FileText, RefreshCcw, Send } 
 
 import { playBeep, playShutter, playSuccess } from '@/utils/sound';
 import Swal from 'sweetalert2';
-import { toBlob, toPng } from 'html-to-image';
+import { toJpeg, toPng } from 'html-to-image';
 import jsPDF from 'jspdf';
 
 type OrderItem = {
@@ -121,10 +121,12 @@ export default function NewOrderPage() {
       Swal.fire({ title: 'Menyiapkan Tagihan...', text: 'Membuat gambar tagihan...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
       await new Promise(r => setTimeout(r, 100));
       
-      const blob = await toBlob(el, {
+      const dataUrl = await toJpeg(el, {
         pixelRatio: 2,
         backgroundColor: '#f0f9ff',
+        quality: 0.8
       });
+      const blob = await fetch(dataUrl).then(res => res.blob());
       
       if (!blob) return Swal.fire('Error', 'Gagal membuat gambar', 'error');
       

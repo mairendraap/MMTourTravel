@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { Clock, CheckCircle, X, RefreshCcw, Camera, Image as ImageIcon, FileText, Send } from 'lucide-react';
 import { playBeep, playShutter, playSuccess } from '@/utils/sound';
 import Webcam from 'react-webcam';
-import { toBlob } from 'html-to-image';
+import { toJpeg } from 'html-to-image';
 import Swal from 'sweetalert2';
 import ReturnReceiptGenerator, { ReturnReceiptRef } from '@/components/ReturnReceiptGenerator';
 import PickupInvoiceGenerator, { PickupInvoiceRef } from '@/components/PickupInvoiceGenerator';
@@ -360,10 +360,12 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
       // Allow slight delay for rendering if needed
       await new Promise(r => setTimeout(r, 100));
       
-      const blob = await toBlob(el, {
+      const dataUrl = await toJpeg(el, {
         pixelRatio: 2,
         backgroundColor: '#f0f9ff',
+        quality: 0.8
       });
+      const blob = await fetch(dataUrl).then(res => res.blob());
       
       if (!blob) return Swal.fire('Error', 'Gagal membuat gambar', 'error');
       
