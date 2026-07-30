@@ -16,6 +16,7 @@ type OrderItem = {
   pricePerDay: number | '';
   qty: number;
   isCustom: boolean;
+  isOneTimeFee?: boolean;
 };
 
 type CatalogItem = {
@@ -536,7 +537,7 @@ export default function NewOrderPage() {
       }
       
       // Reset form
-      setCustomerInfo({ name: '', phone: '', gender: 'L', address: '', startDate: getLocalISO(), endDate: getLocalISO(), paymentStatus: 'Belum Lunas', dpNominal: 0, paymentMethod: 'Cash' });
+      setCustomerInfo({ name: '', phone: '', gender: 'L', address: '', startDate: getLocalISO(), endDate: getLocalISO(), paymentStatus: 'Belum Lunas', dpNominal: 0, paymentMethod: 'Cash', notes: '', institution: '' });
       setItems([]);
       setAppliedVoucher(null);
       setVoucherCode('');
