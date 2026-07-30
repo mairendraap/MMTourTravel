@@ -42,6 +42,7 @@ export default function NewOrderPage() {
   const [customerInfo, setCustomerInfo] = useState({ 
     name: '', phone: '', gender: 'L', address: '', startDate: getLocalISO(), endDate: getLocalISO(), paymentStatus: 'Belum Lunas', dpNominal: 0, paymentMethod: 'Cash', notes: '', institution: '' 
   });
+  const [autoSendWa, setAutoSendWa] = useState(true);
   const customerInfoRef = useRef(customerInfo);
   useEffect(() => { customerInfoRef.current = customerInfo; }, [customerInfo]);
 
@@ -418,7 +419,8 @@ export default function NewOrderPage() {
       }
     }
 
-    if (customerInfo.paymentStatus !== 'Belum Lunas' && customerInfo.paymentStatus !== 'Booking' && (customerInfo.paymentMethod === 'Transfer' || customerInfo.paymentMethod === 'QRIS')) {
+    const isPaying = customerInfo.paymentStatus === 'DP' || customerInfo.paymentStatus === 'Lunas' || (customerInfo.paymentStatus === 'Booking' && customerInfo.dpNominal > 0);
+    if (isPaying && (customerInfo.paymentMethod === 'Transfer' || customerInfo.paymentMethod === 'QRIS')) {
       setIsPaymentMode(true);
       return;
     }
@@ -510,23 +512,27 @@ export default function NewOrderPage() {
       const message = `Halo ${currentCustomerInfo.name}, terima kasih telah menyewa alat di Skyrent (Order: *${generatedOrderId}*).\n\nStatus: *${currentCustomerInfo.paymentStatus}*\nTipe Pesanan: *${orderMessage}*\n\nBerikut kami lampirkan Invoice Pesanan Anda.`;
 
       // Upload and Send via WhatsApp Bot
-      const formData = new FormData();
-      formData.append('phone', formattedPhone);
-      formData.append('orderId', generatedOrderId);
-      formData.append('message', message);
-      formData.append('file', pdfBlob, filename);
-      formData.append('filename', filename);
+      if (autoSendWa && currentCustomerInfo.phone.trim()) {
+        const formData = new FormData();
+        formData.append('phone', formattedPhone);
+        formData.append('orderId', generatedOrderId);
+        formData.append('message', message);
+        formData.append('file', pdfBlob, filename);
+        formData.append('filename', filename);
 
-      const waRes = await fetch('/api/whatsapp', {
-        method: 'POST',
-        body: formData
-      });
-      const waData = await waRes.json();
-      
-      if (!waData.success) {
-        Swal.fire('Berhasil Menambahkan Pesanan', 'Pesanan dibuat, namun gagal otomatis kirim WA WhatsApp Bot: ' + waData.error, 'warning');
+        const waRes = await fetch('/api/whatsapp', {
+          method: 'POST',
+          body: formData
+        });
+        const waData = await waRes.json();
+        
+        if (!waData.success) {
+          Swal.fire('Berhasil Menambahkan Pesanan', 'Pesanan dibuat, namun gagal otomatis kirim WA WhatsApp Bot: ' + waData.error, 'warning');
+        } else {
+          await Swal.fire('Berhasil!', 'Berhasil mengirim nota dan menambahkan pesanan', 'success');
+        }
       } else {
-        await Swal.fire('Berhasil!', 'Berhasil mengirim nota dan menambahkan pesanan', 'success');
+        await Swal.fire('Berhasil!', 'Pesanan berhasil ditambahkan', 'success');
       }
       
       // Reset form
@@ -620,20 +626,20 @@ export default function NewOrderPage() {
               </select>
             </div>
             
-            {(customerInfo.paymentStatus === 'DP' || customerInfo.paymentStatus === 'Lunas') && (
+            {(customerInfo.paymentStatus === 'Booking' || customerInfo.paymentStatus === 'DP' || customerInfo.paymentStatus === 'Lunas') && (
               <div className="mt-4 pt-4 border-t border-gray-100">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Metode Bayar</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Metode Bayar {customerInfo.paymentStatus === 'Booking' ? '(Opsional)' : ''}</label>
                     <select value={customerInfo.paymentMethod} onChange={e => setCustomerInfo({...customerInfo, paymentMethod: e.target.value})} className="w-full bg-white border border-gray-300 rounded-lg px-4 py-2 text-gray-900 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500">
                       <option value="Cash">Cash</option>
                       <option value="Transfer">Transfer</option>
                       <option value="QRIS">QRIS</option>
                     </select>
                   </div>
-                  {customerInfo.paymentStatus === 'DP' && (
+                  {(customerInfo.paymentStatus === 'DP' || customerInfo.paymentStatus === 'Booking') && (
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">Nominal DP</label>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Nominal DP {customerInfo.paymentStatus === 'Booking' ? '(Isi 0 jika tidak DP)' : ''}</label>
                       <div className="relative">
                         <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-sm">Rp</span>
                         <input type="number" value={customerInfo.dpNominal || ''} onChange={e => setCustomerInfo({...customerInfo, dpNominal: Number(e.target.value)})} className="w-full bg-white border border-gray-300 rounded-lg pl-9 pr-4 py-2 text-gray-900 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500" placeholder="0" />
@@ -868,7 +874,19 @@ export default function NewOrderPage() {
                 />
               </div>
             </div>
-            <button onClick={generatePDFAndSave} disabled={isGenerating || items.length === 0} className="w-full flex items-center justify-center gap-2 px-6 py-3.5 bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white rounded-xl font-bold transition-colors shadow-sm text-lg mt-4">
+            <div className="flex items-center gap-2 mb-2 mt-4">
+              <input
+                type="checkbox"
+                id="autoSendWaProcess"
+                checked={autoSendWa}
+                onChange={(e) => setAutoSendWa(e.target.checked)}
+                className="w-4 h-4 text-sky-600 border-gray-300 rounded focus:ring-sky-500"
+              />
+              <label htmlFor="autoSendWaProcess" className="text-sm font-medium text-gray-700 cursor-pointer">
+                Kirim Nota via WhatsApp (Otomatis)
+              </label>
+            </div>
+            <button onClick={generatePDFAndSave} disabled={isGenerating || items.length === 0} className="w-full flex items-center justify-center gap-2 px-6 py-3.5 bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white rounded-xl font-bold transition-colors shadow-sm text-lg mt-2">
               <FileText className="w-6 h-6" />
               {isGenerating ? 'Memproses Pesanan...' : 'Proses Pesanan & Buat PDF'}
             </button>
@@ -895,7 +913,7 @@ export default function NewOrderPage() {
                   <div className="mb-4">
                     <div className="flex justify-between text-sm text-sky-800 mb-2">
                       <span>Jumlah yang harus dibayar:</span>
-                      <span className="font-bold text-lg">Rp {(customerInfo.paymentStatus === 'DP' ? customerInfo.dpNominal : Math.max(0, grandTotal)).toLocaleString('id-ID')}</span>
+                      <span className="font-bold text-lg">Rp {((customerInfo.paymentStatus === 'DP' || customerInfo.paymentStatus === 'Booking') ? customerInfo.dpNominal : Math.max(0, grandTotal)).toLocaleString('id-ID')}</span>
                     </div>
                   </div>
 
@@ -917,7 +935,7 @@ export default function NewOrderPage() {
                         </>
                       ) : (
                         <p className="text-sm text-red-500 font-medium py-10">
-                          {((customerInfo.paymentStatus === 'DP' ? Number(customerInfo.dpNominal) : grandTotal) <= 0) 
+                          {(((customerInfo.paymentStatus === 'DP' || customerInfo.paymentStatus === 'Booking') ? Number(customerInfo.dpNominal) : grandTotal) <= 0) 
                             ? 'Nominal transaksi Rp 0. Masukkan alat / nominal DP terlebih dahulu.' 
                             : 'Gagal memuat QRIS.'}
                         </p>

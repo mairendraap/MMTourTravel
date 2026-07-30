@@ -201,6 +201,36 @@ export async function POST(request: Request) {
           ]
         }
       });
+    } else if (isEditMode && additionalPayment) {
+      // Sub-transaction for add-ons!
+      const transType = additionalPayment.status === 'Lunas' ? 'Tambahan Lunas' : 'Tambahan DP';
+      const nominalPaid = additionalPayment.nominal;
+      const paymentMethod = additionalPayment.method || 'Cash';
+      
+      const now = new Date(new Date().toLocaleString("en-US", {timeZone: "Asia/Jakarta"}));
+      const dateStr = now.toISOString().split('T')[0];
+      const timeStr = now.toTimeString().split(' ')[0];
+
+      await sheets.spreadsheets.values.append({
+        spreadsheetId: SPREADSHEET_ID,
+        range: 'Cashflow!A:A',
+        valueInputOption: 'USER_ENTERED',
+        insertDataOption: 'INSERT_ROWS',
+        requestBody: {
+          values: [
+            [
+              dateStr,
+              timeStr,
+              orderId, // Important: Use the same orderId so it's tied together!
+              customerInfo?.name || 'Customer',
+              transType,
+              paymentMethod,
+              nominalPaid,
+              photoProofUrl || ''
+            ]
+          ]
+        }
+      });
     }
 
     // 2. Append to Schedule Sheet for each item

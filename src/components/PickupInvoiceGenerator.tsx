@@ -10,10 +10,13 @@ export type PickupInvoiceData = {
   phone: string;
   address?: string;
   items: string; // "Item 1 (1x), Item 2 (2x)"
+  itemsJson?: string;
   total: string;
   discountAmount: number;
   dpNominal: number;
   paymentStatus: string;
+  paymentMethod?: string;
+  pelunasanMethod?: string;
   startDate: string;
   endDate: string;
   photoKtp?: string | null;
@@ -48,6 +51,7 @@ const PickupInvoiceGenerator = forwardRef<PickupInvoiceRef, {}>((props, ref) => 
         const imgData1 = await toJpeg(page1, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8 });
         const imgData2 = await toJpeg(page2, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8 });
         const imgData3 = page3 ? await toJpeg(page3, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8 }) : null;
+        const imgData4 = page4 ? await toJpeg(page4, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8 }) : null;
         
         const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
         
@@ -68,17 +72,23 @@ const PickupInvoiceGenerator = forwardRef<PickupInvoiceRef, {}>((props, ref) => 
           const pdfHeight3 = (imgProps3.height * pdfWidth) / imgProps3.width;
           pdf.addImage(imgData3, 'JPEG', 0, 0, pdfWidth, pdfHeight3);
         }
+
+        if (imgData4) {
+          pdf.addPage();
+          const imgProps4 = pdf.getImageProperties(imgData4);
+          const pdfHeight4 = (imgProps4.height * pdfWidth) / imgProps4.width;
+          pdf.addImage(imgData4, 'JPEG', 0, 0, pdfWidth, pdfHeight4);
+        }
         
         pdf.save(`${invoiceData.id}_Invoice_Update_${invoiceData.customer.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`);
         const pdfBlob = pdf.output('blob');
         const filename = `${invoiceData.id}_Invoice_Update_${invoiceData.customer.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`;
 
         if (!skipWa) {
-          // Format Phone Number to WhatsApp format
           let formattedPhone = (invoiceData.phone || '').trim().replace(/\D/g, '');
           if (formattedPhone.startsWith('0')) formattedPhone = '62' + formattedPhone.substring(1);
           
-          const message = `Halo ${invoiceData.customer}, alat Anda (Order: *${invoiceData.id}*) telah berhasil diambil dan status pesanan kini menjadi *SEDANG DISEWA*.\n\nStatus Pembayaran saat ini: *${invoiceData.paymentStatus}*\n\nBerikut kami lampirkan PDF Invoice terbaru.`;
+          const message = `Halo ${invoiceData.customer}, alat Anda (Order: *${invoiceData.id}*) telah berhasil kami proses invoice update-nya.\n\nStatus Pembayaran saat ini: *${invoiceData.paymentStatus}*\n\nBerikut kami lampirkan PDF Invoice terbaru.`;
           
           const formData = new FormData();
           formData.append('phone', formattedPhone);
@@ -89,16 +99,16 @@ const PickupInvoiceGenerator = forwardRef<PickupInvoiceRef, {}>((props, ref) => 
 
           const waRes = await fetch('/api/whatsapp', {
             method: 'POST',
-            body: formData
+            body: formData,
           });
+
           const waData = await waRes.json();
-          
           if (!waData.success) {
-            console.error("WhatsApp Bot WA failed:", waData.error);
+            console.error('WA Error:', waData.error);
           }
         }
       } catch (error) {
-        console.error("Failed to generate PDF", error);
+        console.error('Error generating or sending PDF:', error);
       }
     }
   }));
@@ -107,44 +117,80 @@ const PickupInvoiceGenerator = forwardRef<PickupInvoiceRef, {}>((props, ref) => 
     return <div ref={invoiceRef} style={{ position: 'absolute', top: '-9999px', left: '-9999px', width: '800px', backgroundColor: '#ffffff', color: '#191919', fontFamily: 'sans-serif', zIndex: -1 }}></div>;
   }
 
-  // Parse items string into array
-  const itemsArray = data.items ? data.items.split(/,\s*(?![^()]*\))/g).map(i => {
-    // Extract name and qty if it looks like "Item Name (2x)"
+  const itemsParsed = (() => {
+    try {
+      if (data.itemsJson) {
+        return JSON.parse(data.itemsJson);
+      }
+    } catch (e) {}
+    return [];
+  })();
+
+  const originalItems = itemsParsed.length > 0 ? itemsParsed.filter((i:any) => !i.isAdded) : data.items ? data.items.split(/,\s*(?![^()]*\))/g).map(i => {
     const match = i.match(/(.+?)\s*\((\d+)x\)$/);
     if (match) {
-      return { name: match[1].trim(), qty: match[2] };
+      return { name: match[1].trim(), qty: match[2], pricePerDay: 0 };
     }
-    return { name: i, qty: '1' };
+    return { name: i, qty: 1, pricePerDay: 0 };
   }) : [];
+  
+  const addedItems = itemsParsed.length > 0 ? itemsParsed.filter((i:any) => i.isAdded) : [];
+
+  const calculateDays = (start: string, end: string) => {
+    if (!start || !end) return 1;
+    const s = new Date(start);
+    const e = new Date(end);
+    if (e > s) {
+      return Math.max(1, Math.ceil((e.getTime() - s.getTime()) / (1000 * 60 * 60 * 24)));
+    }
+    return 1;
+  };
+
+  const globalDays = calculateDays(data.startDate, data.endDate);
+  
+  const originalTotalCalc = originalItems.reduce((acc: number, item: any) => acc + (Number(item.pricePerDay || 0) * item.qty), 0) * globalDays;
+  const originalSubtotal = itemsParsed.length > 0 ? originalTotalCalc : 0;
+  
+  const addedTotalCalc = addedItems.reduce((acc: number, item: any) => {
+    const isOneTimeFee = item.isCustom && item.isOneTimeFee;
+    const days = isOneTimeFee ? 1 : calculateDays(item.startDate, item.endDate);
+    return acc + (Number(item.pricePerDay || 0) * item.qty * days);
+  }, 0);
+
+  const subTotal = itemsParsed.length > 0 ? originalSubtotal + addedTotalCalc : Number(data.total || 0) + Number(data.discountAmount || 0);
+  const discountAmount = Number(data.discountAmount || 0);
+  const newGrandTotal = Math.max(0, subTotal - discountAmount);
+
+  let originalPaid = data.paymentStatus === 'Lunas' ? (originalSubtotal - discountAmount) : (data.paymentStatus === 'DP' ? Number(data.dpNominal || 0) : 0);
+  if (originalPaid < 0) originalPaid = 0;
+  
+  const sisaTagihan = itemsParsed.length > 0 ? Math.max(0, newGrandTotal - originalPaid) : Math.max(0, Number(data.total || 0) - Number(data.dpNominal || 0));
 
   return (
     <div ref={invoiceRef} style={{ position: 'absolute', top: '-9999px', left: '-9999px', width: '800px', backgroundColor: '#ffffff', color: '#191919', fontFamily: 'sans-serif', zIndex: -1 }}>
-      {/* PAGE 1: Order Details */}
-      <div id="invoice-page-1" style={{ padding: '48px', minHeight: '1131px', display: 'flex', flexDirection: 'column', backgroundColor: '#ffffff', position: 'relative' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '2px solid #0284c7', paddingBottom: '24px', marginBottom: '32px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <img src="/logo.png" alt="Skyrent Logo" style={{ height: '80px', objectFit: 'contain' }} onError={(e) => e.currentTarget.style.display = 'none'} />
-            <div>
-              <h1 style={{ fontSize: '36px', fontWeight: '800', color: '#0284c7', margin: 0 }}>SKYRENT</h1>
-              <p style={{ color: '#191919', marginTop: '4px', margin: 0, fontWeight: '600', fontSize: '14px' }}>Camera Rental & Accessories</p>
-              <p style={{ color: '#666666', marginTop: '4px', margin: 0, fontSize: '11px', maxWidth: '350px', lineHeight: '1.4' }}>
-                Jl. Kemuning Perumahan Villa Ijen No.Blok B7, Watubuncul, Boyolangu, Kec. Glagah, Kabupaten Banyuwangi, Jawa Timur 68424<br/>
-                📞 +62 812-4904-4638
-              </p>
-            </div>
+      
+      {/* PAGE 1: INVOICE */}
+      <div id="invoice-page-1" style={{ padding: '48px', minHeight: '1131px', display: 'flex', flexDirection: 'column', backgroundColor: '#ffffff', borderTop: '8px solid #0284c7', position: 'relative' }}>
+        
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '40px' }}>
+          <div>
+            <h1 style={{ fontSize: '40px', fontWeight: '900', color: '#0369a1', margin: '0 0 8px 0', letterSpacing: '-0.02em' }}>SKYRENT</h1>
+            <h2 style={{ fontSize: '18px', fontWeight: '600', color: '#0ea5e9', margin: '0 0 4px 0', letterSpacing: '0.2em', textTransform: 'uppercase' }}>Invoice Sewa</h2>
+            <p style={{ margin: '8px 0 0 0', color: '#6b7280', fontSize: '14px' }}>Order ID: <span style={{ fontWeight: 'bold', color: '#374151' }}>{data.id}</span></p>
           </div>
-          <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
-            <h2 style={{ fontSize: '30px', fontWeight: 'bold', color: '#191919', margin: 0 }}>INVOICE (UPDATE)</h2>
-            <p style={{ color: '#666666', fontWeight: '500', margin: 0 }}>{data.id}</p>
-            <p style={{ color: '#666666', marginTop: '8px', margin: 0 }}>Tanggal Ambil: {data.startDate ? data.startDate.replace('T', ' ') : '-'}</p>
+          <div style={{ textAlign: 'right' }}>
+            <p style={{ fontWeight: 'bold', color: '#1f2937', margin: '0 0 4px 0' }}>Skyrent Malang</p>
+            <p style={{ color: '#4b5563', margin: '0 0 2px 0', fontSize: '14px' }}>Jl. Bunga Coklat No. 1</p>
+            <p style={{ color: '#4b5563', margin: '0 0 2px 0', fontSize: '14px' }}>Malang, Jawa Timur</p>
+            <p style={{ color: '#4b5563', margin: '0', fontSize: '14px' }}>WA: 0812-3456-7890</p>
           </div>
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '40px' }}>
-          <div style={{ flex: 1, backgroundColor: '#f0f9ff', padding: '24px', borderRadius: '8px', border: '1px solid #e0f2fe', marginRight: '24px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '32px' }}>
+          <div style={{ backgroundColor: '#f0f9ff', padding: '24px', borderRadius: '12px', border: '1px solid #e0f2fe', flex: 1, marginRight: '24px' }}>
             <h3 style={{ color: '#075985', fontWeight: 'bold', marginBottom: '8px', textTransform: 'uppercase', fontSize: '14px', letterSpacing: '0.05em', margin: 0 }}>Ditagihkan Kepada:</h3>
             <p style={{ fontSize: '20px', fontWeight: 'bold', color: '#191919', margin: '8px 0' }}>{data.customer || 'Nama Pelanggan'}</p>
-            <p style={{ color: '#4b5563', margin: '4px 0' }}>{data.phone || 'Nomor HP'}</p>
+            <p style={{ color: '#4b5563', margin: '4px 0', fontSize: '14px', fontWeight: '500' }}>{data.phone || 'Nomor HP'}</p>
             <p style={{ color: '#4b5563', margin: '4px 0' }}>{data.address || 'Alamat Pelanggan'}</p>
           </div>
           
@@ -159,119 +205,180 @@ const PickupInvoiceGenerator = forwardRef<PickupInvoiceRef, {}>((props, ref) => 
           </div>
         </div>
 
-        <table style={{ width: '100%', textAlign: 'left', borderCollapse: 'collapse', marginBottom: '32px' }}>
-          <thead>
-            <tr style={{ backgroundColor: '#0284c7', color: '#ffffff' }}>
-              <th style={{ padding: '12px 16px', fontWeight: '600', fontSize: '14px' }}>Nama Barang</th>
-              <th style={{ padding: '12px 16px', fontWeight: '600', fontSize: '14px', textAlign: 'center' }}>Qty</th>
-            </tr>
-          </thead>
-          <tbody>
-            {itemsArray.map((item, i) => (
-              <tr key={i} style={{ borderBottom: '1px solid #e5e7eb' }}>
-                <td style={{ padding: '16px', fontWeight: '500', color: '#1f2937' }}>
-                  <div style={{ marginBottom: '4px' }}>{item.name}</div>
-                </td>
-                <td style={{ padding: '16px', color: '#4b5563', textAlign: 'center' }}>{item.qty}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        {/* ITEMS LIST */}
+        {itemsParsed.length > 0 ? (
+          <>
+            <div style={{ marginBottom: '16px', fontWeight: 'bold', color: '#1f2937', fontSize: '14px', borderBottom: '2px solid #e5e7eb', paddingBottom: '4px' }}>
+              === DAFTAR SEWA AWAL ===
+            </div>
+            <table style={{ width: '100%', textAlign: 'left', borderCollapse: 'collapse', marginBottom: addedItems.length > 0 ? '16px' : '32px' }}>
+              <thead>
+                <tr style={{ backgroundColor: '#0284c7', color: '#ffffff' }}>
+                  <th style={{ padding: '8px 16px', fontWeight: '600', fontSize: '12px' }}>Nama Barang</th>
+                  <th style={{ padding: '8px 16px', fontWeight: '600', fontSize: '12px', textAlign: 'center' }}>Qty</th>
+                  <th style={{ padding: '8px 16px', fontWeight: '600', fontSize: '12px', textAlign: 'right' }}>Total (x{globalDays} Hari)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {originalItems.map((item:any, i:number) => (
+                  <tr key={i} style={{ borderBottom: '1px solid #e5e7eb', backgroundColor: '#f9fafb' }}>
+                    <td style={{ padding: '12px 16px', fontWeight: '500', color: '#1f2937' }}>
+                      <div style={{ marginBottom: '4px' }}>{item.name}</div>
+                    </td>
+                    <td style={{ padding: '12px 16px', color: '#4b5563', textAlign: 'center' }}>{item.qty}</td>
+                    <td style={{ padding: '12px 16px', color: '#4b5563', textAlign: 'right' }}>Rp {(Number(item.pricePerDay || 0) * item.qty * globalDays).toLocaleString('id-ID')}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
 
-          <div style={{ marginTop: 'auto', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
-            {/* PAYMENT STATUS */}
-            <div style={{ padding: '16px 24px', borderRadius: '8px', backgroundColor: data.paymentStatus === 'Lunas' ? '#dcfce7' : data.paymentStatus === 'DP' ? '#fef9c3' : data.paymentStatus === 'Booking' ? '#f3f4f6' : '#fee2e2', border: `1px solid ${data.paymentStatus === 'Lunas' ? '#86efac' : data.paymentStatus === 'DP' ? '#fde047' : data.paymentStatus === 'Booking' ? '#e5e7eb' : '#fca5a5'}` }}>
-              <p style={{ margin: 0, fontSize: '12px', color: '#4b5563', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Status Pembayaran</p>
-              <p style={{ margin: '4px 0 0 0', fontSize: '24px', fontWeight: '900', color: data.paymentStatus === 'Booking' ? '#4b5563' : data.paymentStatus === 'Lunas' ? '#16a34a' : data.paymentStatus === 'DP' ? '#d97706' : '#dc2626' }}>
-                {data.paymentStatus}
-              </p>
+            {addedItems.length > 0 && (
+              <>
+                <div style={{ marginBottom: '16px', fontWeight: 'bold', color: '#0369a1', fontSize: '14px', borderBottom: '2px dashed #bae6fd', paddingBottom: '4px' }}>
+                  === TAMBAHAN SEWA ===
+                </div>
+                <table style={{ width: '100%', textAlign: 'left', borderCollapse: 'collapse', marginBottom: '32px' }}>
+                  <thead>
+                    <tr style={{ backgroundColor: '#0ea5e9', color: '#ffffff' }}>
+                      <th style={{ padding: '8px 16px', fontWeight: '600', fontSize: '12px' }}>Nama Barang</th>
+                      <th style={{ padding: '8px 16px', fontWeight: '600', fontSize: '12px', textAlign: 'center' }}>Waktu</th>
+                      <th style={{ padding: '8px 16px', fontWeight: '600', fontSize: '12px', textAlign: 'center' }}>Qty</th>
+                      <th style={{ padding: '8px 16px', fontWeight: '600', fontSize: '12px', textAlign: 'right' }}>Total</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {addedItems.map((item:any, i:number) => {
+                      const isOneTimeFee = item.isCustom && item.isOneTimeFee;
+                      const itemDays = isOneTimeFee ? 1 : calculateDays(item.startDate, item.endDate);
+                      return (
+                        <tr key={i} style={{ borderBottom: '1px solid #e5e7eb', backgroundColor: '#f0f9ff' }}>
+                          <td style={{ padding: '12px 16px', fontWeight: '500', color: '#1f2937' }}>
+                            <div style={{ marginBottom: '4px' }}>{item.name}</div>
+                          </td>
+                          <td style={{ padding: '12px 16px', color: '#4b5563', textAlign: 'center', fontSize: '11px' }}>
+                            {item.startDate?.slice(5, 10)} s/d {item.endDate?.slice(5, 10)}
+                            <br/><span style={{ color: '#0284c7' }}>({itemDays} Hari)</span>
+                          </td>
+                          <td style={{ padding: '12px 16px', color: '#4b5563', textAlign: 'center' }}>{item.qty}</td>
+                          <td style={{ padding: '12px 16px', color: '#4b5563', textAlign: 'right' }}>Rp {(Number(item.pricePerDay || 0) * item.qty * itemDays).toLocaleString('id-ID')}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </>
+            )}
+          </>
+        ) : (
+          <table style={{ width: '100%', textAlign: 'left', borderCollapse: 'collapse', marginBottom: '32px' }}>
+            <thead>
+              <tr style={{ backgroundColor: '#0284c7', color: '#ffffff' }}>
+                <th style={{ padding: '12px 16px', fontWeight: '600', fontSize: '14px' }}>Nama Barang</th>
+                <th style={{ padding: '12px 16px', fontWeight: '600', fontSize: '14px', textAlign: 'center' }}>Qty</th>
+              </tr>
+            </thead>
+            <tbody>
+              {originalItems.map((item:any, i:number) => (
+                <tr key={i} style={{ borderBottom: '1px solid #e5e7eb' }}>
+                  <td style={{ padding: '16px', fontWeight: '500', color: '#1f2937' }}>
+                    <div style={{ marginBottom: '4px' }}>{item.name}</div>
+                  </td>
+                  <td style={{ padding: '16px', color: '#4b5563', textAlign: 'center' }}>{item.qty}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+
+        <div style={{ marginTop: 'auto', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+          
+          <div style={{ padding: '16px 24px', borderRadius: '8px', backgroundColor: data.paymentStatus === 'Lunas' ? '#dcfce7' : data.paymentStatus === 'DP' ? '#fef9c3' : data.paymentStatus === 'Booking' ? '#f3f4f6' : '#fee2e2', border: `1px solid ${data.paymentStatus === 'Lunas' ? '#86efac' : data.paymentStatus === 'DP' ? '#fde047' : data.paymentStatus === 'Booking' ? '#e5e7eb' : '#fca5a5'}` }}>
+            <p style={{ margin: 0, fontSize: '12px', color: '#4b5563', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Status Pembayaran</p>
+            <p style={{ margin: '4px 0 0 0', fontSize: '24px', fontWeight: '900', color: data.paymentStatus === 'Booking' ? '#4b5563' : data.paymentStatus === 'Lunas' ? '#16a34a' : data.paymentStatus === 'DP' ? '#d97706' : '#dc2626' }}>
+              {data.paymentStatus}
+            </p>
+          </div>
+          
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+            <div style={{ marginBottom: '16px', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '8px', color: '#4b5563', fontSize: '14px' }}>
+              {itemsParsed.length > 0 ? (
+                <>
+                  <div>Subtotal Keseluruhan: <strong>Rp {subTotal.toLocaleString('id-ID')}</strong></div>
+                  {discountAmount > 0 && (
+                    <div style={{ color: '#059669' }}>Diskon Merger: <strong>- Rp {discountAmount.toLocaleString('id-ID')}</strong></div>
+                  )}
+                  <div style={{ color: '#d97706', borderBottom: '1px solid #e5e7eb', paddingBottom: '4px' }}>Sudah Dibayar Awal: <strong>- Rp {originalPaid.toLocaleString('id-ID')}</strong></div>
+                </>
+              ) : (
+                <>
+                  <div>Durasi Sewa: <strong>{globalDays} Hari</strong></div>
+                  <div>Subtotal: <strong>Rp {(Number(data.total || 0) + discountAmount).toLocaleString('id-ID')}</strong></div>
+                  {discountAmount > 0 && (
+                    <div style={{ color: '#059669' }}>Diskon: <strong>- Rp {discountAmount.toLocaleString('id-ID')}</strong></div>
+                  )}
+                  {data.paymentStatus === 'DP' && (
+                    <div style={{ color: '#d97706' }}>DP Dibayar: <strong>- Rp {Number(data.dpNominal || 0).toLocaleString('id-ID')}</strong></div>
+                  )}
+                </>
+              )}
             </div>
             
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
-              <div style={{ marginBottom: '16px', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '8px', color: '#4b5563', fontSize: '14px' }}>
-                {(() => {
-                  const start = data.startDate ? new Date(data.startDate) : new Date();
-                  const end = data.endDate ? new Date(data.endDate) : new Date();
-                  let dur = Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
-                  if (dur < 1) dur = 1;
-                  const gt = Number(data.total || 0);
-                  const disc = Number(data.discountAmount || 0);
-                  const base = gt + disc;
-                  return (
-                    <>
-                      <div>Durasi Sewa: <strong>{dur} Hari</strong></div>
-                      <div>Subtotal: <strong>Rp {base.toLocaleString('id-ID')}</strong></div>
-                    </>
-                  );
-                })()}
-                {Number(data.discountAmount || 0) > 0 && (
-                  <div style={{ color: '#059669' }}>Diskon: <strong>- Rp {Number(data.discountAmount || 0).toLocaleString('id-ID')}</strong></div>
-                )}
-                {data.paymentStatus === 'DP' && (
-                  <div style={{ color: '#d97706' }}>DP Dibayar ({data.paymentMethod || 'Cash'}): <strong>- Rp {Number(data.dpNominal || 0).toLocaleString('id-ID')}</strong></div>
-                )}
-              </div>
-              <div style={{ width: '300px', backgroundColor: '#f0f9ff', padding: '24px', borderRadius: '8px', border: '1px solid #e0f2fe' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                  <span style={{ fontWeight: 'bold', color: '#374151' }}>
-                    {data.paymentStatus === 'DP' ? 'SISA TAGIHAN' : 'GRAND TOTAL'}
-                    {data.paymentStatus === 'Lunas' && (
-                      <span style={{ display: 'block', fontSize: '11px', fontWeight: 'normal', color: '#0369a1', marginTop: '4px' }}>
-                        {data.dpNominal > 0 ? `DP (${data.paymentMethod || 'Cash'}) & Pelunasan (${data.pelunasanMethod || 'Cash'})` : (data.pelunasanMethod || data.paymentMethod || 'Cash')}
-                      </span>
-                    )}
-                  </span>
-                  <span style={{ fontSize: '24px', fontWeight: '900', color: '#0369a1' }}>Rp {Math.max(0, Number(data.total || 0) - (data.paymentStatus === 'DP' ? Number(data.dpNominal || 0) : 0)).toLocaleString('id-ID')}</span>
-                </div>
+            <div style={{ width: '300px', backgroundColor: '#f0f9ff', padding: '24px', borderRadius: '8px', border: '1px solid #e0f2fe' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                <span style={{ fontWeight: 'bold', color: '#374151' }}>
+                  {itemsParsed.length > 0 ? 'SISA TAGIHAN' : (data.paymentStatus === 'DP' ? 'SISA TAGIHAN' : 'GRAND TOTAL')}
+                </span>
+                <span style={{ fontSize: '24px', fontWeight: '900', color: '#0369a1' }}>Rp {sisaTagihan.toLocaleString('id-ID')}</span>
               </div>
             </div>
           </div>
+        </div>
 
         <div style={{ borderTop: '1px solid #e5e7eb', marginTop: '40px', paddingTop: '24px', display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: '#9ca3af' }}>
-          <p>Terima kasih telah mempercayakan kebutuhan sewa Anda kepada kami.</p>
-          <p>Halaman 1/2</p>
+          <p>Invoice ini dibuat secara otomatis oleh sistem Skyrent.</p>
+          <p>Halaman 1/3</p>
         </div>
       </div>
 
-      {/* PAGE 2: SYARAT & KETENTUAN */}
-      <div id="invoice-page-2" style={{ padding: '48px', minHeight: '1131px', display: 'flex', flexDirection: 'column', backgroundColor: '#ffffff', position: 'relative' }}>
-        <h2 style={{ fontSize: '24px', fontWeight: 'bold', color: '#0284c7', marginBottom: '24px', borderBottom: '2px solid #e0f2fe', paddingBottom: '16px' }}>Syarat & Ketentuan Penyewaan</h2>
-        
-        <div style={{ fontSize: '13px', color: '#374151', lineHeight: '1.6', columnCount: 2, columnGap: '32px' }}>
+      {/* PAGE 2: SYARAT DAN KETENTUAN */}
+      <div id="invoice-page-2" style={{ padding: '48px', minHeight: '1131px', display: 'flex', flexDirection: 'column', backgroundColor: '#ffffff', borderTop: '8px solid #0284c7' }}>
+        <div style={{ marginBottom: '40px', textAlign: 'center' }}>
+          <h2 style={{ fontSize: '30px', fontWeight: 'bold', color: '#0369a1', borderBottom: '2px solid #bae6fd', display: 'inline-block', paddingBottom: '8px', paddingLeft: '32px', paddingRight: '32px', margin: 0 }}>SYARAT & KETENTUAN SEWA</h2>
+        </div>
+
+        <div style={{ flex: 1, color: '#374151', fontSize: '14px', lineHeight: '1.6' }}>
           <div style={{ marginBottom: '16px' }}>
             <h4 style={{ fontWeight: 'bold', color: '#111827', marginBottom: '4px', fontSize: '14px' }}>1. Persyaratan Identitas</h4>
             <ul style={{ paddingLeft: '16px', margin: 0 }}>
-              <li>Penyewa WAJIB menyerahkan minimal 1 (satu) identitas asli yang masih berlaku (E-KTP/SIM/KTM/Paspor) sebagai jaminan.</li>
-              <li>Identitas jaminan harus atas nama penyewa sendiri dan sesuai dengan wajah penyewa.</li>
-              <li>Pihak Skyrent berhak menolak penyewaan apabila identitas diragukan.</li>
+              <li>Penyewa wajib menitipkan KTP/SIM/Paspor asli yang masih berlaku selama masa sewa.</li>
+              <li>Identitas yang dititipkan harus milik penyewa yang mengambil alat atau terdaftar dalam nota.</li>
             </ul>
           </div>
           
           <div style={{ marginBottom: '16px' }}>
-            <h4 style={{ fontWeight: 'bold', color: '#111827', marginBottom: '4px', fontSize: '14px' }}>2. Pembayaran & Durasi</h4>
+            <h4 style={{ fontWeight: 'bold', color: '#111827', marginBottom: '4px', fontSize: '14px' }}>2. Pengembalian dan Keterlambatan</h4>
             <ul style={{ paddingLeft: '16px', margin: 0 }}>
-              <li>Pembayaran sewa WAJIB dilunasi di awal saat pengambilan alat.</li>
-              <li>Hitungan sewa adalah per hari (24 Jam) atau setengah hari (12 Jam) sesuai kesepakatan tertulis di nota.</li>
-              <li>Tidak ada pengembalian dana (refund) untuk pengembalian alat lebih awal dari jadwal yang disepakati.</li>
+              <li>Alat dikembalikan sesuai dengan waktu yang tertera pada nota.</li>
+              <li>Keterlambatan pengembalian akan dikenakan denda sesuai tarif harian alat per hari keterlambatan.</li>
+              <li>Toleransi keterlambatan maksimal 2 jam dari waktu pengembalian. Lebih dari itu dihitung denda 1 hari.</li>
             </ul>
           </div>
           
           <div style={{ marginBottom: '16px' }}>
-            <h4 style={{ fontWeight: 'bold', color: '#111827', marginBottom: '4px', fontSize: '14px' }}>3. Keterlambatan Pengembalian</h4>
+            <h4 style={{ fontWeight: 'bold', color: '#111827', marginBottom: '4px', fontSize: '14px' }}>3. Kerusakan dan Kehilangan</h4>
             <ul style={{ paddingLeft: '16px', margin: 0 }}>
-              <li>Keterlambatan lebih dari toleransi 1 (satu) jam akan dikenakan denda sesuai tarif harian alat (dihitung sewa +1 hari).</li>
-              <li>Penyewa WAJIB mengonfirmasi perpanjangan sewa paling lambat 6 jam sebelum waktu sewa habis.</li>
-              <li>Apabila alat tidak dikembalikan lebih dari 2x24 jam tanpa konfirmasi, Skyrent berhak menempuh jalur hukum atas tindakan penggelapan.</li>
+              <li>Penyewa wajib memeriksa kondisi alat saat pengambilan. Komplain setelah meninggalkan lokasi tidak dilayani.</li>
+              <li>Jika terjadi kerusakan, penyewa wajib menanggung biaya perbaikan fisik/mesin atau mengganti sparepart yang rusak (misal: layar pecah, body penyok, lensa baret).</li>
+              <li>Jika terjadi kehilangan barang/aksesoris, penyewa wajib mengganti rugi senilai harga barang baru yang sepadan di pasaran saat itu.</li>
             </ul>
           </div>
           
           <div style={{ marginBottom: '16px' }}>
-            <h4 style={{ fontWeight: 'bold', color: '#111827', marginBottom: '4px', fontSize: '14px' }}>4. Kerusakan & Kehilangan</h4>
+            <h4 style={{ fontWeight: 'bold', color: '#111827', marginBottom: '4px', fontSize: '14px' }}>4. Larangan</h4>
             <ul style={{ paddingLeft: '16px', margin: 0 }}>
-              <li>Penyewa WAJIB memeriksa kondisi dan kelengkapan fungsi alat saat serah terima. Alat yang dibawa keluar dianggap dalam kondisi baik 100%.</li>
-              <li>Segala bentuk kerusakan fisik, malfungsi, atau cacat alat selama masa sewa menjadi tanggung jawab mutlak Penyewa.</li>
-              <li>Untuk kerusakan yang dapat diservis, Penyewa WAJIB mengganti biaya servis penuh beserta biaya sewa selama alat menginap di tempat servis (Maks 7 hari).</li>
-              <li>Untuk kehilangan atau kerusakan fatal (mati total/tidak bisa diservis), Penyewa WAJIB mengganti dengan alat bekas/baru bertipe SAMA, atau membayar seharga barang seken di pasaran saat itu.</li>
+              <li>Dilarang membongkar, memodifikasi, atau memperbaiki alat sendiri tanpa izin Skyrent.</li>
+              <li>Dilarang menyewakan kembali (sub-rental) alat kepada pihak ketiga.</li>
+              <li>Dilarang membawa alat ke area ekstrem (air laut, hujan lebat) tanpa pelindung memadai (underwater case/rain cover).</li>
             </ul>
           </div>
           
@@ -359,9 +466,9 @@ const PickupInvoiceGenerator = forwardRef<PickupInvoiceRef, {}>((props, ref) => 
         </div>
       )}
 
-      {/* PAGE 3: Transfer Proof (Optional) */}
+      {/* PAGE 4: Transfer Proof (Optional) */}
       {data?.transferUrl && (
-        <div id="invoice-page-3" style={{ padding: '48px', minHeight: '1131px', display: 'flex', flexDirection: 'column', backgroundColor: '#ffffff', borderTop: '8px solid #0284c7' }}>
+        <div id="invoice-page-4" style={{ padding: '48px', minHeight: '1131px', display: 'flex', flexDirection: 'column', backgroundColor: '#ffffff', borderTop: '8px solid #0284c7' }}>
           <div style={{ marginBottom: '40px', textAlign: 'center' }}>
             <h2 style={{ fontSize: '30px', fontWeight: 'bold', color: '#0369a1', borderBottom: '2px solid #bae6fd', display: 'inline-block', paddingBottom: '8px', paddingLeft: '32px', paddingRight: '32px', margin: 0 }}>LAMPIRAN BUKTI TRANSFER</h2>
           </div>

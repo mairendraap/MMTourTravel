@@ -243,8 +243,9 @@ export default function FinancePage() {
               const customerName = selectedTrx[0]?.customerName || '-';
               
               const orderDetails = orders.find(o => o.id === selectedOrderId);
-              const originalTotal = orderDetails ? Number(orderDetails.total || 0) : 0;
-              const currentStatus = orderDetails ? `${orderDetails.status} (${orderDetails.paymentStatus})` : '-';
+              const isTrip = selectedTrx.some(t => t.type === 'Trip');
+              const originalTotal = isTrip ? totalPaid : (orderDetails ? Number(orderDetails.total || 0) : 0);
+              const currentStatus = isTrip ? 'Selesai (Trip)' : (orderDetails ? `${orderDetails.status} (${orderDetails.paymentStatus})` : '-');
               
               return (
                 <>

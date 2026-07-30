@@ -8,6 +8,7 @@ import { toJpeg } from 'html-to-image';
 import Swal from 'sweetalert2';
 import ReturnReceiptGenerator, { ReturnReceiptRef } from '@/components/ReturnReceiptGenerator';
 import PickupInvoiceGenerator, { PickupInvoiceRef } from '@/components/PickupInvoiceGenerator';
+import EditOrderModal from '@/components/EditOrderModal';
 
 interface OrderActionModalProps {
   selectedOrder: any;
@@ -34,6 +35,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
   
   const receiptRef = useRef<ReturnReceiptRef>(null);
   const pickupInvoiceRef = useRef<PickupInvoiceRef>(null);
+  const [isEditing, setIsEditing] = useState(false);
   const webcamRef = useRef<Webcam>(null);
 
   // Webcam States
@@ -827,36 +829,62 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
             
             <div className="grid grid-cols-2 gap-3 mt-4 pt-4 border-t border-gray-100">
               <button
-                onClick={() => {
-                  localStorage.setItem('editOrder', JSON.stringify(selectedOrder));
-                  window.location.href = `/new-order?edit=${selectedOrder.id}`;
-                }}
-                className="bg-amber-100 hover:bg-amber-200 text-amber-700 font-bold py-2.5 rounded-lg transition-colors flex justify-center items-center gap-2 text-sm"
+                onClick={() => setIsEditing(true)}
+                className="col-span-2 bg-amber-100 hover:bg-amber-200 text-amber-700 font-bold py-2.5 rounded-lg transition-colors flex justify-center items-center gap-2 text-sm"
               >
                 Edit Pesanan
               </button>
               <button
                 onClick={async () => {
-                  // Re-generate and send manually without updating DB
-                  if (receiptRef.current) {
-                    Swal.fire({ title: 'Mengirim WA...', text: 'Membuat ulang PDF dan mengirim ke pelanggan', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
-                    await receiptRef.current.generateAndSend({
+                  if (pickupInvoiceRef.current) {
+                    Swal.fire({ title: 'Mendownload...', text: 'Membuat PDF Invoice Update', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+                    await pickupInvoiceRef.current.generateAndSend({
                       id: selectedOrder.id,
                       customer: selectedOrder.customer,
                       phone: selectedOrder.phone || '',
                       address: selectedOrder.address || '',
                       institution: selectedOrder.institution,
                       items: selectedOrder.items,
+                      itemsJson: selectedOrder.itemsJson,
                       total: selectedOrder.total || '0',
-                      paymentMethod: selectedOrder.paymentMethod,
-                      transferUrl: selectedOrder.photoTransferUrl
+                      paymentStatus: selectedOrder.paymentStatus,
+                      dpNominal: Number(selectedOrder.dpNominal) || 0,
+                      discountAmount: Number(selectedOrder.discountAmount) || 0,
+                      startDate: selectedOrder.startDate,
+                      endDate: selectedOrder.endDate,
                     }, true);
-                    Swal.fire('Berhasil', 'Nota Tagihan berhasil dikirim via WA', 'success');
+                    Swal.fire('Berhasil', 'Invoice Update berhasil didownload', 'success');
+                  }
+                }}
+                className="bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold py-2.5 rounded-lg transition-colors flex justify-center items-center gap-2 text-sm"
+              >
+                Download Invoice Update
+              </button>
+              <button
+                onClick={async () => {
+                  if (pickupInvoiceRef.current) {
+                    Swal.fire({ title: 'Mengirim WA...', text: 'Membuat ulang PDF dan mengirim ke pelanggan', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+                    await pickupInvoiceRef.current.generateAndSend({
+                      id: selectedOrder.id,
+                      customer: selectedOrder.customer,
+                      phone: selectedOrder.phone || '',
+                      address: selectedOrder.address || '',
+                      institution: selectedOrder.institution,
+                      items: selectedOrder.items,
+                      itemsJson: selectedOrder.itemsJson,
+                      total: selectedOrder.total || '0',
+                      paymentStatus: selectedOrder.paymentStatus,
+                      dpNominal: Number(selectedOrder.dpNominal) || 0,
+                      discountAmount: Number(selectedOrder.discountAmount) || 0,
+                      startDate: selectedOrder.startDate,
+                      endDate: selectedOrder.endDate,
+                    }, false); // don't skip wa
+                    Swal.fire('Berhasil', 'Invoice Update berhasil dikirim via WA', 'success');
                   }
                 }}
                 className="bg-sky-100 hover:bg-sky-200 text-sky-700 font-bold py-2.5 rounded-lg transition-colors flex justify-center items-center gap-2 text-sm"
               >
-                <Send className="w-4 h-4" /> Kirim Tagihan WA
+                <Send className="w-4 h-4" /> Kirim Invoice WA
               </button>
             </div>
           </div>
@@ -1051,9 +1079,23 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
         )}
       </div>
       
+      {/* Hidden PDF Generators */}
       <ReturnReceiptGenerator ref={receiptRef} />
       <PickupInvoiceGenerator ref={pickupInvoiceRef} />
-
+      
+      {/* Edit Order Modal */}
+      {isEditing && (
+        <EditOrderModal
+          order={selectedOrder}
+          onClose={() => setIsEditing(false)}
+          onSuccess={() => {
+            setIsEditing(false);
+            onRefresh();
+            onClose();
+          }}
+        />
+      )}
+      
       {/* WEBCAM OVERLAY */}
       {captureMode && (
         <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/90 backdrop-blur-sm animate-in fade-in">

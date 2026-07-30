@@ -409,7 +409,7 @@ export default function SchedulePage() {
                         title={`${trip.agen} | ${trip.keterangan}`}
                       >
                         <span className="truncate font-bold text-white">
-                          🚗 {trip.agen} - {trip.keterangan}
+                          {trip.agen} - {trip.keterangan}
                         </span>
                       </div>
                     );
