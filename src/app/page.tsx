@@ -44,11 +44,20 @@ export default function Home() {
     setShowScanner(false);
     
     let targetId = decodedText;
-    try {
-      const url = new URL(decodedText);
-      targetId = url.searchParams.get('orderId') || decodedText;
-    } catch (e) {
-      // Not a URL, use raw decodedText
+    
+    // Most robust method: extract the RNT- pattern directly
+    const match = decodedText.match(/(RNT-\d+)/);
+    if (match) {
+      targetId = match[1];
+    } else {
+      try {
+        const url = new URL(decodedText);
+        targetId = url.searchParams.get('orderId') || decodedText;
+      } catch (e) {
+        if (decodedText.includes('orderId=')) {
+          targetId = decodedText.split('orderId=')[1].split('&')[0];
+        }
+      }
     }
     
     if (targetId) {
