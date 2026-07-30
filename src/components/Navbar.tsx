@@ -62,6 +62,45 @@ export default function Navbar() {
     setSyncQrUrl(null);
   };
 
+  // Device Sync Polling (Global actions like SCAN_INVOICE)
+  useEffect(() => {
+    const syncSession = localStorage.getItem('skyrent_sync_session');
+    if (!syncSession) return;
+
+    const interval = setInterval(async () => {
+      try {
+        const res = await fetch(`/api/sync?session=${syncSession}`);
+        const result = await res.json();
+        
+        if (result.success && result.data) {
+          const { action, payload } = result.data;
+          
+          if (action === 'SCAN_INVOICE' && payload) {
+            // Clear the action so it doesn't trigger again
+            await fetch('/api/sync', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ session: syncSession, clear: true })
+            });
+            
+            // Save to localStorage for page load pickup
+            localStorage.setItem('skyrent_pending_scan', payload);
+            
+            // Dispatch event for active page
+            window.dispatchEvent(new CustomEvent('SKYRENT_OPEN_ORDER', { detail: payload }));
+            
+            // If not on dashboard, go there
+            if (window.location.pathname !== '/') {
+              window.location.href = '/';
+            }
+          }
+        }
+      } catch (err) {}
+    }, 1500);
+
+    return () => clearInterval(interval);
+  }, []);
+
   // Polling for WA Bot Status
   useEffect(() => {
     const fetchWaStatus = async () => {

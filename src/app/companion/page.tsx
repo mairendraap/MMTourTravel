@@ -101,8 +101,52 @@ function CompanionContent() {
     }
   };
 
+  const handleScanQR = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setIsUploading(true);
+    playShutter();
+    try {
+      const { Html5Qrcode } = await import('html5-qrcode');
+      const html5QrCode = new Html5Qrcode("companion-reader");
+      const decodedText = await html5QrCode.scanFile(file, true);
+      
+      const res = await fetch('/api/sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          session,
+          action: 'SCAN_INVOICE',
+          payload: decodedText
+        })
+      });
+      
+      if (res.ok) {
+        playSuccess();
+        setLastAction('SCAN_INVOICE');
+        setTimeout(() => setLastAction(null), 3000);
+        Swal.fire({
+          icon: 'success',
+          title: 'QR Ditemukan!',
+          text: 'Nota akan segera terbuka di layar PC.',
+          timer: 2000,
+          showConfirmButton: false
+        });
+      } else {
+        throw new Error('Gagal mengirim ke server');
+      }
+    } catch (err) {
+      console.error(err);
+      Swal.fire('Gagal', 'QR Code tidak terdeteksi di foto yang Anda ambil. Coba foto lebih jelas!', 'error');
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
   return (
     <div className="flex flex-col min-h-screen bg-sky-50">
+      <div id="companion-reader" className="hidden"></div>
       <div className="bg-sky-600 p-6 text-white text-center shadow-md rounded-b-3xl">
         <Smartphone className="w-12 h-12 mx-auto mb-3 opacity-90" />
         <h1 className="text-2xl font-bold tracking-tight">Skyrent Remote</h1>
@@ -151,6 +195,18 @@ function CompanionContent() {
               </div>
               {lastAction === 'PHOTO_TRANSFER' && <CheckCircle className="absolute top-4 right-4 text-green-500 w-6 h-6" />}
               <input type="file" accept="image/*" capture="environment" className="hidden" onChange={e => handleCapture(e, 'PHOTO_TRANSFER')} />
+            </label>
+
+            <label className="relative overflow-hidden group rounded-2xl bg-white shadow-sm border-2 border-transparent hover:border-purple-500 hover:shadow-md transition-all active:scale-95 cursor-pointer flex flex-col items-center justify-center p-8 gap-4">
+              <div className="bg-purple-100 p-4 rounded-full text-purple-600">
+                <Camera className="w-8 h-8" />
+              </div>
+              <div className="text-center">
+                <h3 className="font-bold text-gray-900 text-lg">Scan QR Nota</h3>
+                <p className="text-gray-500 text-xs mt-1">Buka pesanan di PC kasir</p>
+              </div>
+              {lastAction === 'SCAN_INVOICE' && <CheckCircle className="absolute top-4 right-4 text-green-500 w-6 h-6" />}
+              <input type="file" accept="image/*" capture="environment" className="hidden" onChange={handleScanQR} />
             </label>
           </>
         )}

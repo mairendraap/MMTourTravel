@@ -157,6 +157,25 @@ export default function Home() {
     return () => clearInterval(interval);
   }, []);
 
+  // Handle cross-device scanning
+  useEffect(() => {
+    const handleOpenOrder = (e: any) => {
+      if (e.detail) {
+        processQrText(e.detail);
+      }
+    };
+    
+    // Check pending scans on load
+    const pendingScan = localStorage.getItem('skyrent_pending_scan');
+    if (pendingScan && data.recentActivity.length > 0) {
+      localStorage.removeItem('skyrent_pending_scan');
+      setTimeout(() => processQrText(pendingScan), 500); // Slight delay for UI to settle
+    }
+
+    window.addEventListener('SKYRENT_OPEN_ORDER', handleOpenOrder);
+    return () => window.removeEventListener('SKYRENT_OPEN_ORDER', handleOpenOrder);
+  }, [data.recentActivity]);
+
   const openWhatsApp = (phone: string, orderId: string, name: string) => {
     let formattedPhone = phone.trim().replace(/\D/g, '');
     if (formattedPhone.startsWith('0')) {
