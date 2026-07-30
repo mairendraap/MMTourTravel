@@ -2,7 +2,7 @@
 
 import { forwardRef, useImperativeHandle, useRef, useState } from 'react';
 import jsPDF from 'jspdf';
-import html2canvas from 'html2canvas';
+import { toPng } from 'html-to-image';
 import Swal from 'sweetalert2';
 
 export type ReceiptData = {
@@ -35,20 +35,20 @@ const ReturnReceiptGenerator = forwardRef<ReturnReceiptRef, {}>((props, ref) => 
         const page1 = receiptRef.current.querySelector('#receipt-page') as HTMLElement;
         const page2 = receiptRef.current.querySelector('#receipt-page-2') as HTMLElement;
         
-        const canvas1 = await html2canvas(page1, { scale: 2, useCORS: true, allowTaint: true, backgroundColor: '#ffffff' });
-        const canvas2 = page2 ? await html2canvas(page2, { scale: 2, useCORS: true, allowTaint: true, backgroundColor: '#ffffff' }) : null;
+        const imgData1 = await toPng(page1, { pixelRatio: 2, backgroundColor: '#ffffff' });
+        const imgData2 = page2 ? await toPng(page2, { pixelRatio: 2, backgroundColor: '#ffffff' }) : null;
         
         const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-        const imgProps = pdf.getImageProperties(canvas1.toDataURL('image/jpeg'));
+        const imgProps = pdf.getImageProperties(imgData1);
         const pdfWidth = pdf.internal.pageSize.getWidth();
         const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
-        pdf.addImage(canvas1.toDataURL('image/jpeg'), 'JPEG', 0, 0, pdfWidth, pdfHeight);
+        pdf.addImage(imgData1, 'PNG', 0, 0, pdfWidth, pdfHeight);
         
-        if (canvas2) {
+        if (imgData2) {
           pdf.addPage();
-          const imgProps2 = pdf.getImageProperties(canvas2.toDataURL('image/jpeg'));
+          const imgProps2 = pdf.getImageProperties(imgData2);
           const pdfHeight2 = (imgProps2.height * pdfWidth) / imgProps2.width;
-          pdf.addImage(canvas2.toDataURL('image/jpeg'), 'JPEG', 0, 0, pdfWidth, pdfHeight2);
+          pdf.addImage(imgData2, 'PNG', 0, 0, pdfWidth, pdfHeight2);
         }
         
         pdf.save(`Nota_Pengembalian_${data.customer.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`);

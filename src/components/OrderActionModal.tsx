@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { Clock, CheckCircle, X, RefreshCcw, Camera, Image as ImageIcon, FileText, Send } from 'lucide-react';
 import { playBeep, playShutter, playSuccess } from '@/utils/sound';
 import Webcam from 'react-webcam';
-import html2canvas from 'html2canvas';
+import { toBlob } from 'html-to-image';
 import Swal from 'sweetalert2';
 import ReturnReceiptGenerator, { ReturnReceiptRef } from '@/components/ReturnReceiptGenerator';
 import PickupInvoiceGenerator, { PickupInvoiceRef } from '@/components/PickupInvoiceGenerator';
@@ -360,40 +360,41 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
       // Allow slight delay for rendering if needed
       await new Promise(r => setTimeout(r, 100));
       
-      const canvas = await html2canvas(el, { scale: 2, useCORS: true, backgroundColor: '#fffbeb' });
+      const blob = await toBlob(el, {
+        pixelRatio: 2,
+        backgroundColor: '#f0f9ff',
+      });
       
-      canvas.toBlob(async (blob) => {
-        if (!blob) return Swal.fire('Error', 'Gagal membuat gambar', 'error');
-        
-        const formData = new FormData();
-        let formattedPhone = (selectedOrder.phone || '').trim().replace(/\D/g, '');
-        if (formattedPhone.startsWith('0')) formattedPhone = '62' + formattedPhone.substring(1);
-        
-        const totalAmount = Number(selectedOrder.total);
-        const dpPaid = selectedOrder.paymentStatus === 'DP' && checkoutMode !== 'pickup' ? Number(selectedOrder.dpNominal || 0) : 0;
-        let nominal = selectedOrder.paymentStatus === 'Lunas' ? 0 : Math.max(0, totalAmount - dpPaid);
-        if (checkoutMode === 'pickup' && pickupPaymentStatus === 'DP') {
-           nominal = Number(dpInputAmount || 0);
-        }
-        
-        const message = `Halo *${selectedOrder.customer}*, berikut rincian tagihan pesanan Anda (Order: *${selectedOrder.id}*).\n\nSilakan lakukan transfer sebesar *Rp ${nominal.toLocaleString('id-ID')}* ke:\n🏦 *BCA 1801390523*\n👤 a.n. *Ananda Aldiansyah*\n\nMohon kirimkan bukti transfer/pembayaran jika sudah selesai. Terima kasih!`;
-        
-        formData.append('phone', formattedPhone);
-        formData.append('orderId', selectedOrder.id);
-        formData.append('message', message);
-        formData.append('file', blob, `Tagihan_${selectedOrder.id}.jpg`);
-        formData.append('filename', `Tagihan_${selectedOrder.id}.jpg`);
-        
-        Swal.fire({ title: 'Mengirim WA...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
-        const res = await fetch('/api/whatsapp', { method: 'POST', body: formData });
-        const data = await res.json();
-        
-        if (data.success) {
-          Swal.fire('Terkirim!', 'Informasi tagihan & rekening berhasil dikirim ke WhatsApp pelanggan.', 'success');
-        } else {
-          Swal.fire('Gagal', data.error || 'Gagal kirim WA', 'error');
-        }
-      }, 'image/jpeg');
+      if (!blob) return Swal.fire('Error', 'Gagal membuat gambar', 'error');
+      
+      const formData = new FormData();
+      let formattedPhone = (selectedOrder.phone || '').trim().replace(/\D/g, '');
+      if (formattedPhone.startsWith('0')) formattedPhone = '62' + formattedPhone.substring(1);
+      
+      const totalAmount = Number(selectedOrder.total);
+      const dpPaid = selectedOrder.paymentStatus === 'DP' && checkoutMode !== 'pickup' ? Number(selectedOrder.dpNominal || 0) : 0;
+      let nominal = selectedOrder.paymentStatus === 'Lunas' ? 0 : Math.max(0, totalAmount - dpPaid);
+      if (checkoutMode === 'pickup' && pickupPaymentStatus === 'DP') {
+         nominal = Number(dpInputAmount || 0);
+      }
+      
+      const message = `Halo *${selectedOrder.customer}*, berikut rincian tagihan pesanan Anda (Order: *${selectedOrder.id}*).\n\nSilakan lakukan transfer sebesar *Rp ${nominal.toLocaleString('id-ID')}* ke:\n🏦 *BCA 1801390523*\n👤 a.n. *Ananda Aldiansyah*\n\nMohon kirimkan bukti transfer/pembayaran jika sudah selesai. Terima kasih!`;
+      
+      formData.append('phone', formattedPhone);
+      formData.append('orderId', selectedOrder.id);
+      formData.append('message', message);
+      formData.append('file', blob, `Tagihan_${selectedOrder.id}.jpg`);
+      formData.append('filename', `Tagihan_${selectedOrder.id}.jpg`);
+      
+      Swal.fire({ title: 'Mengirim WA...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+      const res = await fetch('/api/whatsapp', { method: 'POST', body: formData });
+      const data = await res.json();
+      
+      if (data.success) {
+        Swal.fire('Terkirim!', 'Informasi tagihan & rekening berhasil dikirim ke WhatsApp pelanggan.', 'success');
+      } else {
+        Swal.fire('Gagal', data.error || 'Gagal kirim WA', 'error');
+      }
     } catch (e: any) {
       Swal.fire('Error', e.message, 'error');
     }

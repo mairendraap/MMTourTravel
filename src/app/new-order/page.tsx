@@ -3,10 +3,10 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import Webcam from 'react-webcam';
 import { Camera, Plus, Trash2, Image as ImageIcon, FileText, RefreshCcw, Send } from 'lucide-react';
-import html2canvas from 'html2canvas';
+
 import { playBeep, playShutter, playSuccess } from '@/utils/sound';
 import Swal from 'sweetalert2';
-import jsPDF from 'jspdf';
+import { toBlob, toPng } from 'html-to-image';
 
 type OrderItem = {
   id: string;
@@ -120,14 +120,16 @@ export default function NewOrderPage() {
       Swal.fire({ title: 'Menyiapkan Tagihan...', text: 'Membuat gambar tagihan...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
       await new Promise(r => setTimeout(r, 100));
       
-      const canvas = await html2canvas(el, { scale: 2, useCORS: true, backgroundColor: '#f0f9ff' });
+      const blob = await toBlob(el, {
+        pixelRatio: 2,
+        backgroundColor: '#f0f9ff',
+      });
       
-      canvas.toBlob(async (blob) => {
-        if (!blob) return Swal.fire('Error', 'Gagal membuat gambar', 'error');
-        
-        const formData = new FormData();
-        let formattedPhone = (customerInfo.phone || '').trim().replace(/\D/g, '');
-        if (formattedPhone.startsWith('0')) formattedPhone = '62' + formattedPhone.substring(1);
+      if (!blob) return Swal.fire('Error', 'Gagal membuat gambar', 'error');
+      
+      const formData = new FormData();
+      let formattedPhone = (customerInfo.phone || '').trim().replace(/\D/g, '');
+      if (formattedPhone.startsWith('0')) formattedPhone = '62' + formattedPhone.substring(1);
         
         const nominal = customerInfo.paymentStatus === 'DP' ? Number(customerInfo.dpNominal) : Math.max(0, grandTotal);
         
@@ -142,12 +144,11 @@ export default function NewOrderPage() {
         const res = await fetch('/api/whatsapp', { method: 'POST', body: formData });
         const data = await res.json();
         
-        if (data.success) {
-          Swal.fire('Terkirim!', 'Informasi tagihan & rekening berhasil dikirim ke WhatsApp pelanggan.', 'success');
-        } else {
-          Swal.fire('Gagal', data.error || 'Gagal kirim WA', 'error');
-        }
-      }, 'image/jpeg');
+      if (data.success) {
+        Swal.fire('Terkirim!', 'Informasi tagihan & rekening berhasil dikirim ke WhatsApp pelanggan.', 'success');
+      } else {
+        Swal.fire('Gagal', data.error || 'Gagal kirim WA', 'error');
+      }
     } catch (e: any) {
       Swal.fire('Error', e.message, 'error');
     }
@@ -349,29 +350,29 @@ export default function NewOrderPage() {
       const page1 = invoiceRef.current!.querySelector('#invoice-page-1') as HTMLElement;
       const page2 = invoiceRef.current!.querySelector('#invoice-page-2') as HTMLElement;
       
-      const canvas1 = await html2canvas(page1, { scale: 2, useCORS: true, allowTaint: true, backgroundColor: '#ffffff' });
-      const canvas2 = await html2canvas(page2, { scale: 2, useCORS: true, allowTaint: true, backgroundColor: '#ffffff' });
+      const imgData1 = await toPng(page1, { pixelRatio: 2, backgroundColor: '#ffffff' });
+      const imgData2 = await toPng(page2, { pixelRatio: 2, backgroundColor: '#ffffff' });
       
       const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
       
-      const imgProps1 = pdf.getImageProperties(canvas1.toDataURL('image/jpeg'));
+      const imgProps1 = pdf.getImageProperties(imgData1);
       const pdfWidth = pdf.internal.pageSize.getWidth();
       const pdfHeight1 = (imgProps1.height * pdfWidth) / imgProps1.width;
-      pdf.addImage(canvas1.toDataURL('image/jpeg'), 'JPEG', 0, 0, pdfWidth, pdfHeight1);
+      pdf.addImage(imgData1, 'PNG', 0, 0, pdfWidth, pdfHeight1);
       
       pdf.addPage();
       
-      const imgProps2 = pdf.getImageProperties(canvas2.toDataURL('image/jpeg'));
+      const imgProps2 = pdf.getImageProperties(imgData2);
       const pdfHeight2 = (imgProps2.height * pdfWidth) / imgProps2.width;
-      pdf.addImage(canvas2.toDataURL('image/jpeg'), 'JPEG', 0, 0, pdfWidth, pdfHeight2);
+      pdf.addImage(imgData2, 'PNG', 0, 0, pdfWidth, pdfHeight2);
 
       const page3 = invoiceRef.current!.querySelector('#invoice-page-3') as HTMLElement;
       if (page3) {
-        const canvas3 = await html2canvas(page3, { scale: 2, useCORS: true, allowTaint: true, backgroundColor: '#ffffff' });
+        const imgData3 = await toPng(page3, { pixelRatio: 2, backgroundColor: '#ffffff' });
         pdf.addPage();
-        const imgProps3 = pdf.getImageProperties(canvas3.toDataURL('image/jpeg'));
+        const imgProps3 = pdf.getImageProperties(imgData3);
         const pdfHeight3 = (imgProps3.height * pdfWidth) / imgProps3.width;
-        pdf.addImage(canvas3.toDataURL('image/jpeg'), 'JPEG', 0, 0, pdfWidth, pdfHeight3);
+        pdf.addImage(imgData3, 'PNG', 0, 0, pdfWidth, pdfHeight3);
       }
       
       pdf.save(`Invoice_Skyrent_${currentCustomerInfo.name || 'Customer'}.pdf`);

@@ -2,7 +2,7 @@
 
 import { forwardRef, useImperativeHandle, useRef, useState } from 'react';
 import jsPDF from 'jspdf';
-import html2canvas from 'html2canvas';
+import { toPng } from 'html-to-image';
 
 export type PickupInvoiceData = {
   id: string;
@@ -44,28 +44,28 @@ const PickupInvoiceGenerator = forwardRef<PickupInvoiceRef, {}>((props, ref) => 
         const page3 = invoiceRef.current.querySelector('#invoice-page-3') as HTMLElement;
         const page4 = invoiceRef.current.querySelector('#invoice-page-4') as HTMLElement;
         
-        const canvas1 = await html2canvas(page1, { scale: 2, useCORS: true, allowTaint: true, backgroundColor: '#ffffff' });
-        const canvas2 = await html2canvas(page2, { scale: 2, useCORS: true, allowTaint: true, backgroundColor: '#ffffff' });
-        const canvas3 = page3 ? await html2canvas(page3, { scale: 2, useCORS: true, allowTaint: true, backgroundColor: '#ffffff' }) : null;
+        const imgData1 = await toPng(page1, { pixelRatio: 2, backgroundColor: '#ffffff' });
+        const imgData2 = await toPng(page2, { pixelRatio: 2, backgroundColor: '#ffffff' });
+        const imgData3 = page3 ? await toPng(page3, { pixelRatio: 2, backgroundColor: '#ffffff' }) : null;
         
         const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
         
-        const imgProps1 = pdf.getImageProperties(canvas1.toDataURL('image/jpeg'));
+        const imgProps1 = pdf.getImageProperties(imgData1);
         const pdfWidth = pdf.internal.pageSize.getWidth();
         const pdfHeight1 = (imgProps1.height * pdfWidth) / imgProps1.width;
-        pdf.addImage(canvas1.toDataURL('image/jpeg'), 'JPEG', 0, 0, pdfWidth, pdfHeight1);
+        pdf.addImage(imgData1, 'PNG', 0, 0, pdfWidth, pdfHeight1);
         
         pdf.addPage();
         
-        const imgProps2 = pdf.getImageProperties(canvas2.toDataURL('image/jpeg'));
+        const imgProps2 = pdf.getImageProperties(imgData2);
         const pdfHeight2 = (imgProps2.height * pdfWidth) / imgProps2.width;
-        pdf.addImage(canvas2.toDataURL('image/jpeg'), 'JPEG', 0, 0, pdfWidth, pdfHeight2);
+        pdf.addImage(imgData2, 'PNG', 0, 0, pdfWidth, pdfHeight2);
         
-        if (canvas3) {
+        if (imgData3) {
           pdf.addPage();
-          const imgProps3 = pdf.getImageProperties(canvas3.toDataURL('image/jpeg'));
+          const imgProps3 = pdf.getImageProperties(imgData3);
           const pdfHeight3 = (imgProps3.height * pdfWidth) / imgProps3.width;
-          pdf.addImage(canvas3.toDataURL('image/jpeg'), 'JPEG', 0, 0, pdfWidth, pdfHeight3);
+          pdf.addImage(imgData3, 'PNG', 0, 0, pdfWidth, pdfHeight3);
         }
         
         pdf.save(`Invoice_Update_${invoiceData.customer.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`);
