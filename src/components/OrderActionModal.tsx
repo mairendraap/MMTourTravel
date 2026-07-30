@@ -43,6 +43,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
   const [captureMode, setCaptureMode] = useState<'ktp' | 'customer' | 'transfer' | null>(null);
   
   const [isProcessingPickup, setIsProcessingPickup] = useState(false);
+  const [autoSendWa, setAutoSendWa] = useState(true);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 60000);
@@ -343,7 +344,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
               gender: selectedOrder.gender || 'L',
               paymentMethod: checkoutPaymentMethod,
               transferUrl: proofUrl || selectedOrder.photoTransferUrl
-            });
+            }, !autoSendWa);
           }
           
           onClose();
@@ -387,7 +388,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
               items: orderData.items,
               total: orderData.total || '0',
               transferUrl: proofUrl || orderData.photoTransferUrl
-            });
+            }, !autoSendWa);
           } catch (e) {
             console.error("Failed to generate/send receipt:", e);
           }
@@ -716,6 +717,12 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
                   </div>
                 </div>
 
+              <div className="mb-4 mt-2">
+                <label className="flex items-center justify-center gap-2 cursor-pointer">
+                  <input type="checkbox" checked={autoSendWa} onChange={(e) => setAutoSendWa(e.target.checked)} className="w-4 h-4 text-sky-600 rounded focus:ring-sky-500" />
+                  <span className="text-sm text-gray-700 font-medium">Kirim Invoice otomatis via WhatsApp</span>
+                </label>
+              </div>
               <button 
                 onClick={handlePickup} 
                 disabled={isProcessingPickup}
@@ -734,6 +741,12 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
                 <CheckCircle className="w-5 h-5 text-green-600" /> Proses Pengembalian Alat
               </h3>
               <p className="text-sm text-green-800 mb-4">Pastikan alat dikembalikan dalam kondisi lengkap dan baik sebelum menyelesaikan pesanan.</p>
+              <div className="mb-4">
+                <label className="flex items-center justify-center gap-2 cursor-pointer">
+                  <input type="checkbox" checked={autoSendWa} onChange={(e) => setAutoSendWa(e.target.checked)} className="w-4 h-4 text-green-600 rounded focus:ring-green-500" />
+                  <span className="text-sm text-green-800 font-medium">Kirim Nota Selesai otomatis via WhatsApp</span>
+                </label>
+              </div>
               <button 
                 onClick={initiateCompleteOrder} 
                 disabled={isCompleting}
@@ -810,6 +823,41 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
             <div className="flex justify-between font-black text-lg text-gray-900 pt-3 border-t border-gray-100 mt-2">
               <span>Grand Total / Sisa Bayar:</span>
               <span>Rp {selectedOrder.paymentStatus === 'Lunas' ? 0 : Math.max(0, Number(selectedOrder.total) - (selectedOrder.paymentStatus === 'DP' ? Number(selectedOrder.dpNominal) : 0)).toLocaleString('id-ID')}</span>
+            </div>
+            
+            <div className="grid grid-cols-2 gap-3 mt-4 pt-4 border-t border-gray-100">
+              <button
+                onClick={() => {
+                  localStorage.setItem('editOrder', JSON.stringify(selectedOrder));
+                  window.location.href = `/new-order?edit=${selectedOrder.id}`;
+                }}
+                className="bg-amber-100 hover:bg-amber-200 text-amber-700 font-bold py-2.5 rounded-lg transition-colors flex justify-center items-center gap-2 text-sm"
+              >
+                Edit Pesanan
+              </button>
+              <button
+                onClick={async () => {
+                  // Re-generate and send manually without updating DB
+                  if (receiptRef.current) {
+                    Swal.fire({ title: 'Mengirim WA...', text: 'Membuat ulang PDF dan mengirim ke pelanggan', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+                    await receiptRef.current.generateAndSend({
+                      id: selectedOrder.id,
+                      customer: selectedOrder.customer,
+                      phone: selectedOrder.phone || '',
+                      address: selectedOrder.address || '',
+                      institution: selectedOrder.institution,
+                      items: selectedOrder.items,
+                      total: selectedOrder.total || '0',
+                      paymentMethod: selectedOrder.paymentMethod,
+                      transferUrl: selectedOrder.photoTransferUrl
+                    }, true);
+                    Swal.fire('Berhasil', 'Nota Tagihan berhasil dikirim via WA', 'success');
+                  }
+                }}
+                className="bg-sky-100 hover:bg-sky-200 text-sky-700 font-bold py-2.5 rounded-lg transition-colors flex justify-center items-center gap-2 text-sm"
+              >
+                <Send className="w-4 h-4" /> Kirim Tagihan WA
+              </button>
             </div>
           </div>
         </div>

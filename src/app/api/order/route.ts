@@ -38,7 +38,7 @@ export async function POST(request: Request) {
     const { 
       customerInfo, items, totalPerDay, startDate, endDate, 
       photoKtp, photoCustomer, paymentStatus, discountAmount = 0, voucherCode = '',
-      photoProofUrl = '', grandTotal, notes = '', orderId: frontendOrderId
+      photoProofUrl = '', grandTotal, notes = '', orderId: frontendOrderId, isEditMode = false
     } = body;
 
     const SPREADSHEET_ID = '1fOiFNf62ujrr34y0uftMa-V69QvntSSh_lAtntUyTs4';
@@ -91,12 +91,56 @@ export async function POST(request: Request) {
     const dpNominal = customerInfo.dpNominal || 0;
     const paymentMethod = customerInfo.paymentMethod || 'Cash';
     
-    await sheets.spreadsheets.values.append({
-      spreadsheetId: SPREADSHEET_ID,
-      range: 'Orders!A:A',
-      valueInputOption: 'USER_ENTERED',
-      insertDataOption: 'INSERT_ROWS',
-      requestBody: {
+    const itemsJson = JSON.stringify(items);
+    
+    if (isEditMode && frontendOrderId) {
+      // Edit mode: We must find the row and update it.
+      const ordersRes = await sheets.spreadsheets.values.get({ spreadsheetId: SPREADSHEET_ID, range: 'Orders!A:V' });
+      const rows = ordersRes.data.values || [];
+      const rowIndex = rows.findIndex(r => r[0] === frontendOrderId);
+      
+      if (rowIndex !== -1) {
+        // Prepare updated row
+        const rowData = [
+          frontendOrderId,
+          startDate || new Date().toISOString().split('T')[0],
+          endDate || new Date().toISOString().split('T')[0],
+          customerInfo.name,
+          customerInfo.phone,
+          customerInfo.gender,
+          customerInfo.address,
+          totalPrice,
+          isBookingStatus ? 'Book' : 'Sedang Disewa',
+          itemsDetails,
+          customerLink,
+          ktpLink,
+          paymentStatus || 'Belum Lunas',
+          discountAmount,
+          voucherCode,
+          dpNominal,
+          paymentMethod,
+          photoProofUrl || '',
+          notes,
+          customerInfo.institution || '',
+          '', // pelunasanMethod
+          itemsJson
+        ];
+
+        await sheets.spreadsheets.values.update({
+          spreadsheetId: SPREADSHEET_ID,
+          range: `Orders!A${rowIndex + 1}:V${rowIndex + 1}`,
+          valueInputOption: 'USER_ENTERED',
+          requestBody: { values: [rowData] }
+        });
+      }
+    } else {
+      await sheets.spreadsheets.values.append({
+        spreadsheetId: SPREADSHEET_ID,
+        range: 'Orders!A:A',
+        valueInputOption: 'USER_ENTERED',
+        insertDataOption: 'INSERT_ROWS',
+        requestBody: {
+
         values: [
           [
             orderId,
@@ -119,14 +163,17 @@ export async function POST(request: Request) {
             photoProofUrl || '',
             notes,
             customerInfo.institution || '',
-            '' // pelunasanMethod (Column U)
+            '', // pelunasanMethod (Column U)
+            JSON.stringify(items) // Items JSON (Column V)
           ]
         ]
       }
     });
+    }
 
-    // Log to Cashflow if there's payment
-    if (paymentStatus === 'DP' || paymentStatus === 'Lunas') {
+    // Log to Cashflow if there's payment (Only log if it's new order or there's explicit payment instruction)
+    // Actually, in edit mode, they might be paying the remaining balance or DP.
+    if (!isEditMode && (paymentStatus === 'DP' || paymentStatus === 'Lunas')) {
       const nominalPaid = paymentStatus === 'Lunas' ? Math.max(0, totalPrice - discountAmount) : dpNominal;
       const transType = paymentStatus === 'Lunas' ? 'Lunas Awal' : 'DP';
       
@@ -216,3 +263,5 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 }
+
+

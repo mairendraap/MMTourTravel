@@ -141,6 +141,52 @@ export default function NewOrderPage() {
     fetchCatalog();
   }, []);
 
+  const [isEditMode, setIsEditMode] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.location.search.includes('edit=')) {
+      const editId = new URLSearchParams(window.location.search).get('edit');
+      if (editId) {
+        setIsEditMode(true);
+        setInvoiceId(editId);
+        
+        const storedOrder = localStorage.getItem('editOrder');
+        if (storedOrder) {
+          try {
+            const order = JSON.parse(storedOrder);
+            if (order.id === editId) {
+              setCustomerInfo({
+                name: order.customer,
+                phone: order.phone,
+                gender: order.gender || 'L',
+                address: order.address,
+                startDate: order.startDate && order.startDate !== '-' ? order.startDate.slice(0, 16) : getLocalISO(),
+                endDate: order.endDate && order.endDate !== '-' ? order.endDate.slice(0, 16) : getLocalISO(),
+                paymentStatus: order.paymentStatus || 'Belum Lunas',
+                dpNominal: Number(order.dpNominal) || 0,
+                paymentMethod: order.paymentMethod || 'Cash',
+                notes: order.notes || '',
+                institution: order.institution || ''
+              });
+
+              if (order.photoKtp && order.photoKtp !== 'Tidak Ada' && !order.photoKtp.startsWith('Gagal')) setPhotoKtp(order.photoKtp);
+              if (order.photoCustomer && order.photoCustomer !== 'Tidak Ada' && !order.photoCustomer.startsWith('Gagal')) setPhotoCustomer(order.photoCustomer);
+              
+              if (order.itemsJson && order.itemsJson !== '[]') {
+                try {
+                  const parsedItems = JSON.parse(order.itemsJson);
+                  if (Array.isArray(parsedItems) && parsedItems.length > 0) {
+                    setItems(parsedItems);
+                  }
+                } catch (e) { console.error('Failed parsing items json', e) }
+              }
+            }
+          } catch(e) { console.error(e) }
+        }
+      }
+    }
+  }, []);
+
   const capture = useCallback(() => {
     const imageSrc = webcamRef.current?.getScreenshot();
     if (imageSrc && captureMode) {
@@ -404,7 +450,8 @@ export default function NewOrderPage() {
           paymentStatus: currentCustomerInfo.paymentStatus,
           photoProofUrl: proofUrl,
           notes: currentCustomerInfo.notes,
-          orderId: currentState.invoiceId
+          orderId: currentState.invoiceId,
+          isEditMode
         })
       });
       const data = await res.json();
@@ -769,6 +816,19 @@ export default function NewOrderPage() {
                       <input type="number" value={item.qty} min="1" onChange={(e) => updateItem(item.id, 'qty', Number(e.target.value))} className="bg-white border border-gray-300 rounded px-2 py-1 w-full text-sm text-gray-900 text-center" />
                     </div>
                   </div>
+                  {item.isCustom && (
+                    <div className="flex items-center gap-2 mt-2">
+                      <input 
+                        type="checkbox" 
+                        checked={item.isOneTimeFee} 
+                        onChange={(e) => updateItem(item.id, 'isOneTimeFee', e.target.checked)}
+                        className="w-4 h-4 text-sky-600 rounded border-gray-300 focus:ring-sky-500"
+                      />
+                      <label className="text-xs text-gray-600 font-medium cursor-pointer" onClick={() => updateItem(item.id, 'isOneTimeFee', !item.isOneTimeFee)}>
+                        Biaya Sekali Saja (Tidak dikali jumlah hari)
+                      </label>
+                    </div>
+                  )}
                 </div>
               ))
             )}
@@ -1082,14 +1142,14 @@ export default function NewOrderPage() {
                 {discountAmount > 0 && (
                   <div style={{ color: '#059669' }}>Diskon ({appliedVoucher?.code}): <strong>- Rp {discountAmount.toLocaleString('id-ID')}</strong></div>
                 )}
-                {customerInfo.paymentStatus === 'DP' && (
-                  <div style={{ color: '#d97706' }}>DP Dibayar ({customerInfo.paymentMethod}): <strong>- Rp {customerInfo.dpNominal.toLocaleString('id-ID')}</strong></div>
+                {(customerInfo.paymentStatus === 'DP' || (customerInfo.paymentStatus === 'Booking' && customerInfo.dpNominal > 0)) && (
+                  <div style={{ color: '#d97706' }}>Sudah Dibayar (DP): <strong>- Rp {customerInfo.dpNominal.toLocaleString('id-ID')}</strong></div>
                 )}
               </div>
               <div style={{ width: '300px', backgroundColor: '#f0f9ff', padding: '24px', borderRadius: '8px', border: '1px solid #e0f2fe' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                  <span style={{ fontWeight: 'bold', color: '#374151' }}>{customerInfo.paymentStatus === 'DP' ? 'SISA TAGIHAN' : 'GRAND TOTAL'}</span>
-                  <span style={{ fontSize: '24px', fontWeight: '900', color: '#0369a1' }}>Rp {Math.max(0, grandTotal - (customerInfo.paymentStatus === 'DP' ? customerInfo.dpNominal : 0)).toLocaleString('id-ID')}</span>
+                  <span style={{ fontWeight: 'bold', color: '#374151' }}>{(customerInfo.paymentStatus === 'DP' || (customerInfo.paymentStatus === 'Booking' && customerInfo.dpNominal > 0)) ? 'SISA TAGIHAN' : 'GRAND TOTAL'}</span>
+                  <span style={{ fontSize: '24px', fontWeight: '900', color: '#0369a1' }}>Rp {Math.max(0, grandTotal - ((customerInfo.paymentStatus === 'DP' || customerInfo.paymentStatus === 'Booking') ? customerInfo.dpNominal : 0)).toLocaleString('id-ID')}</span>
                 </div>
               </div>
             </div>
@@ -1214,3 +1274,4 @@ export default function NewOrderPage() {
     </div>
   );
 }
+

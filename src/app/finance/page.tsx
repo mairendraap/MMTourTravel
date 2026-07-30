@@ -25,6 +25,12 @@ export default function FinancePage() {
   const [isPrinting, setIsPrinting] = useState(false);
   const reportRef = useRef<FinanceReportRef>(null);
 
+  const filteredData = transactions.filter(t => {
+    const matchSearch = t.customerName.toLowerCase().includes(searchTerm.toLowerCase()) || t.orderId.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchMethod = filterMethod === 'Semua' || t.paymentMethod === filterMethod;
+    return matchSearch && matchMethod;
+  });
+
   const totalIncome = filteredData.reduce((acc, curr) => acc + curr.amount, 0);
   const sewaAlatIncome = filteredData.filter(t => t.type !== 'Trip').reduce((acc, curr) => acc + curr.amount, 0);
   const tripIncome = filteredData.filter(t => t.type === 'Trip').reduce((acc, curr) => acc + curr.amount, 0);
@@ -79,12 +85,6 @@ export default function FinancePage() {
   useEffect(() => {
     fetchFinance();
   }, []);
-
-  const filteredData = transactions.filter(t => {
-    const matchSearch = t.customerName.toLowerCase().includes(searchTerm.toLowerCase()) || t.orderId.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchMethod = filterMethod === 'Semua' || t.paymentMethod === filterMethod;
-    return matchSearch && matchMethod;
-  });
 
   return (
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-10">
@@ -321,4 +321,5 @@ export default function FinancePage() {
     </div>
   );
 }
+
 

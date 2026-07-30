@@ -17,7 +17,7 @@ export async function GET() {
     const sheets = google.sheets({ version: 'v4', auth });
     
     const [ordersRes, itemsRes] = await Promise.all([
-      sheets.spreadsheets.values.get({ spreadsheetId: SPREADSHEET_ID, range: 'Orders!A:U' }),
+      sheets.spreadsheets.values.get({ spreadsheetId: SPREADSHEET_ID, range: 'Orders!A:V' }),
       sheets.spreadsheets.values.get({ spreadsheetId: SPREADSHEET_ID, range: 'Catalog!A:D' })
     ]);
 
@@ -98,7 +98,8 @@ export async function GET() {
         photoTransferUrl: row[17] || null,
         notes: row[18] || '',
         institution: row[19] || '',
-        pelunasanMethod: row[20] || ''
+        pelunasanMethod: row[20] || '',
+        itemsJson: row[21] || '[]'
       };
 
       recentActivity.push(orderObj);
