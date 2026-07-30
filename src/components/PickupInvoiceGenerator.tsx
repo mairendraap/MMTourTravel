@@ -68,9 +68,9 @@ const PickupInvoiceGenerator = forwardRef<PickupInvoiceRef, {}>((props, ref) => 
           pdf.addImage(imgData3, 'JPEG', 0, 0, pdfWidth, pdfHeight3);
         }
         
-        pdf.save(`Invoice_Update_${invoiceData.customer.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`);
+        pdf.save(`${invoiceData.id}_Invoice_Update_${invoiceData.customer.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`);
         const pdfBlob = pdf.output('blob');
-        const filename = `Invoice_Update_${invoiceData.customer.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`;
+        const filename = `${invoiceData.id}_Invoice_Update_${invoiceData.customer.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`;
 
         // Format Phone Number to WhatsApp format
         let formattedPhone = (invoiceData.phone || '').trim().replace(/\D/g, '');

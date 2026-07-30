@@ -51,9 +51,9 @@ const ReturnReceiptGenerator = forwardRef<ReturnReceiptRef, {}>((props, ref) => 
           pdf.addImage(imgData2, 'JPEG', 0, 0, pdfWidth, pdfHeight2);
         }
         
-        pdf.save(`Nota_Pengembalian_${data.customer.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`);
+        pdf.save(`${data.id}_Nota_Pengembalian_${data.customer.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`);
         const pdfBlob = pdf.output('blob');
-        const filename = `Nota_Pengembalian_${data.customer.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`;
+        const filename = `${data.id}_Nota_Pengembalian_${data.customer.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`;
 
         // Format Phone Number to WhatsApp format
         let formattedPhone = (data.phone || '').trim().replace(/\D/g, '');

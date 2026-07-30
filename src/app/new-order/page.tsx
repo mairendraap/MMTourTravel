@@ -379,9 +379,9 @@ export default function NewOrderPage() {
         pdf.addImage(imgData3, 'JPEG', 0, 0, pdfWidth, pdfHeight3);
       }
       
-      pdf.save(`Invoice_Skyrent_${currentCustomerInfo.name || 'Customer'}.pdf`);
+      pdf.save(`${generatedOrderId}_Invoice_Skyrent_${currentCustomerInfo.name || 'Customer'}.pdf`);
       const pdfBlob = pdf.output('blob');
-      const filename = `Invoice_Skyrent_${currentCustomerInfo.name || 'Customer'}.pdf`;
+      const filename = `${generatedOrderId}_Invoice_Skyrent_${currentCustomerInfo.name || 'Customer'}.pdf`;
       
       // Format Phone Number to WhatsApp format (replace leading 0 with 62, remove non-numeric)
       let formattedPhone = currentCustomerInfo.phone.trim().replace(/\D/g, '');
