@@ -910,7 +910,6 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
                 <Send className="w-4 h-4" /> Kirim Invoice WA
               </button>
             </div>
-          </div>
         </div>
         ) : (
         <div className="p-6 space-y-6 overflow-y-auto">
