@@ -72,6 +72,10 @@ export default function NewOrderPage() {
   const [qrisLoading, setQrisLoading] = useState(false);
   const [midtransOrderId, setMidtransOrderId] = useState<string | null>(null);
   
+  // Catalog Modal State
+  const [isCatalogModalOpen, setIsCatalogModalOpen] = useState(false);
+  const [catalogSearch, setCatalogSearch] = useState('');
+  
   const webcamRef = useRef<Webcam>(null);
   const invoiceRef = useRef<HTMLDivElement>(null);
 
@@ -671,10 +675,10 @@ export default function NewOrderPage() {
           <div className="flex flex-col sm:flex-row sm:justify-between sm:items-end gap-3 mb-4 border-b border-gray-100 pb-3">
             <h2 className="text-lg font-semibold text-gray-900 shrink-0">Daftar Sewa</h2>
             <div className="flex gap-2 w-full sm:w-auto overflow-hidden">
-              <select value="" onChange={addCatalogItem} disabled={isLoadingCatalog} className="flex-1 min-w-0 max-w-[60vw] sm:max-w-none bg-white border border-gray-300 rounded-lg px-3 py-1.5 text-sm text-gray-700 focus:outline-none focus:border-sky-500 disabled:opacity-50 text-ellipsis overflow-hidden whitespace-nowrap">
-                <option value="" disabled>{isLoadingCatalog ? 'Memuat Katalog...' : '+ Dari Katalog'}</option>
-                {catalog.map(cat => <option key={cat.id} value={cat.id}>{cat.name} (Rp {cat.pricePerDay.toLocaleString('id-ID')})</option>)}
-              </select>
+              <button onClick={() => setIsCatalogModalOpen(true)} disabled={isLoadingCatalog} className="flex-1 sm:w-48 bg-white border border-gray-300 hover:bg-gray-50 rounded-lg px-3 py-1.5 text-sm font-medium text-gray-700 transition-colors shadow-sm flex items-center justify-center gap-2">
+                <Search className="w-4 h-4 text-gray-400" />
+                {isLoadingCatalog ? 'Memuat Katalog...' : 'Cari di Katalog'}
+              </button>
               <button onClick={addCustomItem} className="shrink-0 flex items-center gap-1 bg-white border border-gray-300 hover:bg-gray-50 px-3 py-1.5 rounded-lg text-sm font-medium text-gray-700 transition-colors shadow-sm">
                 <Plus className="w-4 h-4" /> Custom
               </button>
@@ -1093,6 +1097,57 @@ export default function NewOrderPage() {
             </div>
           </div>
         )}
+        {isCatalogModalOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/50 backdrop-blur-sm p-4 animate-in fade-in duration-200">
+            <div className="bg-white rounded-2xl w-full max-w-lg shadow-2xl flex flex-col max-h-[85vh] animate-in zoom-in-95 duration-200">
+              <div className="p-4 border-b border-gray-100 flex justify-between items-center">
+                <h3 className="font-bold text-gray-900 text-lg">Pilih dari Katalog</h3>
+                <button onClick={() => setIsCatalogModalOpen(false)} className="text-gray-400 hover:text-gray-600 p-1 rounded-md hover:bg-gray-100 transition-colors">
+                  <X className="w-6 h-6" />
+                </button>
+              </div>
+              <div className="p-4 border-b border-gray-100 bg-gray-50/50">
+                <div className="relative">
+                  <Search className="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                  <input
+                    type="text"
+                    placeholder="Cari kamera, lensa, alat..."
+                    value={catalogSearch}
+                    onChange={(e) => setCatalogSearch(e.target.value)}
+                    autoFocus
+                    className="w-full pl-10 pr-4 py-3 bg-white border border-gray-300 rounded-xl focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 shadow-sm text-gray-900"
+                  />
+                </div>
+              </div>
+              <div className="overflow-y-auto p-2">
+                {catalog.filter(c => c.name.toLowerCase().includes(catalogSearch.toLowerCase())).length === 0 ? (
+                  <div className="text-center py-8 text-gray-500">Barang tidak ditemukan</div>
+                ) : (
+                  catalog.filter(c => c.name.toLowerCase().includes(catalogSearch.toLowerCase())).map(cat => (
+                    <button
+                      key={cat.id}
+                      onClick={() => {
+                        const existing = items.find(i => i.id === cat.id);
+                        if (existing) {
+                          setItems(items.map(i => i.id === cat.id ? { ...i, qty: i.qty + 1 } : i));
+                        } else {
+                          setItems([...items, { id: cat.id, name: cat.name, pricePerDay: cat.pricePerDay, qty: 1, isCustom: false }]);
+                        }
+                        setIsCatalogModalOpen(false);
+                        setCatalogSearch('');
+                      }}
+                      className="w-full text-left p-4 hover:bg-sky-50 rounded-lg flex justify-between items-center transition-colors border-b border-transparent hover:border-sky-100"
+                    >
+                      <span className="font-medium text-gray-900">{cat.name}</span>
+                      <span className="text-sky-700 font-semibold text-sm whitespace-nowrap ml-2">Rp {cat.pricePerDay.toLocaleString('id-ID')}</span>
+                    </button>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
       </div>
     </div>
   );
