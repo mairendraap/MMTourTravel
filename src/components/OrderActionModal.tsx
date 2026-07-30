@@ -711,9 +711,32 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
             </div>
           </div>
 
-          <div className="flex justify-between items-center bg-gray-50 p-4 rounded-lg border border-gray-200">
-            <span className="font-bold text-gray-900">Grand Total</span>
-            <span className="text-xl font-bold text-gray-800">Rp {Number(selectedOrder.total).toLocaleString('id-ID')}</span>
+          <div className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm space-y-2 mt-4">
+            <h4 className="font-bold text-gray-800 border-b border-gray-100 pb-2 mb-3">Rincian Pembayaran</h4>
+            <div className="flex justify-between text-sm text-gray-600">
+              <span>Metode Pembayaran:</span>
+              <span className="font-bold">{selectedOrder.paymentMethod || 'Cash'}</span>
+            </div>
+            <div className="flex justify-between text-sm text-gray-600">
+              <span>Subtotal:</span>
+              <span>Rp {(Number(selectedOrder.total) + Number(selectedOrder.discountAmount || 0)).toLocaleString('id-ID')}</span>
+            </div>
+            {selectedOrder.discountAmount > 0 && (
+              <div className="flex justify-between text-sm text-emerald-600 font-medium">
+                <span>Diskon:</span>
+                <span>- Rp {Number(selectedOrder.discountAmount).toLocaleString('id-ID')}</span>
+              </div>
+            )}
+            {selectedOrder.dpNominal > 0 && (
+              <div className="flex justify-between text-sm text-amber-600 font-medium">
+                <span>DP / Uang Muka:</span>
+                <span>- Rp {Number(selectedOrder.dpNominal).toLocaleString('id-ID')}</span>
+              </div>
+            )}
+            <div className="flex justify-between font-black text-lg text-gray-900 pt-3 border-t border-gray-100 mt-2">
+              <span>Grand Total / Sisa Bayar:</span>
+              <span>Rp {selectedOrder.paymentStatus === 'Lunas' ? 0 : Math.max(0, Number(selectedOrder.total) - (selectedOrder.paymentStatus === 'DP' ? Number(selectedOrder.dpNominal) : 0)).toLocaleString('id-ID')}</span>
+            </div>
           </div>
         </div>
         ) : (

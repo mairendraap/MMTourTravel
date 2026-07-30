@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Wallet, TrendingUp, CreditCard, Banknote, RefreshCcw, Search, Filter } from 'lucide-react';
+import { Wallet, TrendingUp, CreditCard, Banknote, RefreshCcw, Search, Filter, Info, X } from 'lucide-react';
 
 type Transaction = {
   date: string;
@@ -19,6 +19,7 @@ export default function FinancePage() {
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterMethod, setFilterMethod] = useState('Semua');
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
 
   const fetchFinance = async () => {
     setIsLoading(true);
@@ -141,6 +142,7 @@ export default function FinancePage() {
                 <th className="px-6 py-3 font-semibold text-gray-600">Jenis</th>
                 <th className="px-6 py-3 font-semibold text-gray-600">Info Pembayaran</th>
                 <th className="px-6 py-3 font-semibold text-gray-600 text-right">Nominal Masuk</th>
+                <th className="px-6 py-3 font-semibold text-gray-600 text-center">Detail</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50">
@@ -150,7 +152,7 @@ export default function FinancePage() {
                 </tr>
               ) : filteredData.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-6 py-8 text-center text-gray-500">Tidak ada transaksi ditemukan.</td>
+                  <td colSpan={7} className="px-6 py-8 text-center text-gray-500">Tidak ada transaksi ditemukan.</td>
                 </tr>
               ) : (
                 filteredData.map((trx, idx) => (
@@ -181,6 +183,15 @@ export default function FinancePage() {
                     <td className="px-6 py-3 font-bold text-gray-900 text-right">
                       Rp {trx.amount.toLocaleString('id-ID')}
                     </td>
+                    <td className="px-6 py-3 text-center">
+                      <button 
+                        onClick={() => setSelectedOrderId(trx.orderId)}
+                        className="bg-sky-50 text-sky-600 hover:bg-sky-100 p-2 rounded-lg transition-colors inline-flex items-center justify-center"
+                        title="Lihat Track Record Pembayaran"
+                      >
+                        <Info className="w-4 h-4" />
+                      </button>
+                    </td>
                   </tr>
                 ))
               )}
@@ -188,6 +199,56 @@ export default function FinancePage() {
           </table>
         </div>
       </div>
+
+      {/* Track Record Modal */}
+      {selectedOrderId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/50 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-white rounded-2xl w-full max-w-2xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200 flex flex-col max-h-[90vh]">
+            <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50/50 shrink-0">
+              <h2 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
+                <Info className="w-5 h-5 text-sky-600" />
+                Track Record: {selectedOrderId}
+              </h2>
+              <button onClick={() => setSelectedOrderId(null)} className="text-gray-400 hover:text-gray-600 p-1 rounded-md hover:bg-gray-100 transition-colors">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            
+            <div className="p-6 overflow-y-auto bg-gray-50/30">
+              <div className="relative border-l-2 border-sky-100 ml-4 space-y-8 pb-4">
+                {transactions
+                  .filter(t => t.orderId === selectedOrderId)
+                  .sort((a, b) => new Date(`${a.date} ${a.time}`).getTime() - new Date(`${b.date} ${b.time}`).getTime())
+                  .map((trx, idx) => (
+                    <div key={idx} className="relative pl-6">
+                      <div className="absolute w-4 h-4 bg-sky-500 rounded-full -left-[9px] top-1 border-4 border-white shadow-sm"></div>
+                      <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex justify-between items-start">
+                        <div>
+                          <div className="flex items-center gap-2 mb-1">
+                            <span className="font-bold text-gray-900">{trx.type}</span>
+                            <span className={`px-2 py-0.5 text-[10px] font-bold rounded-full ${trx.paymentMethod === 'Cash' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : trx.paymentMethod === 'Transfer' ? 'bg-blue-50 text-blue-700 border border-blue-200' : 'bg-purple-50 text-purple-700 border border-purple-200'}`}>
+                              {trx.paymentMethod}
+                            </span>
+                          </div>
+                          <p className="text-xs text-gray-500">{trx.date} • {trx.time}</p>
+                          {trx.proofUrl && trx.proofUrl !== 'Tidak Ada' && (
+                            <a href={trx.proofUrl} target="_blank" rel="noreferrer" className="inline-block mt-2 text-xs font-semibold text-sky-600 hover:text-sky-800 underline bg-sky-50 px-2 py-1 rounded">
+                              Lihat Bukti Transfer
+                            </a>
+                          )}
+                        </div>
+                        <div className="text-right">
+                          <p className="text-sm font-medium text-gray-500">Nominal</p>
+                          <p className="text-lg font-black text-gray-900">Rp {trx.amount.toLocaleString('id-ID')}</p>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
