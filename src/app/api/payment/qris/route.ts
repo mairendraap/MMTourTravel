@@ -23,7 +23,7 @@ export async function POST(request: Request) {
     const midtransOrderId = `${orderId}-${timestamp}`; 
 
     const parameter = {
-      payment_type: 'qris',
+      payment_type: 'gopay',
       transaction_details: {
         gross_amount: grossAmount,
         order_id: midtransOrderId
