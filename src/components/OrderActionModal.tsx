@@ -493,7 +493,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
                         )}
                       </div>
                       <div className="flex gap-1">
-                         <button onClick={() => document.getElementById('camera-input-ktp')?.click()} className="flex-1 text-[10px] bg-sky-100 text-sky-700 py-1.5 rounded hover:bg-sky-200 font-medium flex items-center justify-center gap-1"><Camera className="w-3 h-3"/> Kamera</button>
+                         <button onClick={() => setCaptureMode('ktp')} className="flex-1 text-[10px] bg-sky-100 text-sky-700 py-1.5 rounded hover:bg-sky-200 font-medium flex items-center justify-center gap-1"><Camera className="w-3 h-3"/> Kamera</button>
                          <button onClick={() => document.getElementById('gallery-input-ktp')?.click()} className="flex-1 text-[10px] bg-gray-100 text-gray-700 py-1.5 rounded hover:bg-gray-200 font-medium flex items-center justify-center gap-1"><ImageIcon className="w-3 h-3"/> Galeri</button>
                       </div>
                     </div>
@@ -507,7 +507,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
                         )}
                       </div>
                       <div className="flex gap-1">
-                         <button onClick={() => document.getElementById('camera-input-customer')?.click()} className="flex-1 text-[10px] bg-sky-100 text-sky-700 py-1.5 rounded hover:bg-sky-200 font-medium flex items-center justify-center gap-1"><Camera className="w-3 h-3"/> Kamera</button>
+                         <button onClick={() => setCaptureMode('customer')} className="flex-1 text-[10px] bg-sky-100 text-sky-700 py-1.5 rounded hover:bg-sky-200 font-medium flex items-center justify-center gap-1"><Camera className="w-3 h-3"/> Kamera</button>
                          <button onClick={() => document.getElementById('gallery-input-customer')?.click()} className="flex-1 text-[10px] bg-gray-100 text-gray-700 py-1.5 rounded hover:bg-gray-200 font-medium flex items-center justify-center gap-1"><ImageIcon className="w-3 h-3"/> Galeri</button>
                       </div>
                     </div>
@@ -721,7 +721,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
                     )}
                   </div>
                   <div className="flex gap-2">
-                     <button onClick={() => document.getElementById('camera-input-transfer')?.click()} className="flex-1 text-sm bg-sky-100 text-sky-700 py-2 rounded-lg hover:bg-sky-200 font-medium flex items-center justify-center gap-2"><Camera className="w-4 h-4"/> Buka Kamera</button>
+                     <button onClick={() => setCaptureMode('transfer')} className="flex-1 text-sm bg-sky-100 text-sky-700 py-2 rounded-lg hover:bg-sky-200 font-medium flex items-center justify-center gap-2"><Camera className="w-4 h-4"/> Buka Kamera</button>
                      <button onClick={() => document.getElementById('gallery-input-transfer')?.click()} className="flex-1 text-sm bg-gray-100 text-gray-700 py-2 rounded-lg hover:bg-gray-200 font-medium flex items-center justify-center gap-2"><ImageIcon className="w-4 h-4"/> Pilih dari Galeri</button>
                   </div>
                 </div>
@@ -758,6 +758,49 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
       
       <ReturnReceiptGenerator ref={receiptRef} />
       <PickupInvoiceGenerator ref={pickupInvoiceRef} />
+
+      {/* WEBCAM OVERLAY */}
+      {captureMode && (
+        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/90 backdrop-blur-sm animate-in fade-in">
+          <div className="w-full max-w-lg flex flex-col items-center">
+            <div className="w-full flex justify-between items-center mb-4 px-2">
+              <h3 className="text-white font-bold text-lg">
+                Ambil Foto {captureMode === 'ktp' ? 'KTP/ID' : captureMode === 'customer' ? 'Wajah Pelanggan' : 'Bukti Transfer'}
+              </h3>
+              <button onClick={() => setCaptureMode(null)} className="text-white/70 hover:text-white p-2">
+                <X className="w-6 h-6" />
+              </button>
+            </div>
+            
+            <div className="w-full aspect-video bg-gray-900 rounded-2xl overflow-hidden relative shadow-2xl border border-gray-800">
+              <Webcam
+                audio={false}
+                ref={webcamRef}
+                screenshotFormat="image/jpeg"
+                videoConstraints={{ facingMode: captureMode === 'ktp' || captureMode === 'transfer' ? 'environment' : 'user' }}
+                className="w-full h-full object-cover"
+              />
+              {/* Guides */}
+              {captureMode === 'ktp' && (
+                <div className="absolute inset-0 pointer-events-none border-[3px] border-dashed border-white/50 rounded-xl m-8"></div>
+              )}
+              {captureMode === 'customer' && (
+                <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
+                  <div className="w-48 h-64 border-[3px] border-dashed border-white/50 rounded-[100px]"></div>
+                </div>
+              )}
+            </div>
+
+            <button 
+              onClick={capture}
+              className="mt-8 w-16 h-16 bg-white rounded-full border-4 border-gray-400 hover:scale-105 active:scale-95 transition-transform flex items-center justify-center shadow-xl"
+            >
+              <div className="w-12 h-12 bg-white rounded-full border border-gray-200"></div>
+            </button>
+            <p className="text-white/60 text-sm mt-4">Pastikan gambar terlihat jelas dan terang</p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
