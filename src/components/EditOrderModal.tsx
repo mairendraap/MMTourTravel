@@ -1,8 +1,10 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { X, Search, Plus, Trash2, Save, ShoppingCart } from 'lucide-react';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { X, Search, Plus, Trash2, Save, ShoppingCart, Camera, Image as ImageIcon, RefreshCcw, CheckCircle } from 'lucide-react';
 import Swal from 'sweetalert2';
+import Webcam from 'react-webcam';
+import { playBeep, playShutter, playSuccess } from '@/utils/sound';
 
 interface EditOrderModalProps {
   order: any;
@@ -31,6 +33,25 @@ export default function EditOrderModal({ order, onClose, onSuccess }: EditOrderM
   const [additionalPaymentStatus, setAdditionalPaymentStatus] = useState('Belum Lunas');
   const [additionalPaymentMethod, setAdditionalPaymentMethod] = useState('Cash');
   const [additionalDpNominal, setAdditionalDpNominal] = useState(0);
+
+  // QRIS and Camera states
+  const [qrisUrl, setQrisUrl] = useState<string | null>(null);
+  const [qrisLoading, setQrisLoading] = useState(false);
+  const [midtransOrderId, setMidtransOrderId] = useState<string | null>(null);
+  const [photoTransfer, setPhotoTransfer] = useState<string | null>(null);
+  const [captureMode, setCaptureMode] = useState<'transfer' | null>(null);
+  const webcamRef = useRef<Webcam>(null);
+
+  const capture = useCallback(() => {
+    const imageSrc = webcamRef.current?.getScreenshot();
+    if (imageSrc && captureMode) {
+      if (captureMode === 'transfer') {
+        playBeep();
+        setPhotoTransfer(imageSrc);
+      }
+      setCaptureMode(null);
+    }
+  }, [captureMode]);
 
   useEffect(() => {
     fetch('/api/catalog').then(r => r.json()).then(d => { if (d.success) setCatalog(d.data) });
@@ -102,6 +123,69 @@ export default function EditOrderModal({ order, onClose, onSuccess }: EditOrderM
   
   const sisaTagihan = Math.max(0, newGrandTotal - alreadyPaid);
 
+  useEffect(() => {
+    if (additionalPaymentMethod === 'QRIS' && !qrisUrl && order) {
+      const nominal = additionalPaymentStatus === 'DP' ? Number(additionalDpNominal || 0) : sisaTagihan;
+      if (nominal > 0) {
+        const timer = setTimeout(() => {
+          generateQris(Math.round(nominal));
+        }, 800);
+        return () => clearTimeout(timer);
+      }
+    }
+  }, [additionalPaymentMethod, additionalPaymentStatus, additionalDpNominal, sisaTagihan, qrisUrl, order]);
+
+  const generateQris = async (nominal: number) => {
+    setQrisLoading(true);
+    try {
+      const res = await fetch('/api/payment/qris', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          orderId: order.id,
+          grossAmount: nominal,
+        })
+      });
+      const data = await res.json();
+      if (data.success) {
+        setQrisUrl(data.qrCodeUrl);
+        setMidtransOrderId(data.midtransOrderId);
+      } else {
+        throw new Error(data.error);
+      }
+    } catch (err: any) {
+      if (err.message.includes('orderId') && err.message.includes('grossAmount')) return;
+      Swal.fire('Error', 'Gagal memuat QRIS: ' + err.message, 'error');
+    } finally {
+      setQrisLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    let interval: NodeJS.Timeout;
+    if (qrisUrl && midtransOrderId) {
+      interval = setInterval(async () => {
+        try {
+          const res = await fetch(`/api/payment/status?orderId=${midtransOrderId}`);
+          const data = await res.json();
+          if (data.success && (data.transaction_status === 'settlement' || data.transaction_status === 'capture')) {
+            clearInterval(interval);
+            playSuccess();
+            Swal.fire({
+              title: 'Pembayaran Berhasil!',
+              text: 'Silakan simpan pesanan...',
+              icon: 'success',
+              confirmButtonColor: '#0284c7'
+            });
+          }
+        } catch (e) {
+          console.error('Failed to poll status', e);
+        }
+      }, 5000);
+    }
+    return () => clearInterval(interval);
+  }, [qrisUrl, midtransOrderId]);
+
   const handleSave = async () => {
     if (addedItems.length === 0) {
       return Swal.fire('Tidak ada perubahan', 'Tambahkan barang terlebih dahulu.', 'info');
@@ -128,7 +212,8 @@ export default function EditOrderModal({ order, onClose, onSuccess }: EditOrderM
           status: additionalPaymentStatus,
           method: additionalPaymentMethod,
           nominal: additionalPaymentStatus === 'Lunas' ? sisaTagihan : additionalDpNominal
-        } : null
+        } : null,
+        photoProofUrl: photoTransfer
       };
 
       const res = await fetch('/api/order', {
@@ -290,6 +375,76 @@ export default function EditOrderModal({ order, onClose, onSuccess }: EditOrderM
                       <div className="relative">
                         <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-sm">Rp</span>
                         <input type="number" value={additionalDpNominal || ''} onChange={e => setAdditionalDpNominal(Number(e.target.value))} className="w-full bg-white border border-gray-300 rounded-lg pl-9 pr-3 py-2 text-gray-900" />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {(additionalPaymentStatus === 'DP' || additionalPaymentStatus === 'Lunas') && additionalPaymentMethod === 'QRIS' && (
+                <div className="mt-4 flex flex-col items-center justify-center p-4 bg-white border border-gray-200 rounded-lg">
+                  {qrisLoading ? (
+                    <div className="flex flex-col items-center justify-center py-6">
+                      <RefreshCcw className="w-8 h-8 animate-spin text-sky-600 mb-2" />
+                      <p className="text-sm font-medium text-gray-600">Membuat QRIS...</p>
+                    </div>
+                  ) : qrisUrl ? (
+                    <div className="flex flex-col items-center w-full">
+                      <img src="/qris-logo.png" alt="QRIS" className="h-8 mx-auto mb-2 object-contain" />
+                      <div className="bg-white p-2 border-2 border-gray-100 rounded-xl mb-3 shadow-sm w-full max-w-[250px]">
+                        <img src={qrisUrl} alt="QRIS Payment" className="w-full h-auto object-contain" />
+                      </div>
+                      <p className="text-[10px] text-gray-400 text-center px-4">Didukung oleh Midtrans. Saldo akan otomatis terverifikasi jika pembayaran berhasil.</p>
+                    </div>
+                  ) : (
+                    <button 
+                      onClick={() => {
+                        let nominal = additionalPaymentStatus === 'DP' ? Number(additionalDpNominal || 0) : sisaTagihan;
+                        if (nominal > 0) generateQris(Math.round(nominal));
+                      }}
+                      className="text-sky-600 text-sm font-bold flex items-center gap-1 mt-2"
+                    >
+                      <RefreshCcw className="w-4 h-4" /> Buat Ulang QRIS
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {(additionalPaymentStatus === 'DP' || additionalPaymentStatus === 'Lunas') && additionalPaymentMethod === 'Transfer' && (
+                <div className="mt-4 border border-gray-200 rounded-xl p-4 bg-gray-50">
+                  <h4 className="font-bold text-gray-800 text-sm mb-3 flex items-center gap-2"><ImageIcon className="w-4 h-4 text-sky-600" /> Bukti Transfer (Opsional)</h4>
+                  {!photoTransfer && !captureMode ? (
+                    <div className="grid grid-cols-2 gap-3">
+                      <button onClick={() => setCaptureMode('transfer')} className="flex flex-col items-center justify-center p-3 border-2 border-dashed border-gray-300 rounded-lg hover:bg-gray-100 transition-colors">
+                        <Camera className="w-6 h-6 text-gray-400 mb-1" />
+                        <span className="text-xs font-medium text-gray-600">Kamera</span>
+                      </button>
+                      <label className="flex flex-col items-center justify-center p-3 border-2 border-dashed border-gray-300 rounded-lg hover:bg-gray-100 cursor-pointer transition-colors">
+                        <ImageIcon className="w-6 h-6 text-gray-400 mb-1" />
+                        <span className="text-xs font-medium text-gray-600">Galeri</span>
+                        <input type="file" accept="image/*" className="hidden" onChange={(e) => {
+                          if (e.target.files && e.target.files[0]) {
+                            const reader = new FileReader();
+                            reader.onload = (e) => setPhotoTransfer(e.target?.result as string);
+                            reader.readAsDataURL(e.target.files[0]);
+                          }
+                        }} />
+                      </label>
+                    </div>
+                  ) : captureMode === 'transfer' ? (
+                    <div className="relative rounded-lg overflow-hidden bg-black aspect-video max-h-64 flex flex-col">
+                      <Webcam audio={false} ref={webcamRef} screenshotFormat="image/jpeg" videoConstraints={{ facingMode: 'environment' }} className="w-full h-full object-cover" />
+                      <div className="absolute bottom-4 left-0 right-0 flex justify-center gap-4 px-4">
+                        <button onClick={() => setCaptureMode(null)} className="p-3 bg-red-500 rounded-full text-white shadow-lg"><X className="w-6 h-6" /></button>
+                        <button onClick={capture} className="p-3 bg-white rounded-full text-sky-600 shadow-lg border-4 border-gray-200"><Camera className="w-6 h-6" /></button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="relative rounded-lg overflow-hidden border border-gray-200">
+                      <img src={photoTransfer!} alt="Bukti Transfer" className="w-full h-48 object-cover" />
+                      <button onClick={() => setPhotoTransfer(null)} className="absolute top-2 right-2 p-1.5 bg-red-500 text-white rounded-full shadow-md"><Trash2 className="w-4 h-4" /></button>
+                      <div className="absolute bottom-2 right-2 bg-green-500 text-white px-2 py-1 rounded text-xs font-bold flex items-center gap-1 shadow-md">
+                        <CheckCircle className="w-3 h-3" /> Tersimpan
                       </div>
                     </div>
                   )}
