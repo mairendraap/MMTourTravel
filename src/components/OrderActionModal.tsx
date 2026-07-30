@@ -412,7 +412,6 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
             <X className="w-5 h-5" />
           </button>
         </div>
-        </div>
         
         {selectedOrder.status === 'Selesai' ? (
           <div className="p-6 space-y-6 overflow-y-auto bg-gray-50/30">

@@ -7,7 +7,6 @@ import html2canvas from 'html2canvas';
 import { playBeep, playShutter, playSuccess } from '@/utils/sound';
 import Swal from 'sweetalert2';
 import jsPDF from 'jspdf';
-import html2canvas from 'html2canvas';
 
 type OrderItem = {
   id: string;
