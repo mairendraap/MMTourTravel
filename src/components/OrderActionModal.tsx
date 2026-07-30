@@ -72,7 +72,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
     if (checkoutPaymentMethod === 'QRIS' && !qrisUrl && selectedOrder) {
       const nominal = (checkoutMode === 'pickup' && pickupPaymentStatus === 'DP')
         ? Number(dpInputAmount || 0)
-        : Math.max(0, Number(selectedOrder.total) - Number(selectedOrder.discountAmount) - (selectedOrder.paymentStatus === 'DP' ? Number(selectedOrder.dpNominal) : 0));
+        : Math.max(0, Number(selectedOrder.total) - (selectedOrder.paymentStatus === 'DP' ? Number(selectedOrder.dpNominal) : 0));
         
       if (nominal > 0) {
         const timer = setTimeout(() => {
@@ -232,9 +232,8 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
       }
       
       const totalAmount = Number(selectedOrder.total);
-      const discount = Number(selectedOrder.discountAmount) || 0;
       const dpPaid = selectedOrder.paymentStatus === 'DP' ? Number(selectedOrder.dpNominal || 0) : 0;
-      let nominalPaid = selectedOrder.paymentStatus === 'Lunas' ? 0 : Math.max(0, totalAmount - discount - dpPaid);
+      let nominalPaid = selectedOrder.paymentStatus === 'Lunas' ? 0 : Math.max(0, totalAmount - dpPaid);
 
       if (checkoutMode === 'pickup') {
          if (pickupPaymentStatus === 'DP') {
@@ -580,8 +579,8 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
             <h3 className="text-amber-900 font-bold mb-3 flex items-center gap-2">Detail Pembayaran</h3>
             <div className="space-y-2 mb-4">
               <div className="flex justify-between text-sm text-amber-800">
-                <span>Grand Total:</span>
-                <span>Rp {Number(selectedOrder.total).toLocaleString('id-ID')}</span>
+                <span>Subtotal:</span>
+                <span>Rp {(Number(selectedOrder.total) + Number(selectedOrder.discountAmount || 0)).toLocaleString('id-ID')}</span>
               </div>
               {selectedOrder.discountAmount > 0 && (
                 <div className="flex justify-between text-sm text-amber-800">
@@ -597,7 +596,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
               )}
               <div className="flex justify-between font-bold text-lg text-amber-900 pt-2 border-t border-amber-200">
                 <span>Total Ditagihkan:</span>
-                <span>Rp {selectedOrder.paymentStatus === 'Lunas' ? 0 : Math.max(0, Number(selectedOrder.total) - Number(selectedOrder.discountAmount) - (selectedOrder.paymentStatus === 'DP' && checkoutMode !== 'pickup' ? Number(selectedOrder.dpNominal) : 0)).toLocaleString('id-ID')}</span>
+                <span>Rp {selectedOrder.paymentStatus === 'Lunas' ? 0 : Math.max(0, Number(selectedOrder.total) - (selectedOrder.paymentStatus === 'DP' && checkoutMode !== 'pickup' ? Number(selectedOrder.dpNominal) : 0)).toLocaleString('id-ID')}</span>
               </div>
             </div>
 
@@ -656,7 +655,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
                 ) : (
                   <button 
                     onClick={() => {
-                      let nominal = Math.max(0, Number(selectedOrder.total) - Number(selectedOrder.discountAmount) - (selectedOrder.paymentStatus === 'DP' ? Number(selectedOrder.dpNominal) : 0));
+                      let nominal = Math.max(0, Number(selectedOrder.total) - (selectedOrder.paymentStatus === 'DP' ? Number(selectedOrder.dpNominal) : 0));
                       if (checkoutMode === 'pickup' && pickupPaymentStatus === 'DP') {
                         if (!dpInputAmount || dpInputAmount <= 0) return Swal.fire('Error', 'Harap isi nominal DP', 'error');
                         nominal = dpInputAmount;
