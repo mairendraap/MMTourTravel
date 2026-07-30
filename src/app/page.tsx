@@ -372,7 +372,7 @@ export default function Home() {
         <div className="xl:col-span-2 bg-white border border-gray-200 rounded-xl p-6 min-h-[400px]">
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-4">
             <h2 className="text-lg font-semibold text-gray-900 shrink-0">Booking & Sewa</h2>
-            <div className="flex flex-col sm:flex-row gap-2 mt-4 sm:mt-0 w-full sm:w-auto items-stretch sm:items-center">
+            <div className="flex flex-col sm:flex-row flex-wrap gap-2 mt-4 sm:mt-0 w-full md:w-auto items-stretch sm:items-center">
             <div className="relative flex-1 sm:flex-none">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
               <input 

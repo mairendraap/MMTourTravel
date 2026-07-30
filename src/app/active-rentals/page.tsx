@@ -139,7 +139,7 @@ export default function ActiveRentalsPage() {
 
   return (
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-10">
-      <header className="flex flex-col sm:flex-row justify-between sm:items-center bg-white p-6 rounded-xl border border-gray-200 shadow-sm gap-4">
+      <header className="flex flex-col md:flex-row flex-wrap justify-between md:items-center bg-white p-6 rounded-xl border border-gray-200 shadow-sm gap-4">
         <div>
           <div className="flex items-center gap-3">
              <Link href="/" className="text-sm font-medium text-gray-500 hover:text-gray-900 bg-gray-100 hover:bg-gray-200 px-3 py-1.5 rounded-lg transition-colors">
@@ -149,7 +149,7 @@ export default function ActiveRentalsPage() {
           </div>
           <p className="text-gray-500 text-sm mt-2">Pantau alat berdasarkan waktu pengambilan dan pengembalian.</p>
         </div>
-        <div className="relative flex flex-col sm:flex-row items-stretch sm:items-center gap-4">
+        <div className="relative flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-4">
           <button onClick={fetchDashboardData} className="p-2.5 text-gray-500 hover:text-sky-600 hover:bg-sky-50 rounded-lg transition-colors border border-gray-200 shadow-sm disabled:opacity-50 flex items-center justify-center gap-2">
             <RefreshCcw className={`w-5 h-5 ${isLoading ? 'animate-spin' : ''}`} />
             <span className="sm:hidden font-medium">Refresh Data</span>
