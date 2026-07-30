@@ -2,7 +2,7 @@
 
 import { forwardRef, useImperativeHandle, useRef, useState } from 'react';
 import jsPDF from 'jspdf';
-import { toPng } from 'html-to-image';
+import { toJpeg } from 'html-to-image';
 import Swal from 'sweetalert2';
 
 export type ReceiptData = {
@@ -35,20 +35,20 @@ const ReturnReceiptGenerator = forwardRef<ReturnReceiptRef, {}>((props, ref) => 
         const page1 = receiptRef.current.querySelector('#receipt-page') as HTMLElement;
         const page2 = receiptRef.current.querySelector('#receipt-page-2') as HTMLElement;
         
-        const imgData1 = await toPng(page1, { pixelRatio: 2, backgroundColor: '#ffffff' });
-        const imgData2 = page2 ? await toPng(page2, { pixelRatio: 2, backgroundColor: '#ffffff' }) : null;
+        const imgData1 = await toJpeg(page1, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8 });
+        const imgData2 = page2 ? await toJpeg(page2, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8 }) : null;
         
         const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
         const imgProps = pdf.getImageProperties(imgData1);
         const pdfWidth = pdf.internal.pageSize.getWidth();
         const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
-        pdf.addImage(imgData1, 'PNG', 0, 0, pdfWidth, pdfHeight);
+        pdf.addImage(imgData1, 'JPEG', 0, 0, pdfWidth, pdfHeight);
         
         if (imgData2) {
           pdf.addPage();
           const imgProps2 = pdf.getImageProperties(imgData2);
           const pdfHeight2 = (imgProps2.height * pdfWidth) / imgProps2.width;
-          pdf.addImage(imgData2, 'PNG', 0, 0, pdfWidth, pdfHeight2);
+          pdf.addImage(imgData2, 'JPEG', 0, 0, pdfWidth, pdfHeight2);
         }
         
         pdf.save(`Nota_Pengembalian_${data.customer.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`);

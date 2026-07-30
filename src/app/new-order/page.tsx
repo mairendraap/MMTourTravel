@@ -353,29 +353,29 @@ export default function NewOrderPage() {
       const page1 = invoiceRef.current!.querySelector('#invoice-page-1') as HTMLElement;
       const page2 = invoiceRef.current!.querySelector('#invoice-page-2') as HTMLElement;
       
-      const imgData1 = await toPng(page1, { pixelRatio: 2, backgroundColor: '#ffffff' });
-      const imgData2 = await toPng(page2, { pixelRatio: 2, backgroundColor: '#ffffff' });
+      const imgData1 = await toJpeg(page1, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8 });
+      const imgData2 = await toJpeg(page2, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8 });
       
       const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
       
       const imgProps1 = pdf.getImageProperties(imgData1);
       const pdfWidth = pdf.internal.pageSize.getWidth();
       const pdfHeight1 = (imgProps1.height * pdfWidth) / imgProps1.width;
-      pdf.addImage(imgData1, 'PNG', 0, 0, pdfWidth, pdfHeight1);
+      pdf.addImage(imgData1, 'JPEG', 0, 0, pdfWidth, pdfHeight1);
       
       pdf.addPage();
       
       const imgProps2 = pdf.getImageProperties(imgData2);
       const pdfHeight2 = (imgProps2.height * pdfWidth) / imgProps2.width;
-      pdf.addImage(imgData2, 'PNG', 0, 0, pdfWidth, pdfHeight2);
+      pdf.addImage(imgData2, 'JPEG', 0, 0, pdfWidth, pdfHeight2);
 
       const page3 = invoiceRef.current!.querySelector('#invoice-page-3') as HTMLElement;
       if (page3) {
-        const imgData3 = await toPng(page3, { pixelRatio: 2, backgroundColor: '#ffffff' });
+        const imgData3 = await toJpeg(page3, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8 });
         pdf.addPage();
         const imgProps3 = pdf.getImageProperties(imgData3);
         const pdfHeight3 = (imgProps3.height * pdfWidth) / imgProps3.width;
-        pdf.addImage(imgData3, 'PNG', 0, 0, pdfWidth, pdfHeight3);
+        pdf.addImage(imgData3, 'JPEG', 0, 0, pdfWidth, pdfHeight3);
       }
       
       pdf.save(`Invoice_Skyrent_${currentCustomerInfo.name || 'Customer'}.pdf`);
