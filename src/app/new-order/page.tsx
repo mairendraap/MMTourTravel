@@ -40,7 +40,7 @@ export default function NewOrderPage() {
   };
 
   const [customerInfo, setCustomerInfo] = useState({ 
-    name: '', phone: '', gender: 'L', address: '', startDate: getLocalISO(), endDate: getLocalISO(), paymentStatus: 'Belum Lunas', dpNominal: 0, paymentMethod: 'Cash', notes: '' 
+    name: '', phone: '', gender: 'L', address: '', startDate: getLocalISO(), endDate: getLocalISO(), paymentStatus: 'Belum Lunas', dpNominal: 0, paymentMethod: 'Cash', notes: '', institution: '' 
   });
   const customerInfoRef = useRef(customerInfo);
   useEffect(() => { customerInfoRef.current = customerInfo; }, [customerInfo]);
@@ -550,9 +550,15 @@ export default function NewOrderPage() {
           <div className="bg-white rounded-xl p-6 border border-gray-200 shadow-sm">
             <h2 className="text-lg font-semibold text-gray-900 mb-4 border-b border-gray-100 pb-2">Data Pelanggan</h2>
             <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Nama Lengkap</label>
-                <input type="text" value={customerInfo.name} onChange={e => setCustomerInfo({...customerInfo, name: e.target.value})} className="w-full bg-white border border-gray-300 rounded-lg px-4 py-2 text-gray-900 focus:outline-none focus:border-sky-500" placeholder="Masukkan nama..." />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Nama Lengkap</label>
+                  <input type="text" value={customerInfo.name} onChange={e => setCustomerInfo({...customerInfo, name: e.target.value})} className="w-full bg-white border border-gray-300 rounded-lg px-4 py-2 text-gray-900 focus:outline-none focus:border-sky-500" placeholder="Masukkan nama..." />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Instansi / Perusahaan (Opsional)</label>
+                  <input type="text" value={customerInfo.institution} onChange={e => setCustomerInfo({...customerInfo, institution: e.target.value})} className="w-full bg-white border border-gray-300 rounded-lg px-4 py-2 text-gray-900 focus:outline-none focus:border-sky-500" placeholder="Kosongkan jika pribadi..." />
+                </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
@@ -1066,6 +1072,10 @@ export default function NewOrderPage() {
               <div>
                 <p style={{ color: '#0284c7', fontWeight: '600', fontSize: '14px', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '4px', margin: 0 }}>Nama Lengkap</p>
                 <p style={{ fontWeight: 'bold', color: '#111827', borderBottom: '1px solid #e5e7eb', paddingBottom: '8px', margin: 0, marginTop: '4px' }}>{customerInfo.name || '-'}</p>
+              </div>
+              <div>
+                <p style={{ color: '#0284c7', fontWeight: '600', fontSize: '14px', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '4px', margin: 0 }}>Instansi / Perusahaan</p>
+                <p style={{ fontWeight: 'bold', color: '#111827', borderBottom: '1px solid #e5e7eb', paddingBottom: '8px', margin: 0, marginTop: '4px' }}>{customerInfo.institution || '-'}</p>
               </div>
               <div>
                 <p style={{ color: '#0284c7', fontWeight: '600', fontSize: '14px', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '4px', margin: 0 }}>Nomor HP</p>

@@ -117,7 +117,8 @@ export async function POST(request: Request) {
             dpNominal,
             paymentMethod,
             photoProofUrl || '',
-            notes
+            notes,
+            customerInfo.institution || ''
           ]
         ]
       }

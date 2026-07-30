@@ -20,6 +20,7 @@ export type PickupInvoiceData = {
   photoCustomer?: string | null;
   gender?: string;
   transferUrl?: string | null;
+  institution?: string;
 };
 
 export interface PickupInvoiceRef {
@@ -323,6 +324,10 @@ const PickupInvoiceGenerator = forwardRef<PickupInvoiceRef, {}>((props, ref) => 
               <div>
                 <p style={{ color: '#0284c7', fontWeight: '600', fontSize: '14px', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '4px', margin: 0 }}>Nama Lengkap</p>
                 <p style={{ fontWeight: 'bold', color: '#111827', borderBottom: '1px solid #e5e7eb', paddingBottom: '8px', margin: 0, marginTop: '4px' }}>{data.customer || '-'}</p>
+              </div>
+              <div>
+                <p style={{ color: '#0284c7', fontWeight: '600', fontSize: '14px', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '4px', margin: 0 }}>Instansi / Perusahaan</p>
+                <p style={{ fontWeight: 'bold', color: '#111827', borderBottom: '1px solid #e5e7eb', paddingBottom: '8px', margin: 0, marginTop: '4px' }}>{data.institution || '-'}</p>
               </div>
               <div>
                 <p style={{ color: '#0284c7', fontWeight: '600', fontSize: '14px', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '4px', margin: 0 }}>Nomor HP</p>

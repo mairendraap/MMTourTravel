@@ -10,6 +10,7 @@ export type ReceiptData = {
   customer: string;
   phone: string;
   address?: string;
+  institution?: string;
   items: string;
   total?: string;
   transferUrl?: string | null;
@@ -109,6 +110,9 @@ const ReturnReceiptGenerator = forwardRef<ReturnReceiptRef, {}>((props, ref) => 
         <div style={{ marginBottom: '40px', backgroundColor: '#f0fdf4', padding: '24px', borderRadius: '8px', border: '1px solid #bbf7d0' }}>
           <h3 style={{ color: '#166534', fontWeight: 'bold', marginBottom: '8px', textTransform: 'uppercase', fontSize: '14px', letterSpacing: '0.05em', margin: 0 }}>Detail Pelanggan:</h3>
           <p style={{ fontSize: '20px', fontWeight: 'bold', color: '#191919', margin: '8px 0' }}>{receiptData.customer}</p>
+          {receiptData.institution && (
+            <p style={{ color: '#166534', margin: '4px 0', fontWeight: 'bold', fontSize: '14px' }}>{receiptData.institution}</p>
+          )}
           <p style={{ color: '#4b5563', margin: '4px 0' }}>{receiptData.phone}</p>
           <p style={{ color: '#4b5563', margin: '4px 0' }}>{receiptData.address || '-'}</p>
         </div>

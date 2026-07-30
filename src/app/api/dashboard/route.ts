@@ -98,7 +98,8 @@ export async function GET() {
         dpNominal: row[15] ? Number(row[15]) : 0,
         paymentMethod: row[16] || 'Cash',
         photoTransferUrl: row[17] || null,
-        notes: row[18] || ''
+        notes: row[18] || '',
+        institution: row[19] || ''
       };
 
       recentActivity.push(orderObj);

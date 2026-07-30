@@ -94,7 +94,9 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
           orderId: selectedOrder.id,
           grossAmount: nominal,
           customerName: selectedOrder.customer,
-          customerPhone: selectedOrder.phone
+          customerPhone: selectedOrder.phone,
+          customerAddress: selectedOrder.address,
+          institution: selectedOrder.institution
         })
       });
       const data = await res.json();
@@ -270,13 +272,13 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
         if (data.success) {
           await Swal.fire('Berhasil!', 'Alat berhasil diambil! Status pesanan kini Sedang Disewa.', 'success');
           onRefresh();
-          
           if (pickupInvoiceRef.current) {
             await pickupInvoiceRef.current.generateAndSend({
               id: selectedOrder.id,
               customer: selectedOrder.customer,
               phone: selectedOrder.phone || '',
               address: selectedOrder.address || '',
+              institution: selectedOrder.institution,
               items: selectedOrder.items,
               total: selectedOrder.total || '0',
               discountAmount: Number(selectedOrder.discountAmount || 0),
@@ -328,6 +330,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
               customer: orderData.customer,
               phone: orderData.phone || '',
               address: orderData.address || '',
+              institution: orderData.institution,
               items: orderData.items,
               total: orderData.total || '0',
               transferUrl: proofUrl || orderData.photoTransferUrl
@@ -427,6 +430,9 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
             <div className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm">
               <h4 className="font-bold text-gray-800 border-b border-gray-100 pb-2 mb-3">Detail Pelanggan</h4>
               <p className="font-bold text-gray-900 text-lg">{selectedOrder.customer}</p>
+              {selectedOrder.institution && (
+                <p className="text-gray-700 text-sm mt-1 font-medium bg-gray-100 px-2 py-0.5 rounded inline-block mb-1">{selectedOrder.institution}</p>
+              )}
               <p className="text-gray-600">{selectedOrder.phone}</p>
               <p className="text-gray-600 text-sm mt-1">{selectedOrder.address || '-'}</p>
             </div>
@@ -485,6 +491,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
                     customer: selectedOrder.customer,
                     phone: selectedOrder.phone || '',
                     address: selectedOrder.address || '',
+                    institution: selectedOrder.institution,
                     items: selectedOrder.items,
                     total: selectedOrder.total || '0',
                     transferUrl: selectedOrder.photoTransferUrl
@@ -692,6 +699,13 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
               <p className="font-semibold text-gray-900">{selectedOrder.address}</p>
             </div>
           </div>
+
+          {selectedOrder.institution && (
+            <div className="mt-4 p-3 bg-blue-50 border border-blue-100 rounded-lg">
+              <p className="text-xs text-blue-500 font-semibold uppercase mb-1">Instansi / Perusahaan</p>
+              <p className="text-sm text-blue-900 font-medium">{selectedOrder.institution}</p>
+            </div>
+          )}
 
           {selectedOrder.notes && (
             <div className="bg-amber-50/50 p-4 rounded-lg border border-amber-200 mt-4">
