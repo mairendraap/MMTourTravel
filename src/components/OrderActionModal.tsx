@@ -546,7 +546,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
                     items: selectedOrder.items,
                     total: selectedOrder.total || '0',
                     transferUrl: selectedOrder.photoTransferUrl
-                  });
+                  }, true);
                   Swal.fire('Berhasil', 'Nota PDF berhasil dibuat ulang!', 'success');
                 }
               }}

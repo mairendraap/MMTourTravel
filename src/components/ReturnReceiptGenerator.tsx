@@ -17,7 +17,7 @@ export type ReceiptData = {
 };
 
 export interface ReturnReceiptRef {
-  generateAndSend: (data: ReceiptData) => Promise<void>;
+  generateAndSend: (data: ReceiptData, skipWa?: boolean) => Promise<void>;
 }
 
 const ReturnReceiptGenerator = forwardRef<ReturnReceiptRef, {}>((props, ref) => {
@@ -25,7 +25,7 @@ const ReturnReceiptGenerator = forwardRef<ReturnReceiptRef, {}>((props, ref) => 
   const [receiptData, setReceiptData] = useState<ReceiptData | null>(null);
 
   useImperativeHandle(ref, () => ({
-    generateAndSend: async (data: ReceiptData) => {
+    generateAndSend: async (data: ReceiptData, skipWa?: boolean) => {
       setReceiptData(data);
       // Wait for React to render the data
       await new Promise(r => setTimeout(r, 200));
@@ -56,27 +56,29 @@ const ReturnReceiptGenerator = forwardRef<ReturnReceiptRef, {}>((props, ref) => 
         const pdfBlob = pdf.output('blob');
         const filename = `${data.id}_Nota_Pengembalian_${data.customer.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`;
 
-        // Format Phone Number to WhatsApp format
-        let formattedPhone = (data.phone || '').trim().replace(/\D/g, '');
-        if (formattedPhone.startsWith('0')) formattedPhone = '62' + formattedPhone.substring(1);
-        
-        const message = `Halo ${data.customer}, terima kasih telah mengembalikan alat yang disewa di Skyrent (Order: *${data.id}*). Status pesanan sudah dinyatakan SELESAI dan LUNAS.\n\nBerikut lampiran nota pengembalian alat Anda.`;
-        
-        const formData = new FormData();
-        formData.append('phone', formattedPhone);
-        formData.append('orderId', data.id);
-        formData.append('message', message);
-        formData.append('file', pdfBlob, filename);
-        formData.append('filename', filename);
+        if (!skipWa) {
+          // Format Phone Number to WhatsApp format
+          let formattedPhone = (data.phone || '').trim().replace(/\D/g, '');
+          if (formattedPhone.startsWith('0')) formattedPhone = '62' + formattedPhone.substring(1);
+          
+          const message = `Halo ${data.customer}, terima kasih telah mengembalikan alat yang disewa di Skyrent (Order: *${data.id}*). Status pesanan sudah dinyatakan SELESAI dan LUNAS.\n\nBerikut lampiran nota pengembalian alat Anda.`;
+          
+          const formData = new FormData();
+          formData.append('phone', formattedPhone);
+          formData.append('orderId', data.id);
+          formData.append('message', message);
+          formData.append('file', pdfBlob, filename);
+          formData.append('filename', filename);
 
-        const waRes = await fetch('/api/whatsapp', {
-          method: 'POST',
-          body: formData
-        });
-        const waData = await waRes.json();
-        
-        if (!waData.success) {
-          console.error("WhatsApp Bot WA failed:", waData.error);
+          const waRes = await fetch('/api/whatsapp', {
+            method: 'POST',
+            body: formData
+          });
+          const waData = await waRes.json();
+          
+          if (!waData.success) {
+            console.error("WhatsApp Bot WA failed:", waData.error);
+          }
         }
 
       } catch (error: any) {

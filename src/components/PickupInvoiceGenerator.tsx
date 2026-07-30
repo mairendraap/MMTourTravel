@@ -24,7 +24,7 @@ export type PickupInvoiceData = {
 };
 
 export interface PickupInvoiceRef {
-  generateAndSend: (data: PickupInvoiceData) => Promise<void>;
+  generateAndSend: (data: PickupInvoiceData, skipWa?: boolean) => Promise<void>;
 }
 
 const PickupInvoiceGenerator = forwardRef<PickupInvoiceRef, {}>((props, ref) => {
@@ -32,7 +32,7 @@ const PickupInvoiceGenerator = forwardRef<PickupInvoiceRef, {}>((props, ref) => 
   const [data, setData] = useState<PickupInvoiceData | null>(null);
 
   useImperativeHandle(ref, () => ({
-    generateAndSend: async (invoiceData: PickupInvoiceData) => {
+    generateAndSend: async (invoiceData: PickupInvoiceData, skipWa?: boolean) => {
       setData(invoiceData);
       // Wait for React to render the data
       await new Promise(r => setTimeout(r, 300));
@@ -73,27 +73,29 @@ const PickupInvoiceGenerator = forwardRef<PickupInvoiceRef, {}>((props, ref) => 
         const pdfBlob = pdf.output('blob');
         const filename = `${invoiceData.id}_Invoice_Update_${invoiceData.customer.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`;
 
-        // Format Phone Number to WhatsApp format
-        let formattedPhone = (invoiceData.phone || '').trim().replace(/\D/g, '');
-        if (formattedPhone.startsWith('0')) formattedPhone = '62' + formattedPhone.substring(1);
-        
-        const message = `Halo ${invoiceData.customer}, alat Anda (Order: *${invoiceData.id}*) telah berhasil diambil dan status pesanan kini menjadi *SEDANG DISEWA*.\n\nStatus Pembayaran saat ini: *${invoiceData.paymentStatus}*\n\nBerikut kami lampirkan PDF Invoice terbaru.`;
-        
-        const formData = new FormData();
-        formData.append('phone', formattedPhone);
-        formData.append('orderId', invoiceData.id);
-        formData.append('message', message);
-        formData.append('file', pdfBlob, filename);
-        formData.append('filename', filename);
+        if (!skipWa) {
+          // Format Phone Number to WhatsApp format
+          let formattedPhone = (invoiceData.phone || '').trim().replace(/\D/g, '');
+          if (formattedPhone.startsWith('0')) formattedPhone = '62' + formattedPhone.substring(1);
+          
+          const message = `Halo ${invoiceData.customer}, alat Anda (Order: *${invoiceData.id}*) telah berhasil diambil dan status pesanan kini menjadi *SEDANG DISEWA*.\n\nStatus Pembayaran saat ini: *${invoiceData.paymentStatus}*\n\nBerikut kami lampirkan PDF Invoice terbaru.`;
+          
+          const formData = new FormData();
+          formData.append('phone', formattedPhone);
+          formData.append('orderId', invoiceData.id);
+          formData.append('message', message);
+          formData.append('file', pdfBlob, filename);
+          formData.append('filename', filename);
 
-        const waRes = await fetch('/api/whatsapp', {
-          method: 'POST',
-          body: formData
-        });
-        const waData = await waRes.json();
-        
-        if (!waData.success) {
-          console.error("WhatsApp Bot WA failed:", waData.error);
+          const waRes = await fetch('/api/whatsapp', {
+            method: 'POST',
+            body: formData
+          });
+          const waData = await waRes.json();
+          
+          if (!waData.success) {
+            console.error("WhatsApp Bot WA failed:", waData.error);
+          }
         }
       } catch (error) {
         console.error("Failed to generate PDF", error);
