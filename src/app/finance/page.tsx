@@ -16,6 +16,7 @@ type Transaction = {
 
 export default function FinancePage() {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [orders, setOrders] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterMethod, setFilterMethod] = useState('Semua');
@@ -24,10 +25,17 @@ export default function FinancePage() {
   const fetchFinance = async () => {
     setIsLoading(true);
     try {
-      const res = await fetch('/api/finance');
+      const [res, dashRes] = await Promise.all([
+        fetch('/api/finance'),
+        fetch('/api/dashboard')
+      ]);
       const result = await res.json();
+      const dashResult = await dashRes.json();
       if (result.success) {
         setTransactions(result.data);
+      }
+      if (dashResult.success) {
+        setOrders(dashResult.data.recentActivity);
       }
     } catch (e) {
       console.error(e);
@@ -206,12 +214,16 @@ export default function FinancePage() {
           <div className="bg-white rounded-2xl w-full max-w-2xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200 flex flex-col max-h-[90vh]">
             {(() => {
               const selectedTrx = transactions.filter(t => t.orderId === selectedOrderId);
-              const totalAmount = selectedTrx.reduce((sum, t) => sum + t.amount, 0);
+              const totalPaid = selectedTrx.reduce((sum, t) => sum + t.amount, 0);
               const customerName = selectedTrx[0]?.customerName || '-';
+              
+              const orderDetails = orders.find(o => o.id === selectedOrderId);
+              const originalTotal = orderDetails ? Number(orderDetails.total || 0) : 0;
+              const currentStatus = orderDetails ? `${orderDetails.status} (${orderDetails.paymentStatus})` : '-';
               
               return (
                 <>
-                  <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50/50 shrink-0">
+                  <div className="px-6 py-4 border-b border-gray-100 flex flex-col gap-4 bg-gray-50/50 shrink-0">
                     <div className="flex items-center justify-between w-full">
                       <div>
                         <h2 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
@@ -220,15 +232,24 @@ export default function FinancePage() {
                         </h2>
                         <p className="text-sm text-gray-500 ml-7">{customerName}</p>
                       </div>
-                      <div className="flex items-center gap-6 shrink-0 ml-4">
-                        <div className="hidden sm:block text-right">
-                          <p className="text-xs text-gray-500 font-medium">Total Transaksi</p>
-                          <p className="text-lg font-bold text-sky-600">Rp {totalAmount.toLocaleString('id-ID')}</p>
+                      <button onClick={() => setSelectedOrderId(null)} className="text-gray-400 hover:text-gray-600 p-1 rounded-md hover:bg-gray-100 transition-colors self-start">
+                        <X className="w-5 h-5" />
+                      </button>
+                    </div>
+                    
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 bg-white rounded-xl border border-gray-200 shadow-sm">
+                        <div className="flex flex-col">
+                           <span className="text-xs text-gray-500 font-medium mb-1">Total Sewa</span>
+                           <span className="text-sm font-bold text-gray-900">Rp {originalTotal.toLocaleString('id-ID')}</span>
                         </div>
-                        <button onClick={() => setSelectedOrderId(null)} className="text-gray-400 hover:text-gray-600 p-1 rounded-md hover:bg-gray-100 transition-colors self-start">
-                          <X className="w-5 h-5" />
-                        </button>
-                      </div>
+                        <div className="flex flex-col sm:border-l sm:border-gray-100 sm:pl-4">
+                           <span className="text-xs text-gray-500 font-medium mb-1">Sudah Dibayar</span>
+                           <span className="text-sm font-bold text-emerald-600">Rp {totalPaid.toLocaleString('id-ID')}</span>
+                        </div>
+                        <div className="flex flex-col sm:border-l sm:border-gray-100 sm:pl-4">
+                           <span className="text-xs text-gray-500 font-medium mb-1">Status Pesanan</span>
+                           <span className="text-xs font-bold text-sky-600 bg-sky-50 px-2 py-1 rounded-md self-start">{currentStatus}</span>
+                        </div>
                     </div>
                   </div>
                   

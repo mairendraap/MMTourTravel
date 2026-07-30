@@ -6,9 +6,41 @@ import Link from 'next/link';
 import Swal from 'sweetalert2';
 import OrderActionModal from '@/components/OrderActionModal';
 
+// Helper: parse a date string into a timestamp (ms). Handles dates without time component by treating them as end of day.
+const parseTargetTime = (dateStr: string): number => {
+  if (!dateStr) return 0;
+  let target = new Date(dateStr).getTime();
+  // If the string lacks a time, assume end of day
+  if (!dateStr.includes(':')) {
+    if (dateStr.includes('-')) {
+      // ISO date
+      target = new Date(dateStr + 'T23:59:00').getTime();
+    } else {
+      // Space separated date
+      target = new Date(dateStr + ' 23:59:00').getTime();
+    }
+  }
+  // Fallback: replace 'T' with space if original parse failed
+  if (isNaN(target)) {
+    target = new Date(dateStr.replace('T', ' ')).getTime();
+  }
+  return isNaN(target) ? 0 : target;
+};
+
 export default function ActiveRentalsPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [sortOrder, setSortOrder] = useState<'newest'|'oldest'|'due'>('newest');
+  // Load persisted sort order
+  useEffect(() => {
+    const saved = localStorage.getItem('activeRentalsSortOrder');
+    if (saved === 'newest' || saved === 'oldest' || saved === 'due') {
+      setSortOrder(saved);
+    }
+  }, []);
+  // Persist when changed
+  useEffect(() => {
+    localStorage.setItem('activeRentalsSortOrder', sortOrder);
+  }, [sortOrder]);
   const [rentals, setRentals] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

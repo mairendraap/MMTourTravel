@@ -341,6 +341,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
               photoKtp: photoKtp || selectedOrder.photoKtp,
               photoCustomer: photoCustomer || selectedOrder.photoCustomer,
               gender: selectedOrder.gender || 'L',
+              paymentMethod: checkoutPaymentMethod,
               transferUrl: proofUrl || selectedOrder.photoTransferUrl
             });
           }
@@ -552,6 +553,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
                     institution: selectedOrder.institution,
                     items: selectedOrder.items,
                     total: selectedOrder.total || '0',
+                    paymentMethod: selectedOrder.paymentMethod,
                     transferUrl: selectedOrder.photoTransferUrl
                   }, true);
                   Swal.fire('Berhasil', 'Nota PDF berhasil dibuat ulang!', 'success');
