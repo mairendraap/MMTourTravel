@@ -58,6 +58,15 @@ export default function NewOrderPage() {
   const [photoTransfer, setPhotoTransfer] = useState<string | null>(null);
   const [isUploadingProof, setIsUploadingProof] = useState(false);
   
+  // Use ref to keep latest state for callbacks (like polling)
+  const orderStateRef = useRef({ items, photoKtp, photoCustomer, grandTotal, totalPerDay, discountAmount: 0, invoiceId, appliedVoucher, manualGrandTotal });
+  useEffect(() => {
+    let discount = 0;
+    const base = totalPerDay * Math.max(1, Math.ceil((new Date(customerInfo.endDate || Date.now()).getTime() - new Date(customerInfo.startDate || Date.now()).getTime()) / (1000 * 60 * 60 * 24)));
+    if (appliedVoucher) { discount = appliedVoucher.type === 'Persen' ? base * (appliedVoucher.value / 100) : appliedVoucher.value; }
+    orderStateRef.current = { items, photoKtp, photoCustomer, grandTotal, totalPerDay, discountAmount: discount, invoiceId, appliedVoucher, manualGrandTotal };
+  }, [items, photoKtp, photoCustomer, grandTotal, totalPerDay, invoiceId, appliedVoucher, customerInfo.startDate, customerInfo.endDate, manualGrandTotal]);
+  
   // Dynamic QRIS states
   const [qrisUrl, setQrisUrl] = useState<string | null>(null);
   const [qrisLoading, setQrisLoading] = useState(false);
@@ -317,6 +326,7 @@ export default function NewOrderPage() {
 
   const processOrder = async (proofUrl: string | null) => {
     const currentCustomerInfo = customerInfoRef.current;
+    const currentState = orderStateRef.current;
     setIsGenerating(true);
     
     try {
@@ -326,19 +336,19 @@ export default function NewOrderPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           customerInfo: currentCustomerInfo,
-          items,
-          totalPerDay,
-          discountAmount,
-          grandTotal,
-          voucherCode: appliedVoucher?.code || '',
+          items: currentState.items,
+          totalPerDay: currentState.totalPerDay,
+          discountAmount: currentState.discountAmount,
+          grandTotal: currentState.grandTotal,
+          voucherCode: currentState.appliedVoucher?.code || '',
           startDate: currentCustomerInfo.startDate,
           endDate: currentCustomerInfo.endDate,
-          photoKtp: photoKtp,
-          photoCustomer: photoCustomer,
+          photoKtp: currentState.photoKtp,
+          photoCustomer: currentState.photoCustomer,
           paymentStatus: currentCustomerInfo.paymentStatus,
           photoProofUrl: proofUrl,
           notes: currentCustomerInfo.notes,
-          orderId: invoiceId
+          orderId: currentState.invoiceId
         })
       });
       const data = await res.json();
