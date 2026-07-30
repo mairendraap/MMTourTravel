@@ -716,8 +716,8 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
         </div>
         ) : (
         <div className="p-6 space-y-6 overflow-y-auto">
-          <div id="billing-capture-area" className="space-y-6">
-            <div className="bg-amber-50 border border-amber-200 rounded-xl p-5 shadow-inner">
+          <div className="space-y-6">
+            <div id="billing-capture-area" className="bg-amber-50 border border-amber-200 rounded-xl p-5 shadow-inner">
               <h3 className="text-amber-900 font-bold mb-3 flex items-center gap-2">Detail Pembayaran</h3>
             <div className="space-y-2 mb-4">
               <div className="flex justify-between text-sm text-amber-800">
