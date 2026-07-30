@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Menu, X, Home, PlusSquare, List, Calendar, Box, MessageCircle, RefreshCcw, CheckCircle } from 'lucide-react';
+import { Menu, X, Home, PlusSquare, List, Calendar, Box, MessageCircle, RefreshCcw, CheckCircle, Smartphone, Link as LinkIcon, Unlink } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import Image from 'next/image';
 
@@ -24,6 +24,43 @@ export default function Navbar() {
   const [waStatus, setWaStatus] = useState<'DISCONNECTED'|'QR'|'CONNECTED'|'ERROR'>('ERROR');
   const [waQrUrl, setWaQrUrl] = useState<string | null>(null);
   const [showWaModal, setShowWaModal] = useState(false);
+
+  // Sync Device State
+  const [syncSession, setSyncSession] = useState<string | null>(null);
+  const [showSyncModal, setShowSyncModal] = useState(false);
+  const [syncQrUrl, setSyncQrUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    const saved = localStorage.getItem('skyrent_sync_session');
+    if (saved) setSyncSession(saved);
+  }, []);
+
+  const openSyncModal = async () => {
+    setShowSyncModal(true);
+    let session = syncSession;
+    if (!session) {
+      session = 'sync-' + Math.random().toString(36).substring(2, 12);
+      localStorage.setItem('skyrent_sync_session', session);
+      setSyncSession(session);
+    }
+    
+    try {
+      const QRCode = (await import('qrcode')).default;
+      const url = `${window.location.origin}/companion?s=${session}`;
+      const qrDataUrl = await QRCode.toDataURL(url, { width: 250, margin: 1, color: { dark: '#0284c7', light: '#ffffff' } });
+      setSyncQrUrl(qrDataUrl);
+    } catch (e) {
+      console.error('Failed to generate QR', e);
+      // Fallback
+      setSyncQrUrl(`https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(`${window.location.origin}/companion?s=${session}`)}`);
+    }
+  };
+
+  const disconnectSync = () => {
+    localStorage.removeItem('skyrent_sync_session');
+    setSyncSession(null);
+    setSyncQrUrl(null);
+  };
 
   // Polling for WA Bot Status
   useEffect(() => {
@@ -107,6 +144,18 @@ export default function Navbar() {
                     <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
                   </span>
                 )}
+              </button>
+              
+              {/* Sync Device Button */}
+              <button 
+                onClick={openSyncModal}
+                className={`px-3 py-1.5 rounded-lg font-medium transition-colors shadow-sm flex items-center justify-center gap-2 border text-sm ${
+                  syncSession ? 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100' : 'bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100'
+                }`}
+                title="Hubungkan HP"
+              >
+                <Smartphone className="w-4 h-4" />
+                <span className="hidden md:inline">{syncSession ? 'HP Terhubung' : 'Hubungkan HP'}</span>
               </button>
             </div>
 
@@ -226,6 +275,48 @@ export default function Navbar() {
                   <p className="text-sm text-gray-500">Pastikan <code>wa-server.js</code> sedang berjalan di terminal Anda melalui perintah <code>npm run dev</code>.</p>
                 </>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Sync Device Scanner Modal */}
+      {showSyncModal && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden flex flex-col">
+            <div className="p-4 border-b flex justify-between items-center bg-gray-50">
+              <h3 className="font-bold text-gray-900 flex items-center gap-2">
+                <Smartphone className="w-5 h-5 text-sky-600" />
+                Skyrent Remote
+              </h3>
+              <button onClick={() => setShowSyncModal(false)} className="text-gray-400 hover:text-gray-600 transition-colors p-1 hover:bg-gray-200 rounded-lg">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-6 flex flex-col items-center text-center">
+              <h4 className="text-xl font-bold text-gray-900 mb-2">Hubungkan HP Anda</h4>
+              <p className="text-sm text-gray-500 mb-6 px-4">Scan QR Code ini dengan kamera HP Anda untuk menjadikan HP sebagai kamera dan scanner nirkabel.</p>
+              
+              {syncQrUrl ? (
+                <div className="bg-white border-2 border-sky-100 p-3 rounded-2xl shadow-sm relative w-[250px] h-[250px] mb-6">
+                  <Image src={syncQrUrl} alt="QR Code Sync" fill className="object-contain rounded-xl" unoptimized />
+                </div>
+              ) : (
+                <div className="w-[250px] h-[250px] bg-gray-100 rounded-2xl flex items-center justify-center mb-6">
+                  <RefreshCcw className="w-8 h-8 text-gray-400 animate-spin" />
+                </div>
+              )}
+
+              <div className="flex gap-3 w-full">
+                {syncSession && (
+                  <button onClick={disconnectSync} className="flex-1 px-4 py-2 bg-red-50 text-red-600 border border-red-200 rounded-lg hover:bg-red-100 transition-colors font-medium text-sm flex items-center justify-center gap-2">
+                    <Unlink className="w-4 h-4" /> Putuskan
+                  </button>
+                )}
+                <button onClick={() => setShowSyncModal(false)} className="flex-1 px-4 py-2 bg-gray-100 text-gray-700 border border-gray-200 rounded-lg hover:bg-gray-200 transition-colors font-medium text-sm">
+                  Tutup
+                </button>
+              </div>
             </div>
           </div>
         </div>

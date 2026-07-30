@@ -49,6 +49,57 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
     return () => clearInterval(timer);
   }, []);
 
+  // Device Sync Polling
+  useEffect(() => {
+    const syncSession = localStorage.getItem('skyrent_sync_session');
+    if (!syncSession) return;
+
+    const interval = setInterval(async () => {
+      try {
+        const res = await fetch(`/api/sync?session=${syncSession}`);
+        const data = await res.json();
+        
+        if (data.success && data.data) {
+          const { action, payload } = data.data;
+          
+          let handled = false;
+          if (action === 'PHOTO_KTP' && payload) {
+            setPhotoKtp(payload);
+            handled = true;
+          } else if (action === 'PHOTO_CUSTOMER' && payload) {
+            setPhotoCustomer(payload);
+            handled = true;
+          } else if (action === 'PHOTO_TRANSFER' && payload) {
+            setPhotoTransfer(payload);
+            handled = true;
+          }
+          
+          if (handled) {
+            // Clear the action so it doesn't trigger again
+            await fetch('/api/sync', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ session: syncSession, clear: true })
+            });
+            playShutter();
+            
+            // Show toast notification
+            Swal.fire({
+              toast: true,
+              position: 'top-end',
+              icon: 'success',
+              title: 'Foto diterima dari HP',
+              showConfirmButton: false,
+              timer: 3000
+            });
+          }
+        }
+      } catch (err) {}
+    }, 1500);
+
+    return () => clearInterval(interval);
+  }, []);
+
   useEffect(() => {
     if (selectedOrder) {
       setPhotoKtp(null);
