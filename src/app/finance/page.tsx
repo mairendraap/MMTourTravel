@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { Wallet, TrendingUp, CreditCard, Banknote, RefreshCcw, Search, Filter, Info, X } from 'lucide-react';
+import { useState, useEffect, useRef } from 'react';
+import { Wallet, TrendingUp, CreditCard, Banknote, RefreshCcw, Search, Filter, Info, X, FileText } from 'lucide-react';
+import FinanceReportGenerator, { FinanceReportRef, FinanceReportData } from '@/components/FinanceReportGenerator';
 
 type Transaction = {
   date: string;
@@ -21,6 +22,37 @@ export default function FinancePage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterMethod, setFilterMethod] = useState('Semua');
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  const [isPrinting, setIsPrinting] = useState(false);
+  const reportRef = useRef<FinanceReportRef>(null);
+
+  const totalIncome = filteredData.reduce((acc, curr) => acc + curr.amount, 0);
+  const sewaAlatIncome = filteredData.filter(t => t.type !== 'Trip').reduce((acc, curr) => acc + curr.amount, 0);
+  const tripIncome = filteredData.filter(t => t.type === 'Trip').reduce((acc, curr) => acc + curr.amount, 0);
+  
+  const cashIncome = filteredData.filter(t => t.paymentMethod === 'Cash').reduce((acc, curr) => acc + curr.amount, 0);
+  const transferIncome = filteredData.filter(t => t.paymentMethod === 'Transfer').reduce((acc, curr) => acc + curr.amount, 0);
+  const qrisIncome = filteredData.filter(t => t.paymentMethod === 'QRIS').reduce((acc, curr) => acc + curr.amount, 0);
+
+  const handlePrintRekap = async () => {
+    setIsPrinting(true);
+    try {
+      const reportData: FinanceReportData = {
+        transactions: filteredData,
+        totalIncome,
+        sewaAlatIncome,
+        tripIncome,
+        cashIncome,
+        transferIncome,
+        qrisIncome,
+        printDate: new Date().toLocaleDateString('id-ID', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+      };
+      await reportRef.current?.generatePDF(reportData);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setIsPrinting(false);
+    }
+  };
 
   const fetchFinance = async () => {
     setIsLoading(true);
@@ -54,11 +86,6 @@ export default function FinancePage() {
     return matchSearch && matchMethod;
   });
 
-  const totalIncome = filteredData.reduce((acc, curr) => acc + curr.amount, 0);
-  const cashIncome = transactions.filter(t => t.paymentMethod === 'Cash').reduce((acc, curr) => acc + curr.amount, 0);
-  const transferIncome = transactions.filter(t => t.paymentMethod === 'Transfer').reduce((acc, curr) => acc + curr.amount, 0);
-  const qrisIncome = transactions.filter(t => t.paymentMethod === 'QRIS').reduce((acc, curr) => acc + curr.amount, 0);
-
   return (
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-10">
       <header className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -66,47 +93,45 @@ export default function FinancePage() {
           <h1 className="text-2xl font-bold text-gray-900">Rekap Keuangan</h1>
           <p className="text-gray-500 text-sm mt-1">Laporan arus kas masuk dari seluruh transaksi penyewaan.</p>
         </div>
-        <button onClick={fetchFinance} disabled={isLoading} className="flex items-center gap-2 bg-sky-50 text-sky-700 px-4 py-2 rounded-lg font-medium hover:bg-sky-100 transition-colors">
-          <RefreshCcw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
-          Refresh
-        </button>
+        <div className="flex items-center gap-3">
+          <button onClick={handlePrintRekap} disabled={isPrinting} className="flex items-center gap-2 bg-emerald-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-emerald-700 transition-colors shadow-sm disabled:opacity-50">
+            <FileText className={`w-4 h-4 ${isPrinting ? 'animate-pulse' : ''}`} />
+            {isPrinting ? 'Mencetak...' : 'Cetak Rekap (PDF)'}
+          </button>
+          <button onClick={fetchFinance} disabled={isLoading} className="flex items-center gap-2 bg-sky-50 text-sky-700 px-4 py-2 rounded-lg font-medium hover:bg-sky-100 transition-colors">
+            <RefreshCcw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
+            <span className="hidden sm:inline">Refresh</span>
+          </button>
+        </div>
       </header>
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm flex flex-col justify-between relative overflow-hidden">
           <div className="absolute top-0 right-0 p-4 opacity-10"><Wallet className="w-16 h-16" /></div>
           <div>
-            <p className="text-sm font-medium text-gray-500">Total Pendapatan</p>
+            <p className="text-sm font-medium text-gray-500">Total Keseluruhan</p>
             <h3 className="text-2xl font-bold text-gray-900 mt-1">Rp {totalIncome.toLocaleString('id-ID')}</h3>
           </div>
           <div className="mt-4 pt-4 border-t border-gray-100 text-xs text-sky-600 font-medium flex items-center gap-1">
-            <TrendingUp className="w-3 h-3" /> Akumulasi Seluruh Metode
+            <TrendingUp className="w-3 h-3" /> Sewa Alat + Trip Agen
           </div>
         </div>
         
         <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm flex flex-col justify-between">
           <div className="flex justify-between items-start mb-2">
-            <p className="text-sm font-medium text-gray-500">Pemasukan Cash</p>
+            <p className="text-sm font-medium text-gray-500">Pendapatan Sewa Alat</p>
             <div className="bg-emerald-100 p-2 rounded-lg text-emerald-600"><Banknote className="w-5 h-5" /></div>
           </div>
-          <h3 className="text-xl font-bold text-gray-900">Rp {cashIncome.toLocaleString('id-ID')}</h3>
+          <h3 className="text-xl font-bold text-gray-900">Rp {sewaAlatIncome.toLocaleString('id-ID')}</h3>
         </div>
 
         <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm flex flex-col justify-between">
           <div className="flex justify-between items-start mb-2">
-            <p className="text-sm font-medium text-gray-500">Pemasukan Transfer</p>
+            <p className="text-sm font-medium text-gray-500">Pendapatan Trip</p>
             <div className="bg-blue-100 p-2 rounded-lg text-blue-600"><CreditCard className="w-5 h-5" /></div>
           </div>
-          <h3 className="text-xl font-bold text-gray-900">Rp {transferIncome.toLocaleString('id-ID')}</h3>
-        </div>
-
-        <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm flex flex-col justify-between">
-          <div className="flex justify-between items-start mb-2">
-            <p className="text-sm font-medium text-gray-500">Pemasukan QRIS</p>
-            <div className="bg-purple-100 p-2 rounded-lg text-purple-600"><Wallet className="w-5 h-5" /></div>
-          </div>
-          <h3 className="text-xl font-bold text-gray-900">Rp {qrisIncome.toLocaleString('id-ID')}</h3>
+          <h3 className="text-xl font-bold text-gray-900">Rp {tripIncome.toLocaleString('id-ID')}</h3>
         </div>
       </div>
 
@@ -290,6 +315,10 @@ export default function FinancePage() {
           </div>
         </div>
       )}
+
+      {/* Hidden PDF Generator */}
+      <FinanceReportGenerator ref={reportRef} />
     </div>
   );
 }
+

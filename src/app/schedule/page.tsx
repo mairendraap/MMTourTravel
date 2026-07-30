@@ -1,8 +1,10 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { ChevronLeft, ChevronRight, Search, RefreshCcw } from 'lucide-react';
+import { useState, useEffect, useRef } from 'react';
+import { ChevronLeft, ChevronRight, Search, RefreshCcw, Plus, Calendar, Edit2, Trash2, CheckCircle, FileText, Send } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import Swal from 'sweetalert2';
+import TripInvoiceGenerator, { TripInvoiceRef, TripInvoiceData } from '@/components/TripInvoiceGenerator';
 
 export default function SchedulePage() {
   const router = useRouter();
@@ -12,17 +14,30 @@ export default function SchedulePage() {
   });
   
   const [scheduleData, setScheduleData] = useState<any[]>([]);
+  const [tripsData, setTripsData] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   
-  const fetchSchedule = async () => {
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [showDetailModal, setShowDetailModal] = useState(false);
+  const [selectedTrip, setSelectedTrip] = useState<any>(null);
+  
+  const [tripForm, setTripForm] = useState({ agen: '', whatsapp: '08', keterangan: '', mulai: '', selesai: '' });
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const invoiceRef = useRef<TripInvoiceRef>(null);
+
+  const fetchScheduleAndTrips = async () => {
     setIsLoading(true);
     try {
-      const res = await fetch('/api/schedule');
-      const data = await res.json();
-      if (data.success) {
-        setScheduleData(data.data);
-      }
+      const [schRes, tripRes] = await Promise.all([
+        fetch('/api/schedule'),
+        fetch('/api/trip')
+      ]);
+      const schData = await schRes.json();
+      const tripData = await tripRes.json();
+      
+      if (schData.success) setScheduleData(schData.data);
+      if (tripData.success) setTripsData(tripData.data);
     } catch (e) {
       console.error(e);
     } finally {
@@ -31,7 +46,7 @@ export default function SchedulePage() {
   };
 
   useEffect(() => {
-    fetchSchedule();
+    fetchScheduleAndTrips();
   }, []);
 
   const getDaysInMonth = (year: number, month: number) => {
@@ -40,32 +55,246 @@ export default function SchedulePage() {
 
   const daysInMonth = getDaysInMonth(currentDate.getFullYear(), currentDate.getMonth());
   const daysArray = Array.from({ length: daysInMonth }, (_, i) => i + 1);
-
   const monthNames = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
 
   const nextMonth = () => setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1));
   const prevMonth = () => setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1));
 
-  const isBookingInDay = (booking: any, day: number) => {
-    const bStart = new Date(booking.start);
-    const bEnd = new Date(booking.end);
-    const currentDayDate = new Date(currentDate.getFullYear(), currentDate.getMonth(), day);
-    
-    // Set hours to 0 to compare dates purely
-    bStart.setHours(0,0,0,0);
-    bEnd.setHours(0,0,0,0);
-    return currentDayDate >= bStart && currentDayDate <= bEnd;
+  const handleAddTrip = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSubmitting(true);
+    try {
+      const res = await fetch('/api/trip', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(tripForm)
+      });
+      const data = await res.json();
+      if (data.success) {
+        Swal.fire('Berhasil', 'Trip ditambahkan', 'success');
+        setShowAddModal(false);
+        setTripForm({ agen: '', whatsapp: '08', keterangan: '', mulai: '', selesai: '' });
+        fetchScheduleAndTrips();
+      } else {
+        throw new Error(data.error);
+      }
+    } catch (e: any) {
+      Swal.fire('Error', e.message, 'error');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleEditTrip = async () => {
+    setIsSubmitting(true);
+    try {
+      const res = await fetch('/api/trip', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          rowIndex: selectedTrip.rowIndex,
+          ...tripForm,
+          status: selectedTrip.status
+        })
+      });
+      const data = await res.json();
+      if (data.success) {
+        Swal.fire('Berhasil', 'Trip diperbarui', 'success');
+        setShowDetailModal(false);
+        fetchScheduleAndTrips();
+      } else {
+        throw new Error(data.error);
+      }
+    } catch (e: any) {
+      Swal.fire('Error', e.message, 'error');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleDeleteTrip = async () => {
+    if (!confirm('Hapus trip ini?')) return;
+    setIsSubmitting(true);
+    try {
+      const res = await fetch(`/api/trip?rowIndex=${selectedTrip.rowIndex}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (data.success) {
+        Swal.fire('Terhapus', '', 'success');
+        setShowDetailModal(false);
+        fetchScheduleAndTrips();
+      }
+    } catch (e: any) {
+      Swal.fire('Error', e.message, 'error');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleSelesaiTrip = async () => {
+    const { value: formValues } = await Swal.fire({
+      title: 'Penyelesaian Trip',
+      html: `
+        <div class="space-y-4 text-left p-2">
+          <div>
+            <label class="block text-sm font-medium mb-1">Nominal Pendapatan Trip (Rp)</label>
+            <input id="swal-nominal" type="number" class="w-full border p-2 rounded" placeholder="Contoh: 500000" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-1">Metode Pembayaran</label>
+            <select id="swal-metode" class="w-full border p-2 rounded">
+              <option value="Cash">Cash</option>
+              <option value="Transfer">Transfer</option>
+              <option value="QRIS">QRIS</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-1">Upload Bukti Transfer / QRIS (Opsional)</label>
+            <input id="swal-bukti" type="file" accept="image/*" class="w-full border p-2 rounded text-sm" />
+          </div>
+        </div>
+      `,
+      focusConfirm: false,
+      showCancelButton: true,
+      confirmButtonText: 'Selesaikan Trip',
+      cancelButtonText: 'Batal',
+      preConfirm: () => {
+        const nominal = (document.getElementById('swal-nominal') as HTMLInputElement).value;
+        const metode = (document.getElementById('swal-metode') as HTMLSelectElement).value;
+        const buktiInput = document.getElementById('swal-bukti') as HTMLInputElement;
+        
+        if (!nominal) {
+          Swal.showValidationMessage('Nominal pendapatan harus diisi');
+          return false;
+        }
+        
+        return { nominal, metode, buktiFile: buktiInput.files ? buktiInput.files[0] : null };
+      }
+    });
+
+    if (formValues) {
+      setIsSubmitting(true);
+      Swal.fire({ title: 'Memproses...', text: 'Menyimpan data keuangan dan menyelesaikan trip', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+      
+      try {
+        let proofUrl = '';
+        if (formValues.buktiFile) {
+          const formData = new FormData();
+          formData.append('file', formValues.buktiFile);
+          const uploadRes = await fetch('/api/upload', {
+            method: 'POST',
+            body: formData
+          });
+          const uploadData = await uploadRes.json();
+          if (uploadData.success) {
+            proofUrl = uploadData.url;
+          }
+        }
+
+        // Post to Finance
+        const financeRes = await fetch('/api/finance', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            orderId: selectedTrip.id,
+            customerName: selectedTrip.agen,
+            type: 'Trip',
+            paymentMethod: formValues.metode,
+            amount: Number(formValues.nominal),
+            proofUrl
+          })
+        });
+        const financeData = await financeRes.json();
+        if (!financeData.success) throw new Error('Gagal mencatat ke data keuangan: ' + financeData.error);
+
+        // Update Trip Status
+        const res = await fetch('/api/trip', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            rowIndex: selectedTrip.rowIndex,
+            agen: selectedTrip.agen,
+            whatsapp: selectedTrip.whatsapp,
+            keterangan: selectedTrip.keterangan,
+            mulai: selectedTrip.mulai,
+            selesai: selectedTrip.selesai,
+            status: 'Selesai'
+          })
+        });
+        const data = await res.json();
+        if (data.success) {
+          Swal.fire('Selesai', 'Trip berhasil diselesaikan dan dicatat di keuangan', 'success');
+          setShowDetailModal(false);
+          fetchScheduleAndTrips();
+        } else {
+          throw new Error(data.error);
+        }
+      } catch (e: any) {
+        Swal.fire('Error', e.message, 'error');
+      } finally {
+        setIsSubmitting(false);
+      }
+    }
+  };
+
+  const handleKirimInvoice = async () => {
+    const { value: nominal } = await Swal.fire({
+      title: 'Kirim Invoice',
+      input: 'number',
+      inputLabel: 'Masukkan Nominal Tagihan (Rp)',
+      inputPlaceholder: 'Contoh: 500000',
+      showCancelButton: true,
+      inputValidator: (value) => {
+        if (!value || isNaN(Number(value))) {
+          return 'Mohon masukkan angka yang valid!';
+        }
+      }
+    });
+
+    if (nominal) {
+      setIsSubmitting(true);
+      Swal.fire({ title: 'Memproses PDF & WhatsApp...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+      try {
+        const invData: TripInvoiceData = {
+          id: selectedTrip.id,
+          agen: selectedTrip.agen,
+          keterangan: selectedTrip.keterangan,
+          mulai: selectedTrip.mulai,
+          selesai: selectedTrip.selesai,
+          nominal: Number(nominal),
+          phone: selectedTrip.whatsapp
+        };
+        await invoiceRef.current?.generateAndSend(invData, false);
+        Swal.fire('Berhasil', 'Invoice telah dikirim ke WhatsApp agen', 'success');
+      } catch (e: any) {
+        Swal.fire('Error', e.message, 'error');
+      } finally {
+        setIsSubmitting(false);
+      }
+    }
+  };
+
+  const openTripDetail = (trip: any) => {
+    setSelectedTrip(trip);
+    setTripForm({ agen: trip.agen, whatsapp: trip.whatsapp, keterangan: trip.keterangan, mulai: trip.mulai, selesai: trip.selesai });
+    setShowDetailModal(true);
   };
 
   return (
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-20">
       <header className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Jadwal Sewa & Booking</h1>
-          <p className="text-gray-500 text-sm mt-1">Pantau ketersediaan alat sesuai kalender.</p>
+          <h1 className="text-2xl font-bold text-gray-900">Jadwal</h1>
+          <p className="text-gray-500 text-sm mt-1">Pantau ketersediaan alat dan trip agen.</p>
         </div>
         
         <div className="flex flex-col sm:flex-row items-center gap-4">
+          <button 
+            onClick={() => { setTripForm({ agen: '', whatsapp: '08', keterangan: '', mulai: '', selesai: '' }); setShowAddModal(true); }}
+            className="flex items-center gap-2 bg-[#0284c7] hover:bg-[#0369a1] text-white px-4 py-2 rounded-lg text-sm font-medium transition"
+          >
+            <Plus className="w-4 h-4" />
+            Tambah Trip
+          </button>
           <div className="relative">
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
             <input 
@@ -103,7 +332,7 @@ export default function SchedulePage() {
             {/* Header / Dates */}
             <div className="flex bg-gray-50 border-b border-gray-200 sticky top-0 z-10">
               <div className="w-64 flex-shrink-0 p-4 font-semibold text-gray-700 border-r border-gray-200 bg-gray-50">
-                Daftar Alat
+                Item / Alat
               </div>
               <div className="flex-1 flex">
                 {daysArray.map(day => {
@@ -125,14 +354,78 @@ export default function SchedulePage() {
 
             {/* Rows */}
             <div className="divide-y divide-gray-100">
+              {/* TRIPS ROW */}
+              <div className="flex bg-[#f0f9ff] hover:bg-[#e0f2fe] transition-colors group border-b-2 border-sky-100">
+                <div className="w-64 flex-shrink-0 p-4 border-r border-sky-100 flex flex-col justify-center relative">
+                  <div className="text-sm font-bold text-[#0284c7] flex items-center gap-2">
+                    <Calendar className="w-4 h-4" />
+                    Trip Agen
+                  </div>
+                  <div className="text-xs text-sky-600 mt-1">Kegiatan Eksternal</div>
+                </div>
+                
+                <div className="flex-1 relative flex">
+                  {/* Background Grid */}
+                  {daysArray.map(day => {
+                    const date = new Date(currentDate.getFullYear(), currentDate.getMonth(), day);
+                    const isWeekend = date.getDay() === 0 || date.getDay() === 6;
+                    return (
+                      <div key={day} className={`flex-1 border-r border-sky-50 min-w-[40px] h-20 ${isWeekend ? 'bg-sky-50/30' : ''}`}></div>
+                    );
+                  })}
+                  
+                  {/* Trip Bookings */}
+                  {tripsData.map((trip: any, idx: number) => {
+                    const bStart = new Date(trip.mulai);
+                    const bEnd = new Date(trip.selesai);
+                    bStart.setHours(0,0,0,0);
+                    bEnd.setHours(0,0,0,0);
+                    
+                    const monthStart = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1);
+                    const monthEnd = new Date(currentDate.getFullYear(), currentDate.getMonth(), daysInMonth);
+                    
+                    if (bEnd < monthStart || bStart > monthEnd) return null;
+
+                    const displayStartDay = bStart < monthStart ? 1 : bStart.getDate();
+                    const displayEndDay = bEnd > monthEnd ? daysInMonth : bEnd.getDate();
+                    
+                    const totalDays = daysArray.length;
+                    const leftPercent = ((displayStartDay - 1) / totalDays) * 100;
+                    const widthPercent = ((displayEndDay - displayStartDay + 1) / totalDays) * 100;
+                    
+                    // Stagger vertical position if multiple trips overlap (simplified logic: alternate top/bottom)
+                    const topPos = idx % 2 === 0 ? 'top-2' : 'bottom-2';
+                    
+                    return (
+                      <div 
+                        key={`${trip.id}-${idx}`}
+                        onClick={() => openTripDetail(trip)}
+                        className={`absolute ${topPos} h-7 ${trip.status === 'Selesai' ? 'bg-[#22c55e] hover:bg-[#16a34a]' : 'bg-[#0ea5e9] hover:bg-[#0284c7]'} rounded border border-white flex items-center px-2 text-xs shadow-md cursor-pointer transition-colors overflow-hidden z-20`}
+                        style={{
+                          left: `${leftPercent}%`,
+                          width: `calc(${widthPercent}% - 4px)`,
+                          marginLeft: '2px'
+                        }}
+                        title={`${trip.agen} | ${trip.keterangan}`}
+                      >
+                        <span className="truncate font-bold text-white">
+                          🚗 {trip.agen} - {trip.keterangan}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* REGULAR EQUIPMENT ROWS */}
               {scheduleData
                 .filter(item => 
                   item.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
                   item.id.toLowerCase().includes(searchTerm.toLowerCase())
                 )
                 .map((item, itemIdx) => (
-                <div key={`${item.id}-${itemIdx}`} className="flex hover:bg-sky-50/30 transition-colors group">
-                  <div className="w-64 flex-shrink-0 p-4 border-r border-gray-200 bg-white group-hover:bg-sky-50/10 flex flex-col justify-center">
+                <div key={`${item.id}-${itemIdx}`} className="flex hover:bg-gray-50/50 transition-colors group">
+                  <div className="w-64 flex-shrink-0 p-4 border-r border-gray-200 bg-white flex flex-col justify-center">
                     <div className="text-sm font-semibold text-gray-800">{item.name}</div>
                     <div className="text-xs text-gray-500">{item.id}</div>
                   </div>
@@ -149,7 +442,6 @@ export default function SchedulePage() {
                     
                     {/* Bookings */}
                     {item.bookings.map((booking: any, bookingIdx: number) => {
-                      // Logic to calculate start and end indices within current month
                       const bStart = new Date(booking.start);
                       const bEnd = new Date(booking.end);
                       bStart.setHours(0,0,0,0);
@@ -158,7 +450,7 @@ export default function SchedulePage() {
                       const monthStart = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1);
                       const monthEnd = new Date(currentDate.getFullYear(), currentDate.getMonth(), daysInMonth);
                       
-                      if (bEnd < monthStart || bStart > monthEnd) return null; // Outside view
+                      if (bEnd < monthStart || bStart > monthEnd) return null;
 
                       const displayStartDay = bStart < monthStart ? 1 : bStart.getDate();
                       const displayEndDay = bEnd > monthEnd ? daysInMonth : bEnd.getDate();
@@ -167,9 +459,8 @@ export default function SchedulePage() {
                       const leftPercent = ((displayStartDay - 1) / totalDays) * 100;
                       const widthPercent = ((displayEndDay - displayStartDay + 1) / totalDays) * 100;
                       
-                      
                       const isBooking = booking.status === 'Book';
-                      const bgClass = isBooking ? 'bg-sky-500 hover:bg-sky-600 border-sky-600' : 'bg-amber-500 hover:bg-amber-600 border-amber-600';
+                      const bgClass = isBooking ? 'bg-indigo-500 hover:bg-indigo-600 border-indigo-600' : 'bg-amber-500 hover:bg-amber-600 border-amber-600';
                       
                       return (
                         <div 
@@ -198,6 +489,105 @@ export default function SchedulePage() {
         </div>
         </div>
       )}
+
+      {/* Add Modal */}
+      {showAddModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="bg-white rounded-xl shadow-xl w-full max-w-md p-6">
+            <h2 className="text-xl font-bold mb-4">Tambah Jadwal Trip</h2>
+            <form onSubmit={handleAddTrip} className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium mb-1">Nama Agen</label>
+                <input required type="text" value={tripForm.agen} onChange={e => setTripForm({...tripForm, agen: e.target.value})} className="w-full border p-2 rounded" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-1">No WhatsApp Agen (Opsional)</label>
+                <input type="tel" value={tripForm.whatsapp} onChange={e => setTripForm({...tripForm, whatsapp: e.target.value})} className="w-full border p-2 rounded" placeholder="08..." />
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-1">Keterangan Trip</label>
+                <textarea required value={tripForm.keterangan} onChange={e => setTripForm({...tripForm, keterangan: e.target.value})} className="w-full border p-2 rounded" rows={2} />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium mb-1">Tanggal Mulai</label>
+                  <input required type="date" value={tripForm.mulai} onChange={e => setTripForm({...tripForm, mulai: e.target.value})} className="w-full border p-2 rounded" />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium mb-1">Tanggal Selesai</label>
+                  <input required type="date" value={tripForm.selesai} onChange={e => setTripForm({...tripForm, selesai: e.target.value})} className="w-full border p-2 rounded" />
+                </div>
+              </div>
+              <div className="flex gap-2 justify-end mt-6">
+                <button type="button" onClick={() => setShowAddModal(false)} className="px-4 py-2 border rounded text-gray-600">Batal</button>
+                <button type="submit" disabled={isSubmitting} className="px-4 py-2 bg-sky-600 text-white rounded hover:bg-sky-700">{isSubmitting ? 'Menyimpan...' : 'Simpan Trip'}</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Detail/Edit Modal */}
+      {showDetailModal && selectedTrip && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="bg-white rounded-xl shadow-xl w-full max-w-md p-6">
+            <h2 className="text-xl font-bold mb-4 text-[#0284c7]">Detail Trip: {selectedTrip.id}</h2>
+            <div className="space-y-4 mb-6">
+              <div>
+                <label className="block text-sm font-medium text-gray-500">Nama Agen</label>
+                <input required type="text" value={tripForm.agen} onChange={e => setTripForm({...tripForm, agen: e.target.value})} className="w-full border-b py-1 outline-none font-medium" disabled={selectedTrip.status === 'Selesai'} />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-500">No WhatsApp</label>
+                <input type="text" value={tripForm.whatsapp} onChange={e => setTripForm({...tripForm, whatsapp: e.target.value})} className="w-full border-b py-1 outline-none font-medium" disabled={selectedTrip.status === 'Selesai'} />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-500">Keterangan</label>
+                <textarea required value={tripForm.keterangan} onChange={e => setTripForm({...tripForm, keterangan: e.target.value})} className="w-full border-b py-1 outline-none font-medium resize-none" rows={2} disabled={selectedTrip.status === 'Selesai'} />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-500">Mulai</label>
+                  <input required type="date" value={tripForm.mulai} onChange={e => setTripForm({...tripForm, mulai: e.target.value})} className="w-full border-b py-1 outline-none font-medium text-sm" disabled={selectedTrip.status === 'Selesai'} />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-500">Selesai</label>
+                  <input required type="date" value={tripForm.selesai} onChange={e => setTripForm({...tripForm, selesai: e.target.value})} className="w-full border-b py-1 outline-none font-medium text-sm" disabled={selectedTrip.status === 'Selesai'} />
+                </div>
+              </div>
+            </div>
+            
+            <div className="flex flex-col gap-3">
+              {selectedTrip.status === 'Selesai' ? (
+                <button onClick={handleKirimInvoice} disabled={isSubmitting || !tripForm.whatsapp} className="flex items-center justify-center gap-2 bg-green-500 hover:bg-green-600 text-white py-2.5 rounded-lg font-bold shadow-sm disabled:opacity-50">
+                  <Send className="w-4 h-4" /> Kirim Nota Selesai Trip
+                </button>
+              ) : (
+                <>
+                  <div className="grid grid-cols-2 gap-3">
+                    <button onClick={handleEditTrip} disabled={isSubmitting} className="flex items-center justify-center gap-2 bg-blue-50 text-blue-600 border border-blue-200 hover:bg-blue-100 py-2 rounded-lg font-medium">
+                      <Edit2 className="w-4 h-4" /> Edit Data
+                    </button>
+                    <button onClick={handleDeleteTrip} disabled={isSubmitting} className="flex items-center justify-center gap-2 bg-red-50 text-red-600 border border-red-200 hover:bg-red-100 py-2 rounded-lg font-medium">
+                      <Trash2 className="w-4 h-4" /> Hapus
+                    </button>
+                  </div>
+                  <button onClick={handleKirimInvoice} disabled={isSubmitting || !tripForm.whatsapp} className="flex items-center justify-center gap-2 bg-emerald-500 hover:bg-emerald-600 text-white py-2.5 rounded-lg font-bold shadow-sm disabled:opacity-50">
+                    <Send className="w-4 h-4" /> Kirim Invoice & Nota WA
+                  </button>
+                  <button onClick={handleSelesaiTrip} disabled={isSubmitting} className="flex items-center justify-center gap-2 bg-sky-600 hover:bg-sky-700 text-white py-2.5 rounded-lg font-bold shadow-sm mt-2">
+                    <CheckCircle className="w-5 h-5" /> Trip Selesai
+                  </button>
+                </>
+              )}
+              <button onClick={() => setShowDetailModal(false)} className="text-gray-500 text-sm mt-2 hover:underline">Tutup</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Hidden Generator */}
+      <TripInvoiceGenerator ref={invoiceRef} />
     </div>
   );
 }

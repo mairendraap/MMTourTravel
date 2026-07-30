@@ -30,20 +30,23 @@ const parseTargetTime = (dateStr: string): number => {
 export default function ActiveRentalsPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [sortOrder, setSortOrder] = useState<'newest'|'oldest'|'due'>('newest');
-  // Load persisted sort order
+  
   useEffect(() => {
     const saved = localStorage.getItem('activeRentalsSortOrder');
     if (saved === 'newest' || saved === 'oldest' || saved === 'due') {
       setSortOrder(saved);
     }
   }, []);
-  // Persist when changed
+  
   useEffect(() => {
     localStorage.setItem('activeRentalsSortOrder', sortOrder);
   }, [sortOrder]);
+  
   const [rentals, setRentals] = useState<any[]>([]);
+  const [trips, setTrips] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<'alat' | 'trip'>('alat');
   
   const [selectedOrder, setSelectedOrder] = useState<any | null>(null);
   const [now, setNow] = useState(new Date());
@@ -52,14 +55,22 @@ export default function ActiveRentalsPage() {
     setIsLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/dashboard');
-      const result = await res.json();
+      const [dashRes, tripRes] = await Promise.all([
+        fetch('/api/dashboard'),
+        fetch('/api/trip')
+      ]);
+      const result = await dashRes.json();
+      const tripResult = await tripRes.json();
+      
       if (result.success) {
-        // Filter out Selesai, we only want Active
         const activeOnly = result.data.recentActivity.filter((act: any) => act.status !== 'Selesai');
         setRentals(activeOnly);
       } else {
         throw new Error(result.error);
+      }
+      
+      if (tripResult.success) {
+        setTrips(tripResult.data);
       }
     } catch (err: any) {
       setError(err.message || 'Gagal mengambil data dari server');
@@ -74,7 +85,6 @@ export default function ActiveRentalsPage() {
     return () => clearInterval(timer);
   }, []);
 
-  // Auto-select order from URL query param (from QR Code)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const orderIdParam = params.get('orderId');
@@ -89,8 +99,6 @@ export default function ActiveRentalsPage() {
       }
     }
   }, [rentals, selectedOrder, isLoading]);
-
-
 
   const formatCountdown = (targetDateStr: string) => {
     if (!targetDateStr) return { text: '-', status: 'normal', targetDateStr: '-' };
@@ -129,23 +137,10 @@ export default function ActiveRentalsPage() {
   };
 
   const getComputedStatus = (rental: any) => {
-    // "Terlambat" if countdown is overdue
     const countdown = formatCountdown(rental.endDate);
-    if (countdown.status === 'overdue') {
-      return 'late';
-    }
-    
-    // "Sedang Disewa" if Order status explicitly says so
-    if (rental.status && rental.status.toLowerCase().includes('disewa')) {
-      return 'picked_up';
-    }
-
-    // "Menunggu Diambil" if Schedule sheet or Order sheet says 'Book'
-    if (rental.scheduleStatus === 'Book' || (rental.status && rental.status.toLowerCase() === 'book')) {
-      return 'waiting';
-    }
-    
-    // Otherwise default to picked up
+    if (countdown.status === 'overdue') return 'late';
+    if (rental.status && rental.status.toLowerCase().includes('disewa')) return 'picked_up';
+    if (rental.scheduleStatus === 'Book' || (rental.status && rental.status.toLowerCase() === 'book')) return 'waiting';
     return 'picked_up';
   };
 
@@ -153,20 +148,29 @@ export default function ActiveRentalsPage() {
     r.customer.toLowerCase().includes(searchTerm.toLowerCase()) || 
     r.id.toLowerCase().includes(searchTerm.toLowerCase())
   );
+  
+  const filteredTrips = trips.filter(t => 
+    t.agen.toLowerCase().includes(searchTerm.toLowerCase()) || 
+    t.id.toLowerCase().includes(searchTerm.toLowerCase())
+  );
 
   const getStatusStyle = (status: string) => {
     switch(status) {
       case 'picked_up': return 'bg-sky-50 border-sky-200';
       case 'late': return 'bg-red-50 border-red-200';
       case 'waiting': return 'bg-amber-50 border-amber-200';
+      case 'trip': return 'bg-indigo-50 border-indigo-200';
       default: return 'bg-gray-50 border-gray-200';
     }
   };
 
-  const columns = [
+  const columns = activeTab === 'alat' ? [
     { id: 'waiting', title: 'Menunggu Diambil', icon: <Clock className="w-5 h-5 text-amber-500" /> },
     { id: 'picked_up', title: 'Sedang Disewa', icon: <CheckCircle className="w-5 h-5 text-sky-500" /> },
     { id: 'late', title: 'Terlambat', icon: <AlertCircle className="w-5 h-5 text-red-500" /> },
+  ] : [
+    { id: 'trip_aktif', title: 'Trip Aktif', icon: <Clock className="w-5 h-5 text-indigo-500" /> },
+    { id: 'trip_selesai', title: 'Trip Selesai', icon: <CheckCircle className="w-5 h-5 text-green-500" /> },
   ];
 
   return (
@@ -177,9 +181,9 @@ export default function ActiveRentalsPage() {
              <Link href="/" className="text-sm font-medium text-gray-500 hover:text-gray-900 bg-gray-100 hover:bg-gray-200 px-3 py-1.5 rounded-lg transition-colors">
               &larr; Kembali
             </Link>
-            <h1 className="text-2xl font-bold text-gray-900">Alat Keluar</h1>
+            <h1 className="text-2xl font-bold text-gray-900">Logs (Alat Keluar)</h1>
           </div>
-          <p className="text-gray-500 text-sm mt-2">Pantau alat berdasarkan waktu pengambilan dan pengembalian.</p>
+          <p className="text-gray-500 text-sm mt-2">Pantau status penyewaan dan trip agen.</p>
         </div>
         <div className="relative flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-4">
           <button onClick={fetchDashboardData} className="p-2.5 text-gray-500 hover:text-sky-600 hover:bg-sky-50 rounded-lg transition-colors border border-gray-200 shadow-sm disabled:opacity-50 flex items-center justify-center gap-2">
@@ -190,7 +194,7 @@ export default function ActiveRentalsPage() {
             <Search className="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
             <input 
               type="text" 
-              placeholder="Cari Pesanan/Nama Pelanggan..."
+              placeholder="Cari Pesanan/Agen..."
               className="pl-10 pr-4 py-2.5 bg-white border border-gray-200 rounded-lg text-gray-900 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500 w-full sm:w-64 text-sm shadow-sm"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
@@ -212,6 +216,22 @@ export default function ActiveRentalsPage() {
             </div>
           </div>
         </div>
+        
+        {/* Tab Switcher */}
+        <div className="flex bg-gray-100 p-1 rounded-lg w-full sm:w-auto">
+          <button 
+            onClick={() => setActiveTab('alat')} 
+            className={`flex-1 sm:px-6 py-2 rounded-md font-medium text-sm transition-all ${activeTab === 'alat' ? 'bg-white text-sky-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
+          >
+            Sewa Alat
+          </button>
+          <button 
+            onClick={() => setActiveTab('trip')} 
+            className={`flex-1 sm:px-6 py-2 rounded-md font-medium text-sm transition-all ${activeTab === 'trip' ? 'bg-white text-sky-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
+          >
+            Trip Agen
+          </button>
+        </div>
       </header>
 
       {error && (
@@ -221,20 +241,26 @@ export default function ActiveRentalsPage() {
       )}
 
       {/* Kanban Board */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
+      <div className={`grid grid-cols-1 gap-4 items-start xl:gap-6 ${activeTab === 'alat' ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}>
         {columns.map(col => {
-          let columnItems = filteredRentals.filter(r => getComputedStatus(r) === col.id);
-          columnItems.sort((a: any, b: any) => {
-            if (sortOrder === 'due') {
-              if (col.id === 'waiting') return parseTargetTime(a.startDate) - parseTargetTime(b.startDate);
-              return parseTargetTime(a.endDate) - parseTargetTime(b.endDate);
-            }
-            const idxA = rentals.findIndex(x => x.id === a.id);
-            const idxB = rentals.findIndex(x => x.id === b.id);
-            if (sortOrder === 'newest') return idxA - idxB;
-            if (sortOrder === 'oldest') return idxB - idxA;
-            return 0;
-          });
+          let columnItems = [];
+          if (col.id === 'trip_aktif' || col.id === 'trip_selesai') {
+            columnItems = filteredTrips.filter(t => col.id === 'trip_selesai' ? t.status === 'Selesai' : t.status !== 'Selesai');
+            columnItems.sort((a, b) => new Date(a.mulai).getTime() - new Date(b.mulai).getTime());
+          } else {
+            columnItems = filteredRentals.filter(r => getComputedStatus(r) === col.id);
+            columnItems.sort((a: any, b: any) => {
+              if (sortOrder === 'due') {
+                if (col.id === 'waiting') return parseTargetTime(a.startDate) - parseTargetTime(b.startDate);
+                return parseTargetTime(a.endDate) - parseTargetTime(b.endDate);
+              }
+              const idxA = rentals.findIndex(x => x.id === a.id);
+              const idxB = rentals.findIndex(x => x.id === b.id);
+              if (sortOrder === 'newest') return idxA - idxB;
+              if (sortOrder === 'oldest') return idxB - idxA;
+              return 0;
+            });
+          }
           return (
             <div key={col.id} className="bg-white border border-gray-200 shadow-sm rounded-xl p-4 min-h-[500px] flex flex-col">
               <div className="flex items-center gap-2 mb-4 border-b border-gray-100 pb-3">
@@ -246,7 +272,32 @@ export default function ActiveRentalsPage() {
               </div>
               
               <div className="flex-1 space-y-4">
-                {columnItems.map(rental => {
+                {columnItems.map(item => {
+                  if (activeTab === 'trip') {
+                    // Render Trip card
+                    return (
+                      <div key={item.id} className={`p-4 rounded-xl border cursor-pointer hover:shadow-md hover:scale-[1.01] transition-all relative overflow-hidden group ${item.status === 'Selesai' ? 'bg-green-50 border-green-200' : 'bg-indigo-50 border-indigo-200'}`} onClick={() => {}}>
+                        <div className="flex justify-between items-start mb-2 gap-2">
+                          <span className="text-xs font-extrabold px-2 py-1 rounded bg-white/60 text-gray-800 shadow-sm border border-gray-100/50">{item.id}</span>
+                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider border shadow-sm shrink-0 text-white ${item.status === 'Selesai' ? 'bg-green-500 border-green-600' : 'bg-indigo-500 border-indigo-600'}`}>
+                            {item.status === 'Selesai' ? 'SELESAI' : 'TRIP AKTIF'}
+                          </span>
+                        </div>
+                        <h3 className="font-bold text-gray-900 mb-1">{item.agen}</h3>
+                        <div className="text-xs text-gray-600 mb-4 line-clamp-2 leading-relaxed">
+                          {item.keterangan}
+                        </div>
+                        
+                        <div className="flex flex-col gap-1 text-xs font-medium mt-auto p-2 rounded-lg border shadow-sm bg-white text-gray-700 border-gray-200">
+                          <div className="flex items-center gap-1.5"><Clock className="w-3.5 h-3.5" /> <span className="font-bold">Mulai: {item.mulai}</span></div>
+                          <div className="flex items-center gap-1.5"><Clock className="w-3.5 h-3.5" /> <span className="font-bold">Selesai: {item.selesai}</span></div>
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  // Render normal Rental card
+                  const rental = item;
                   const countdown = formatCountdown(rental.endDate);
                   return (
                     <div key={rental.id} className={`p-4 rounded-xl border ${getStatusStyle(col.id)} cursor-pointer hover:shadow-md hover:scale-[1.01] transition-all relative overflow-hidden group`} onClick={() => setSelectedOrder(rental)}>

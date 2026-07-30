@@ -10,8 +10,8 @@ const navItems = [
   { name: 'Dashboard', href: '/', icon: <Home className="w-5 h-5" /> },
   { name: 'Pesanan Baru', href: '/new-order', icon: <PlusSquare className="w-5 h-5" /> },
   { name: 'Katalog', href: '/catalog', icon: <Box className="w-5 h-5" /> },
-  { name: 'Alat Keluar', href: '/active-rentals', icon: <List className="w-5 h-5" /> },
-  { name: 'Jadwal Sewa', href: '/schedule', icon: <Calendar className="w-5 h-5" /> },
+  { name: 'Logs', href: '/active-rentals', icon: <List className="w-5 h-5" /> },
+  { name: 'Jadwal', href: '/schedule', icon: <Calendar className="w-5 h-5" /> },
   { name: 'Rekap Keuangan', href: '/finance', icon: <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg> },
 ];
 
@@ -131,7 +131,7 @@ export default function Navbar() {
           <div className="flex items-center">
             {/* Logo placeholder - using image tag for user's logo */}
             <Link href="/" className="flex-shrink-0 flex items-center gap-2">
-              <img src="/logo.png" alt="Skyrent Logo" className="h-10 w-auto object-contain fallback-text" onError={(e) => {
+              <img src="/logo.png" alt="Skyrent Logo" className="h-14 w-auto object-contain fallback-text" onError={(e) => {
                 e.currentTarget.style.display = 'none';
                 e.currentTarget.nextElementSibling?.classList.remove('hidden');
               }} />
