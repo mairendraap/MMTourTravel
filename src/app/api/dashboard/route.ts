@@ -16,11 +16,9 @@ export async function GET() {
 
     const sheets = google.sheets({ version: 'v4', auth });
     
-    const [ordersRes] = await Promise.all([
-      sheets.spreadsheets.values.get({
-        spreadsheetId: SPREADSHEET_ID,
-        range: 'Orders!A:T',
-      })
+    const [ordersRes, itemsRes] = await Promise.all([
+      sheets.spreadsheets.values.get({ spreadsheetId: SPREADSHEET_ID, range: 'Orders!A:U' }),
+      sheets.spreadsheets.values.get({ spreadsheetId: SPREADSHEET_ID, range: 'Catalog!A:D' })
     ]);
 
     const orderRows = ordersRes.data.values || [];
@@ -99,7 +97,8 @@ export async function GET() {
         paymentMethod: row[16] || 'Cash',
         photoTransferUrl: row[17] || null,
         notes: row[18] || '',
-        institution: row[19] || ''
+        institution: row[19] || '',
+        pelunasanMethod: row[20] || ''
       };
 
       recentActivity.push(orderObj);

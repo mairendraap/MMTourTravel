@@ -208,12 +208,19 @@ const PickupInvoiceGenerator = forwardRef<PickupInvoiceRef, {}>((props, ref) => 
                   <div style={{ color: '#059669' }}>Diskon: <strong>- Rp {Number(data.discountAmount || 0).toLocaleString('id-ID')}</strong></div>
                 )}
                 {data.paymentStatus === 'DP' && (
-                  <div style={{ color: '#d97706' }}>DP Dibayar: <strong>- Rp {Number(data.dpNominal || 0).toLocaleString('id-ID')}</strong></div>
+                  <div style={{ color: '#d97706' }}>DP Dibayar ({data.paymentMethod || 'Cash'}): <strong>- Rp {Number(data.dpNominal || 0).toLocaleString('id-ID')}</strong></div>
                 )}
               </div>
               <div style={{ width: '300px', backgroundColor: '#f0f9ff', padding: '24px', borderRadius: '8px', border: '1px solid #e0f2fe' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                  <span style={{ fontWeight: 'bold', color: '#374151' }}>{data.paymentStatus === 'DP' ? 'SISA TAGIHAN' : 'GRAND TOTAL'}</span>
+                  <span style={{ fontWeight: 'bold', color: '#374151' }}>
+                    {data.paymentStatus === 'DP' ? 'SISA TAGIHAN' : 'GRAND TOTAL'}
+                    {data.paymentStatus === 'Lunas' && (
+                      <span style={{ display: 'block', fontSize: '11px', fontWeight: 'normal', color: '#0369a1', marginTop: '4px' }}>
+                        {data.dpNominal > 0 ? `DP (${data.paymentMethod || 'Cash'}) & Pelunasan (${data.pelunasanMethod || 'Cash'})` : (data.pelunasanMethod || data.paymentMethod || 'Cash')}
+                      </span>
+                    )}
+                  </span>
                   <span style={{ fontSize: '24px', fontWeight: '900', color: '#0369a1' }}>Rp {Math.max(0, Number(data.total || 0) - (data.paymentStatus === 'DP' ? Number(data.dpNominal || 0) : 0)).toLocaleString('id-ID')}</span>
                 </div>
               </div>

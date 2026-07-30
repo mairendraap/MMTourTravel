@@ -4,7 +4,7 @@ import { useEffect, useState, useRef } from 'react';
 import { playBeep } from '@/utils/sound';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { RefreshCcw, CheckCircle, FileText, MessageCircle, X, Clock, Camera, Search } from 'lucide-react';
+import { RefreshCcw, CheckCircle, FileText, MessageCircle, X, Clock, Camera, Search, ArrowUpDown } from 'lucide-react';
 import OrderActionModal from '@/components/OrderActionModal';
 import Swal from 'sweetalert2';
 import Image from 'next/image';
@@ -23,6 +23,7 @@ export default function Home() {
   const [selectedOrder, setSelectedOrder] = useState<any | null>(null);
   const [now, setNow] = useState(new Date());
   const [historyTab, setHistoryTab] = useState<'active'|'completed'|'pickup'>('active');
+  const [sortOrder, setSortOrder] = useState<'newest'|'oldest'|'due'>('newest');
   const [searchQuery, setSearchQuery] = useState('');
   const [showScanner, setShowScanner] = useState(false);
   const router = useRouter();
@@ -252,15 +253,26 @@ export default function Home() {
 
   const pendingReturnItems = data.pendingReturnItems || [];
   
-  const activeHistory = data.recentActivity
-    .filter((act: any) => act.status !== 'Selesai' && act.status !== 'Menunggu' && act.status !== 'Book')
-    .sort((a: any, b: any) => parseTargetTime(a.endDate) - parseTargetTime(b.endDate));
-    
-  const pickupHistory = [...data.recentActivity]
-    .filter((act: any) => act.status === 'Menunggu' || act.status === 'Book')
-    .reverse();
-    
-  const completedHistory = data.recentActivity.filter((act: any) => act.status === 'Selesai');
+  const applySort = (list: any[]) => {
+    return list.sort((a: any, b: any) => {
+      if (sortOrder === 'due') {
+        if (historyTab === 'active') return parseTargetTime(a.endDate) - parseTargetTime(b.endDate);
+        if (historyTab === 'pickup') return parseTargetTime(a.startDate) - parseTargetTime(b.startDate);
+        return 0; // fallback
+      }
+      
+      const idxA = data.recentActivity.findIndex(x => x.id === a.id);
+      const idxB = data.recentActivity.findIndex(x => x.id === b.id);
+      
+      if (sortOrder === 'newest') return idxA - idxB;
+      if (sortOrder === 'oldest') return idxB - idxA;
+      return 0;
+    });
+  };
+
+  const activeHistory = applySort(data.recentActivity.filter((act: any) => act.status !== 'Selesai' && act.status !== 'Menunggu' && act.status !== 'Book'));
+  const pickupHistory = applySort(data.recentActivity.filter((act: any) => act.status === 'Menunggu' || act.status === 'Book'));
+  const completedHistory = applySort(data.recentActivity.filter((act: any) => act.status === 'Selesai'));
   
   const displayHistory = (historyTab === 'active' ? activeHistory : (historyTab === 'pickup' ? pickupHistory : completedHistory))
     .filter((act: any) => {
@@ -347,18 +359,31 @@ export default function Home() {
         <div className="xl:col-span-2 bg-white border border-gray-200 rounded-xl p-6 min-h-[400px]">
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-4">
             <h2 className="text-lg font-semibold text-gray-900 shrink-0">Booking & Sewa</h2>
-            <div className="flex flex-col sm:flex-row w-full md:w-auto gap-3">
-              <div className="relative w-full sm:w-64">
-                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                <input 
-                  type="text" 
-                  placeholder="Cari pesanan, nama, atau alat..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-9 pr-4 py-1.5 text-sm bg-white border border-gray-300 rounded-lg text-gray-900 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 shadow-sm"
-                />
-              </div>
-              <div className="flex bg-gray-100 p-1 rounded-lg shrink-0">
+            <div className="flex flex-col sm:flex-row gap-2 mt-4 sm:mt-0 w-full sm:w-auto items-stretch sm:items-center">
+            <div className="relative flex-1 sm:flex-none">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+              <input 
+                type="text" 
+                placeholder="Cari ID, nama, HP..." 
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full sm:w-56 pl-9 pr-4 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500 transition-all bg-gray-50/50"
+              />
+            </div>
+            
+            <div className="relative">
+              <ArrowUpDown className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+              <select
+                value={sortOrder}
+                onChange={(e) => setSortOrder(e.target.value as any)}
+                className="w-full sm:w-auto pl-9 pr-8 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 appearance-none bg-gray-50/50 text-gray-700 font-medium cursor-pointer"
+              >
+                <option value="newest">Urut: Terbaru</option>
+                <option value="oldest">Urut: Terlama</option>
+                <option value="due">Urut: Waktu Terdekat</option>
+              </select>
+            </div>
+            <div className="flex bg-gray-100 p-1 rounded-lg shrink-0">
                 <button 
                   onClick={() => setHistoryTab('active')} 
                   className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all ${historyTab === 'active' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}

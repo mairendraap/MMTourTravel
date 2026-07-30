@@ -140,7 +140,12 @@ const ReturnReceiptGenerator = forwardRef<ReturnReceiptRef, {}>((props, ref) => 
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
             <div style={{ width: '300px', backgroundColor: '#f0fdf4', padding: '24px', borderRadius: '8px', border: '1px solid #bbf7d0' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                <span style={{ fontWeight: 'bold', color: '#166534' }}>TOTAL BAYAR</span>
+                <span style={{ fontWeight: 'bold', color: '#166534' }}>
+                  TOTAL BAYAR
+                  <span style={{ display: 'block', fontSize: '11px', fontWeight: 'normal', color: '#15803d', marginTop: '4px' }}>
+                    {receiptData.dpNominal > 0 ? `DP (${receiptData.paymentMethod || 'Cash'}) & Pelunasan (${receiptData.pelunasanMethod || 'Cash'})` : (receiptData.pelunasanMethod || receiptData.paymentMethod || 'Cash')}
+                  </span>
+                </span>
                 <span style={{ fontSize: '24px', fontWeight: '900', color: '#15803d' }}>Rp {Number(receiptData.total || 0).toLocaleString('id-ID')}</span>
               </div>
             </div>

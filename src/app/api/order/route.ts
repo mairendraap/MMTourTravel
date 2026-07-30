@@ -118,7 +118,8 @@ export async function POST(request: Request) {
             paymentMethod,
             photoProofUrl || '',
             notes,
-            customerInfo.institution || ''
+            customerInfo.institution || '',
+            '' // pelunasanMethod (Column U)
           ]
         ]
       }

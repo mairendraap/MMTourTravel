@@ -499,9 +499,15 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
 
             <div className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm space-y-2">
               <h4 className="font-bold text-gray-800 border-b border-gray-100 pb-2 mb-3">Rincian Pembayaran</h4>
-              <div className="flex justify-between text-sm text-gray-600">
+              <div className="flex flex-col sm:flex-row sm:justify-between text-sm text-gray-600 gap-1 sm:gap-0">
                 <span>Metode Pembayaran:</span>
-                <span className="font-bold">{selectedOrder.paymentMethod || 'Cash'}</span>
+                <span className="font-bold text-right">
+                  {selectedOrder.dpNominal > 0 && selectedOrder.paymentStatus === 'Lunas' && selectedOrder.pelunasanMethod
+                    ? `DP (${selectedOrder.paymentMethod || 'Cash'}) & Pelunasan (${selectedOrder.pelunasanMethod})`
+                    : selectedOrder.paymentStatus === 'Lunas' && selectedOrder.pelunasanMethod && selectedOrder.dpNominal === 0
+                    ? selectedOrder.pelunasanMethod
+                    : selectedOrder.paymentMethod || 'Cash'}
+                </span>
               </div>
               <div className="flex justify-between text-sm text-gray-600">
                 <span>Subtotal:</span>
@@ -515,7 +521,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
               )}
               {selectedOrder.dpNominal > 0 && (
                 <div className="flex justify-between text-sm text-amber-600 font-medium">
-                  <span>DP / Uang Muka:</span>
+                  <span>DP / Uang Muka ({selectedOrder.paymentMethod || 'Cash'}):</span>
                   <span>- Rp {Number(selectedOrder.dpNominal).toLocaleString('id-ID')}</span>
                 </div>
               )}

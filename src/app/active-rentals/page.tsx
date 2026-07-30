@@ -1,13 +1,14 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { Search, Clock, RefreshCcw, CheckCircle, AlertCircle } from 'lucide-react';
+import { Search, Clock, RefreshCcw, CheckCircle, AlertCircle, ArrowUpDown } from 'lucide-react';
 import Link from 'next/link';
 import Swal from 'sweetalert2';
 import OrderActionModal from '@/components/OrderActionModal';
 
 export default function ActiveRentalsPage() {
   const [searchTerm, setSearchTerm] = useState('');
+  const [sortOrder, setSortOrder] = useState<'newest'|'oldest'|'due'>('newest');
   const [rentals, setRentals] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -163,6 +164,18 @@ export default function ActiveRentalsPage() {
               onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
+          <div className="relative">
+            <ArrowUpDown className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+            <select
+              value={sortOrder}
+              onChange={(e) => setSortOrder(e.target.value as any)}
+              className="w-full sm:w-auto pl-9 pr-8 py-2.5 bg-white border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 appearance-none text-gray-700 font-medium cursor-pointer shadow-sm"
+            >
+              <option value="newest">Urut: Terbaru</option>
+              <option value="oldest">Urut: Terlama</option>
+              <option value="due">Urut: Waktu Terdekat</option>
+            </select>
+          </div>
         </div>
       </header>
 
@@ -175,7 +188,18 @@ export default function ActiveRentalsPage() {
       {/* Kanban Board */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
         {columns.map(col => {
-          let columnItems = filteredRentals.filter(r => getComputedStatus(r) === col.id).reverse();
+          let columnItems = filteredRentals.filter(r => getComputedStatus(r) === col.id);
+          columnItems.sort((a: any, b: any) => {
+            if (sortOrder === 'due') {
+              if (col.id === 'waiting') return parseTargetTime(a.startDate) - parseTargetTime(b.startDate);
+              return parseTargetTime(a.endDate) - parseTargetTime(b.endDate);
+            }
+            const idxA = rentals.findIndex(x => x.id === a.id);
+            const idxB = rentals.findIndex(x => x.id === b.id);
+            if (sortOrder === 'newest') return idxA - idxB;
+            if (sortOrder === 'oldest') return idxB - idxA;
+            return 0;
+          });
           return (
             <div key={col.id} className="bg-white border border-gray-200 shadow-sm rounded-xl p-4 min-h-[500px] flex flex-col">
               <div className="flex items-center gap-2 mb-4 border-b border-gray-100 pb-3">

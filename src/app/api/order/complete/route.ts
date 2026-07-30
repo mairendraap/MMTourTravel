@@ -95,6 +95,7 @@ export async function POST(request: Request) {
     const data = [
       { range: `Orders!I${orderRowNumber}`, values: [['Selesai']] }, // Column I is Status
       { range: `Orders!M${orderRowNumber}`, values: [['Lunas']] },   // Column M is Payment Status
+      { range: `Orders!U${orderRowNumber}`, values: [[paymentMethod]] }, // Column U is Pelunasan Method
       ...scheduleRowUpdates,
       ...catalogRowUpdates
     ];
