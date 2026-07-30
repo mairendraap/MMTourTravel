@@ -875,6 +875,9 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
                       discountAmount: Number(selectedOrder.discountAmount) || 0,
                       startDate: selectedOrder.startDate,
                       endDate: selectedOrder.endDate,
+                      photoKtp: selectedOrder.photoKtp,
+                      photoCustomer: selectedOrder.photoCustomer,
+                      transferUrl: selectedOrder.photoProofUrl,
                     }, true);
                     Swal.fire('Berhasil', 'Invoice Update berhasil didownload', 'success');
                   }
@@ -901,6 +904,9 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
                       discountAmount: Number(selectedOrder.discountAmount) || 0,
                       startDate: selectedOrder.startDate,
                       endDate: selectedOrder.endDate,
+                      photoKtp: selectedOrder.photoKtp,
+                      photoCustomer: selectedOrder.photoCustomer,
+                      transferUrl: selectedOrder.photoProofUrl,
                     }, false); // don't skip wa
                     Swal.fire('Berhasil', 'Invoice Update berhasil dikirim via WA', 'success');
                   }

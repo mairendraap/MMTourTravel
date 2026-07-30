@@ -170,19 +170,24 @@ const PickupInvoiceGenerator = forwardRef<PickupInvoiceRef, {}>((props, ref) => 
     <div ref={invoiceRef} style={{ position: 'absolute', top: '-9999px', left: '-9999px', width: '800px', backgroundColor: '#ffffff', color: '#191919', fontFamily: 'sans-serif', zIndex: -1 }}>
       
       {/* PAGE 1: INVOICE */}
-      <div id="invoice-page-1" style={{ padding: '48px', minHeight: '1131px', display: 'flex', flexDirection: 'column', backgroundColor: '#ffffff', borderTop: '8px solid #0284c7', position: 'relative' }}>
+      <div id="invoice-page-1" style={{ padding: '48px', minHeight: '1131px', display: 'flex', flexDirection: 'column', backgroundColor: '#ffffff', position: 'relative' }}>
         
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '40px' }}>
-          <div>
-            <h1 style={{ fontSize: '40px', fontWeight: '900', color: '#0369a1', margin: '0 0 8px 0', letterSpacing: '-0.02em' }}>SKYRENT</h1>
-            <h2 style={{ fontSize: '18px', fontWeight: '600', color: '#0ea5e9', margin: '0 0 4px 0', letterSpacing: '0.2em', textTransform: 'uppercase' }}>Invoice Sewa</h2>
-            <p style={{ margin: '8px 0 0 0', color: '#6b7280', fontSize: '14px' }}>Order ID: <span style={{ fontWeight: 'bold', color: '#374151' }}>{data.id}</span></p>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '2px solid #0284c7', paddingBottom: '24px', marginBottom: '32px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+            <img src="/logo.png" alt="Skyrent Logo" style={{ height: '80px', objectFit: 'contain' }} onError={(e) => e.currentTarget.style.display = 'none'} />
+            <div>
+              <h1 style={{ fontSize: '36px', fontWeight: '800', color: '#0284c7', margin: 0 }}>SKYRENT</h1>
+              <p style={{ color: '#191919', marginTop: '4px', margin: 0, fontWeight: '600', fontSize: '14px' }}>Camera Rental & Accessories</p>
+              <p style={{ color: '#666666', marginTop: '4px', margin: 0, fontSize: '11px', maxWidth: '350px', lineHeight: '1.4' }}>
+                Jl. Kemuning Perumahan Villa Ijen No.Blok B7, Watubuncul, Boyolangu, Kec. Glagah, Kabupaten Banyuwangi, Jawa Timur 68424<br/>
+                📞 +62 812-4904-4638
+              </p>
+            </div>
           </div>
-          <div style={{ textAlign: 'right' }}>
-            <p style={{ fontWeight: 'bold', color: '#1f2937', margin: '0 0 4px 0' }}>Skyrent Malang</p>
-            <p style={{ color: '#4b5563', margin: '0 0 2px 0', fontSize: '14px' }}>Jl. Bunga Coklat No. 1</p>
-            <p style={{ color: '#4b5563', margin: '0 0 2px 0', fontSize: '14px' }}>Malang, Jawa Timur</p>
-            <p style={{ color: '#4b5563', margin: '0', fontSize: '14px' }}>WA: 0812-3456-7890</p>
+          <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+            <h2 style={{ fontSize: '30px', fontWeight: 'bold', color: '#191919', margin: 0 }}>INVOICE (UPDATE)</h2>
+            <p style={{ color: '#666666', fontWeight: '500', margin: 0 }}>{data.id}</p>
+            <p style={{ color: '#666666', marginTop: '8px', margin: 0 }}>Tanggal Ambil: {data.startDate ? data.startDate.replace('T', ' ') : '-'}</p>
           </div>
         </div>
 
@@ -208,8 +213,8 @@ const PickupInvoiceGenerator = forwardRef<PickupInvoiceRef, {}>((props, ref) => 
         {/* ITEMS LIST */}
         {itemsParsed.length > 0 ? (
           <>
-            <div style={{ marginBottom: '16px', fontWeight: 'bold', color: '#1f2937', fontSize: '14px', borderBottom: '2px solid #e5e7eb', paddingBottom: '4px' }}>
-              === DAFTAR SEWA AWAL ===
+            <div style={{ marginBottom: '8px', fontWeight: '500', color: '#9ca3af', fontSize: '12px', borderBottom: '1px solid #e5e7eb', paddingBottom: '4px' }}>
+              Daftar Sewa Awal
             </div>
             <table style={{ width: '100%', textAlign: 'left', borderCollapse: 'collapse', marginBottom: addedItems.length > 0 ? '16px' : '32px' }}>
               <thead>
@@ -234,8 +239,8 @@ const PickupInvoiceGenerator = forwardRef<PickupInvoiceRef, {}>((props, ref) => 
 
             {addedItems.length > 0 && (
               <>
-                <div style={{ marginBottom: '16px', fontWeight: 'bold', color: '#0369a1', fontSize: '14px', borderBottom: '2px dashed #bae6fd', paddingBottom: '4px' }}>
-                  === TAMBAHAN SEWA ===
+                <div style={{ marginBottom: '8px', fontWeight: '500', color: '#0ea5e9', fontSize: '12px', borderBottom: '1px dashed #bae6fd', paddingBottom: '4px' }}>
+                  Tambahan Sewa
                 </div>
                 <table style={{ width: '100%', textAlign: 'left', borderCollapse: 'collapse', marginBottom: '32px' }}>
                   <thead>
