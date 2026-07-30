@@ -101,30 +101,40 @@ export async function POST(request: Request) {
       const rowIndex = rows.findIndex(r => r[0] === frontendOrderId);
       
       if (rowIndex !== -1) {
-        // Prepare updated row
+        const existingRow = rows[rowIndex];
+        // Preserve original payment data from the existing row
+        const originalPaymentStatus = existingRow[12] || 'Belum Lunas';  // Column M
+        const originalDpNominal = existingRow[15] || 0;                   // Column P
+        const originalPaymentMethod = existingRow[16] || 'Cash';          // Column Q
+        const originalPhotoProof = existingRow[17] || '';                  // Column R
+        const originalNotes = existingRow[18] || '';                       // Column S
+        const originalInstitution = existingRow[19] || '';                 // Column T
+        const originalPelunasanMethod = existingRow[20] || '';             // Column U
+        
+        // Prepare updated row - preserve original payment data, only update items/total
         const rowData = [
           frontendOrderId,
-          startDate || new Date().toISOString().split('T')[0],
-          endDate || new Date().toISOString().split('T')[0],
-          customerInfo.name,
-          customerInfo.phone,
-          customerInfo.gender,
-          customerInfo.address,
-          totalPrice,
-          isBookingStatus ? 'Book' : 'Sedang Disewa',
-          itemsDetails,
-          customerLink,
-          ktpLink,
-          paymentStatus || 'Belum Lunas',
-          discountAmount,
-          voucherCode,
-          dpNominal,
-          paymentMethod,
-          photoProofUrl || '',
-          notes,
-          customerInfo.institution || '',
-          '', // pelunasanMethod
-          itemsJson
+          existingRow[1] || startDate || new Date().toISOString().split('T')[0],  // Keep original start date
+          existingRow[2] || endDate || new Date().toISOString().split('T')[0],    // Keep original end date
+          existingRow[3] || customerInfo.name,    // Keep original customer name
+          existingRow[4] || customerInfo.phone,    // Keep original phone
+          existingRow[5] || customerInfo.gender,   // Keep original gender
+          existingRow[6] || customerInfo.address,  // Keep original address
+          totalPrice,                               // Updated grand total
+          existingRow[8] || 'Sedang Disewa',       // Keep original status
+          itemsDetails,                             // Updated items list
+          existingRow[10] || customerLink,          // Keep original photo
+          existingRow[11] || ktpLink,               // Keep original KTP
+          originalPaymentStatus,                    // Keep original payment status
+          discountAmount,                           // Updated discount (merged)
+          existingRow[14] || voucherCode,           // Keep original voucher
+          originalDpNominal,                        // Keep original DP nominal
+          originalPaymentMethod,                    // Keep original payment method
+          originalPhotoProof,                       // Keep original proof
+          originalNotes,                            // Keep original notes
+          originalInstitution,                      // Keep original institution
+          originalPelunasanMethod,                  // Keep original pelunasan method
+          itemsJson                                 // Updated items JSON
         ];
 
         await sheets.spreadsheets.values.update({
@@ -235,24 +245,29 @@ export async function POST(request: Request) {
     }
 
     // 2. Append to Schedule Sheet for each item
-    const scheduleValues = items.map((item: any) => [
-      `BKG-${Math.floor(Math.random() * 10000)}`,
-      item.catalogId || 'CUSTOM',
-      orderId,
-      startDate || new Date().toISOString().split('T')[0],
-      endDate || new Date().toISOString().split('T')[0],
-      scheduleStatus
-    ]);
+    // In edit mode, only schedule NEWLY ADDED items to avoid duplicates
+    const itemsToSchedule = isEditMode ? items.filter((item: any) => item.isAdded) : items;
+    
+    if (itemsToSchedule.length > 0) {
+      const scheduleValues = itemsToSchedule.map((item: any) => [
+        `BKG-${Math.floor(Math.random() * 10000)}`,
+        item.catalogId || 'CUSTOM',
+        orderId,
+        item.startDate || startDate || new Date().toISOString().split('T')[0],
+        item.endDate || endDate || new Date().toISOString().split('T')[0],
+        scheduleStatus
+      ]);
 
-    await sheets.spreadsheets.values.append({
-      spreadsheetId: SPREADSHEET_ID,
-      range: 'Schedule!A:A',
-      valueInputOption: 'USER_ENTERED',
-      insertDataOption: 'INSERT_ROWS',
-      requestBody: {
-        values: scheduleValues
-      }
-    });
+      await sheets.spreadsheets.values.append({
+        spreadsheetId: SPREADSHEET_ID,
+        range: 'Schedule!A:A',
+        valueInputOption: 'USER_ENTERED',
+        insertDataOption: 'INSERT_ROWS',
+        requestBody: {
+          values: scheduleValues
+        }
+      });
+    }
 
     // 3. Update Catalog Status
     try {
@@ -263,7 +278,9 @@ export async function POST(request: Request) {
       // Check if it's a booking
       const statusToSet = isBookingStatus ? 'Book' : 'Disewa';
 
-      items.forEach((item: any) => {
+      // In edit mode, only update catalog status for newly added items
+      const itemsToUpdateCatalog = isEditMode ? items.filter((item: any) => item.isAdded) : items;
+      itemsToUpdateCatalog.forEach((item: any) => {
         if (!item.isCustom && item.catalogId) {
           const catIdx = catalogRows.findIndex(row => row[0] === item.catalogId);
           if (catIdx !== -1) {

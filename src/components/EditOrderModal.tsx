@@ -41,6 +41,7 @@ export default function EditOrderModal({ order, onClose, onSuccess }: EditOrderM
   const [photoTransfer, setPhotoTransfer] = useState<string | null>(null);
   const [captureMode, setCaptureMode] = useState<'transfer' | null>(null);
   const webcamRef = useRef<Webcam>(null);
+  const qrisSavedRef = useRef(false);
 
   const capture = useCallback(() => {
     const imageSrc = webcamRef.current?.getScreenshot();
@@ -171,12 +172,22 @@ export default function EditOrderModal({ order, onClose, onSuccess }: EditOrderM
           if (data.success && (data.transaction_status === 'settlement' || data.transaction_status === 'capture')) {
             clearInterval(interval);
             playSuccess();
-            Swal.fire({
-              title: 'Pembayaran Berhasil!',
-              text: 'Silakan simpan pesanan...',
-              icon: 'success',
-              confirmButtonColor: '#0284c7'
-            });
+            // Auto-save after QRIS payment success
+            if (!qrisSavedRef.current) {
+              qrisSavedRef.current = true;
+              Swal.fire({
+                title: 'Pembayaran QRIS Berhasil!',
+                text: 'Menyimpan pesanan otomatis...',
+                icon: 'success',
+                timer: 1500,
+                showConfirmButton: false,
+                allowOutsideClick: false
+              });
+              // Small delay to let the success animation show
+              setTimeout(() => {
+                handleSave();
+              }, 1600);
+            }
           }
         } catch (e) {
           console.error('Failed to poll status', e);
@@ -193,11 +204,26 @@ export default function EditOrderModal({ order, onClose, onSuccess }: EditOrderM
 
     setIsSaving(true);
     try {
-      const allItems = [...originalItems, ...addedItems];
+      const allItems = [
+        ...originalItems, 
+        ...addedItems.map(item => ({
+          ...item,
+          additionalPaymentStatus: additionalPaymentStatus,
+          additionalPaymentMethod: additionalPaymentMethod,
+        }))
+      ];
       
       const payload = {
         orderId: order.id,
-        customerInfo: { name: order.customer },
+        customerInfo: {
+          name: order.customer,
+          phone: order.phone || '',
+          gender: order.gender || '',
+          address: order.address || '',
+          institution: order.institution || '',
+          dpNominal: order.dpNominal || 0,
+          paymentMethod: order.paymentMethod || 'Cash',
+        },
         items: allItems,
         isEditMode: true,
         // Global dates (unchanged from original to not break backward compat)
@@ -207,6 +233,7 @@ export default function EditOrderModal({ order, onClose, onSuccess }: EditOrderM
         totalPerDay: allItems.reduce((acc, item) => acc + (Number(item.pricePerDay) * item.qty), 0),
         grandTotal: newGrandTotal,
         discountAmount: discountAmount,
+        paymentStatus: order.paymentStatus, // Preserve original payment status
         // New payment transaction
         additionalPayment: (additionalPaymentStatus === 'DP' || additionalPaymentStatus === 'Lunas') ? {
           status: additionalPaymentStatus,

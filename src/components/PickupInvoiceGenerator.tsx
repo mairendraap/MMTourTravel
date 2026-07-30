@@ -295,46 +295,136 @@ const PickupInvoiceGenerator = forwardRef<PickupInvoiceRef, {}>((props, ref) => 
           </table>
         )}
 
-        <div style={{ marginTop: 'auto', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
-          
-          <div style={{ padding: '16px 24px', borderRadius: '8px', backgroundColor: data.paymentStatus === 'Lunas' ? '#dcfce7' : data.paymentStatus === 'DP' ? '#fef9c3' : data.paymentStatus === 'Booking' ? '#f3f4f6' : '#fee2e2', border: `1px solid ${data.paymentStatus === 'Lunas' ? '#86efac' : data.paymentStatus === 'DP' ? '#fde047' : data.paymentStatus === 'Booking' ? '#e5e7eb' : '#fca5a5'}` }}>
-            <p style={{ margin: 0, fontSize: '12px', color: '#4b5563', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Status Pembayaran</p>
-            <p style={{ margin: '4px 0 0 0', fontSize: '24px', fontWeight: '900', color: data.paymentStatus === 'Booking' ? '#4b5563' : data.paymentStatus === 'Lunas' ? '#16a34a' : data.paymentStatus === 'DP' ? '#d97706' : '#dc2626' }}>
-              {data.paymentStatus}
-            </p>
+        <div style={{ marginTop: 'auto' }}>
+          {/* RINCIAN PEMBAYARAN */}
+          <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '20px', marginBottom: '16px' }}>
+            <p style={{ margin: '0 0 12px 0', fontSize: '13px', fontWeight: '700', color: '#334155', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Rincian Pembayaran</p>
+            
+            {itemsParsed.length > 0 && addedItems.length > 0 ? (
+              <>
+                {/* Sewa Awal Section */}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', backgroundColor: '#ffffff', borderRadius: '8px', border: '1px solid #e5e7eb', marginBottom: '8px' }}>
+                  <div>
+                    <span style={{ fontSize: '13px', fontWeight: '600', color: '#374151' }}>Sewa Awal</span>
+                    <span style={{ 
+                      marginLeft: '8px', 
+                      fontSize: '10px', 
+                      fontWeight: '700', 
+                      padding: '2px 8px', 
+                      borderRadius: '9999px',
+                      backgroundColor: data.paymentStatus === 'Lunas' ? '#dcfce7' : data.paymentStatus === 'DP' ? '#fef9c3' : '#fee2e2',
+                      color: data.paymentStatus === 'Lunas' ? '#16a34a' : data.paymentStatus === 'DP' ? '#d97706' : '#dc2626',
+                    }}>
+                      {data.paymentStatus} ({data.paymentMethod || 'Cash'})
+                    </span>
+                  </div>
+                  <span style={{ fontSize: '13px', fontWeight: '700', color: '#1f2937' }}>Rp {originalSubtotal.toLocaleString('id-ID')}</span>
+                </div>
+
+                {/* Tambahan Sewa Section */}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', backgroundColor: '#f0f9ff', borderRadius: '8px', border: '1px dashed #bae6fd', marginBottom: '8px' }}>
+                  <div>
+                    <span style={{ fontSize: '13px', fontWeight: '600', color: '#0369a1' }}>Tambahan Sewa</span>
+                    {(() => {
+                      // Parse additionalPayment info from itemsJson if available
+                      const addedPaymentInfo = (() => {
+                        try {
+                          const items = JSON.parse(data.itemsJson || '[]');
+                          const added = items.filter((i: any) => i.isAdded);
+                          if (added.length > 0 && added[0].additionalPaymentStatus) {
+                            return { status: added[0].additionalPaymentStatus, method: added[0].additionalPaymentMethod || 'Cash' };
+                          }
+                        } catch {}
+                        return null;
+                      })();
+                      
+                      return addedPaymentInfo ? (
+                        <span style={{ 
+                          marginLeft: '8px', 
+                          fontSize: '10px', 
+                          fontWeight: '700', 
+                          padding: '2px 8px', 
+                          borderRadius: '9999px',
+                          backgroundColor: addedPaymentInfo.status === 'Lunas' ? '#dcfce7' : addedPaymentInfo.status === 'DP' ? '#fef9c3' : '#fee2e2',
+                          color: addedPaymentInfo.status === 'Lunas' ? '#16a34a' : addedPaymentInfo.status === 'DP' ? '#d97706' : '#dc2626',
+                        }}>
+                          {addedPaymentInfo.status} ({addedPaymentInfo.method})
+                        </span>
+                      ) : (
+                        <span style={{ marginLeft: '8px', fontSize: '10px', fontWeight: '700', padding: '2px 8px', borderRadius: '9999px', backgroundColor: '#f3f4f6', color: '#6b7280' }}>
+                          Belum Bayar
+                        </span>
+                      );
+                    })()}
+                  </div>
+                  <span style={{ fontSize: '13px', fontWeight: '700', color: '#0369a1' }}>Rp {addedTotalCalc.toLocaleString('id-ID')}</span>
+                </div>
+
+                {/* Subtotal + Diskon + Grand Total */}
+                <div style={{ borderTop: '1px solid #cbd5e1', paddingTop: '8px', marginTop: '4px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', color: '#4b5563', marginBottom: '4px' }}>
+                    <span>Total Keseluruhan</span>
+                    <span style={{ fontWeight: '600' }}>Rp {subTotal.toLocaleString('id-ID')}</span>
+                  </div>
+                  {discountAmount > 0 && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', color: '#059669', marginBottom: '4px' }}>
+                      <span>Diskon Merger</span>
+                      <span style={{ fontWeight: '600' }}>- Rp {discountAmount.toLocaleString('id-ID')}</span>
+                    </div>
+                  )}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px', color: '#111827', fontWeight: '700', borderTop: '1px solid #e2e8f0', paddingTop: '6px', marginTop: '4px' }}>
+                    <span>Grand Total</span>
+                    <span>Rp {newGrandTotal.toLocaleString('id-ID')}</span>
+                  </div>
+                  {originalPaid > 0 && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: '#d97706', marginTop: '4px' }}>
+                      <span>Sudah Dibayar (Sewa Awal)</span>
+                      <span style={{ fontWeight: '600' }}>- Rp {originalPaid.toLocaleString('id-ID')}</span>
+                    </div>
+                  )}
+                </div>
+              </>
+            ) : (
+              <>
+                {/* Normal order (no additions) */}
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', color: '#4b5563', marginBottom: '4px' }}>
+                  <span>Durasi Sewa</span>
+                  <span style={{ fontWeight: '600' }}>{globalDays} Hari</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', color: '#4b5563', marginBottom: '4px' }}>
+                  <span>Subtotal</span>
+                  <span style={{ fontWeight: '600' }}>Rp {(Number(data.total || 0) + discountAmount).toLocaleString('id-ID')}</span>
+                </div>
+                {discountAmount > 0 && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', color: '#059669', marginBottom: '4px' }}>
+                    <span>Diskon</span>
+                    <span style={{ fontWeight: '600' }}>- Rp {discountAmount.toLocaleString('id-ID')}</span>
+                  </div>
+                )}
+                {data.paymentStatus === 'DP' && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', color: '#d97706', marginBottom: '4px' }}>
+                    <span>DP Dibayar ({data.paymentMethod || 'Cash'})</span>
+                    <span style={{ fontWeight: '600' }}>- Rp {Number(data.dpNominal || 0).toLocaleString('id-ID')}</span>
+                  </div>
+                )}
+              </>
+            )}
           </div>
-          
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
-            <div style={{ marginBottom: '16px', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '8px', color: '#4b5563', fontSize: '14px' }}>
-              {itemsParsed.length > 0 ? (
-                <>
-                  <div>Subtotal Keseluruhan: <strong>Rp {subTotal.toLocaleString('id-ID')}</strong></div>
-                  {discountAmount > 0 && (
-                    <div style={{ color: '#059669' }}>Diskon Merger: <strong>- Rp {discountAmount.toLocaleString('id-ID')}</strong></div>
-                  )}
-                  <div style={{ color: '#d97706', borderBottom: '1px solid #e5e7eb', paddingBottom: '4px' }}>Sudah Dibayar Awal: <strong>- Rp {originalPaid.toLocaleString('id-ID')}</strong></div>
-                </>
-              ) : (
-                <>
-                  <div>Durasi Sewa: <strong>{globalDays} Hari</strong></div>
-                  <div>Subtotal: <strong>Rp {(Number(data.total || 0) + discountAmount).toLocaleString('id-ID')}</strong></div>
-                  {discountAmount > 0 && (
-                    <div style={{ color: '#059669' }}>Diskon: <strong>- Rp {discountAmount.toLocaleString('id-ID')}</strong></div>
-                  )}
-                  {data.paymentStatus === 'DP' && (
-                    <div style={{ color: '#d97706' }}>DP Dibayar: <strong>- Rp {Number(data.dpNominal || 0).toLocaleString('id-ID')}</strong></div>
-                  )}
-                </>
-              )}
+
+          {/* GRAND TOTAL / SISA TAGIHAN BOX */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ padding: '12px 20px', borderRadius: '8px', backgroundColor: data.paymentStatus === 'Lunas' ? '#dcfce7' : data.paymentStatus === 'DP' ? '#fef9c3' : data.paymentStatus === 'Booking' ? '#f3f4f6' : '#fee2e2', border: `1px solid ${data.paymentStatus === 'Lunas' ? '#86efac' : data.paymentStatus === 'DP' ? '#fde047' : data.paymentStatus === 'Booking' ? '#e5e7eb' : '#fca5a5'}` }}>
+              <p style={{ margin: 0, fontSize: '11px', color: '#4b5563', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Status Pembayaran Awal</p>
+              <p style={{ margin: '4px 0 0 0', fontSize: '20px', fontWeight: '900', color: data.paymentStatus === 'Booking' ? '#4b5563' : data.paymentStatus === 'Lunas' ? '#16a34a' : data.paymentStatus === 'DP' ? '#d97706' : '#dc2626' }}>
+                {data.paymentStatus}
+              </p>
             </div>
             
-            <div style={{ width: '300px', backgroundColor: '#f0f9ff', padding: '24px', borderRadius: '8px', border: '1px solid #e0f2fe' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                <span style={{ fontWeight: 'bold', color: '#374151' }}>
-                  {itemsParsed.length > 0 ? 'SISA TAGIHAN' : (data.paymentStatus === 'DP' ? 'SISA TAGIHAN' : 'GRAND TOTAL')}
-                </span>
-                <span style={{ fontSize: '24px', fontWeight: '900', color: '#0369a1' }}>Rp {sisaTagihan.toLocaleString('id-ID')}</span>
-              </div>
+            <div style={{ backgroundColor: '#f0f9ff', padding: '16px 24px', borderRadius: '8px', border: '1px solid #e0f2fe', textAlign: 'right' }}>
+              <p style={{ margin: 0, fontSize: '11px', fontWeight: '700', color: '#374151', textTransform: 'uppercase' }}>
+                {itemsParsed.length > 0 && addedItems.length > 0 ? 'SISA TAGIHAN TAMBAHAN' : (data.paymentStatus === 'DP' ? 'SISA TAGIHAN' : 'GRAND TOTAL')}
+              </p>
+              <p style={{ margin: '4px 0 0 0', fontSize: '24px', fontWeight: '900', color: '#0369a1' }}>Rp {sisaTagihan.toLocaleString('id-ID')}</p>
             </div>
           </div>
         </div>
