@@ -116,8 +116,8 @@ export async function GET() {
 
     // Sort recent activity (assuming appended to bottom means newest is last)
     recentActivity.reverse();
-    // Keep 50 latest activities so frontend has enough to filter active vs completed
-    const latestActivity = recentActivity.slice(0, 50);
+    // Return all recent activities so the QR scanner can find any order
+    const latestActivity = recentActivity;
 
     return NextResponse.json({
       success: true,
