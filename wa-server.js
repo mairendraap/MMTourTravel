@@ -73,19 +73,22 @@ const cleanLockFiles = (dir) => {
         const files = fs.readdirSync(dir);
         for (const file of files) {
             const fullPath = path.join(dir, file);
-            if (fs.statSync(fullPath).isDirectory()) {
-                cleanLockFiles(fullPath);
-            } else if (file === 'SingletonLock' || file === 'SingletonCookie' || file === 'SingletonSocket') {
-                try {
+            try {
+                if (file === 'SingletonLock' || file === 'SingletonCookie' || file === 'SingletonSocket') {
                     fs.unlinkSync(fullPath);
                     console.log(`WA-BOT: Deleted lock file: ${fullPath}`);
-                } catch (e) {
-                    console.error(`WA-BOT: Failed to delete lock file ${fullPath}:`, e.message);
+                    continue;
                 }
+                const stat = fs.lstatSync(fullPath);
+                if (stat.isDirectory()) {
+                    cleanLockFiles(fullPath);
+                }
+            } catch (e) {
+                // Ignore stat/unlink errors for individual files
             }
         }
     } catch (err) {
-        console.error('WA-BOT: Error cleaning lock files:', err.message);
+        console.error('WA-BOT: Error reading directory:', err.message);
     }
 };
 
