@@ -204,22 +204,39 @@ export default function FinancePage() {
       {selectedOrderId && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/50 backdrop-blur-sm animate-in fade-in duration-200">
           <div className="bg-white rounded-2xl w-full max-w-2xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200 flex flex-col max-h-[90vh]">
-            <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50/50 shrink-0">
-              <h2 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
-                <Info className="w-5 h-5 text-sky-600" />
-                Track Record: {selectedOrderId}
-              </h2>
-              <button onClick={() => setSelectedOrderId(null)} className="text-gray-400 hover:text-gray-600 p-1 rounded-md hover:bg-gray-100 transition-colors">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            
-            <div className="p-6 overflow-y-auto bg-gray-50/30">
-              <div className="relative border-l-2 border-sky-100 ml-4 space-y-8 pb-4">
-                {transactions
-                  .filter(t => t.orderId === selectedOrderId)
-                  .sort((a, b) => new Date(`${a.date} ${a.time}`).getTime() - new Date(`${b.date} ${b.time}`).getTime())
-                  .map((trx, idx) => (
+            {(() => {
+              const selectedTrx = transactions.filter(t => t.orderId === selectedOrderId);
+              const totalAmount = selectedTrx.reduce((sum, t) => sum + t.amount, 0);
+              const customerName = selectedTrx[0]?.customerName || '-';
+              
+              return (
+                <>
+                  <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50/50 shrink-0">
+                    <div className="flex items-center justify-between w-full">
+                      <div>
+                        <h2 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
+                          <Info className="w-5 h-5 text-sky-600 shrink-0" />
+                          Track Record: {selectedOrderId}
+                        </h2>
+                        <p className="text-sm text-gray-500 ml-7">{customerName}</p>
+                      </div>
+                      <div className="flex items-center gap-6 shrink-0 ml-4">
+                        <div className="hidden sm:block text-right">
+                          <p className="text-xs text-gray-500 font-medium">Total Transaksi</p>
+                          <p className="text-lg font-bold text-sky-600">Rp {totalAmount.toLocaleString('id-ID')}</p>
+                        </div>
+                        <button onClick={() => setSelectedOrderId(null)} className="text-gray-400 hover:text-gray-600 p-1 rounded-md hover:bg-gray-100 transition-colors self-start">
+                          <X className="w-5 h-5" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div className="p-6 overflow-y-auto bg-gray-50/30">
+                    <div className="relative border-l-2 border-sky-100 ml-4 space-y-8 pb-4">
+                      {selectedTrx
+                        .sort((a, b) => new Date(`${a.date} ${a.time}`).getTime() - new Date(`${b.date} ${b.time}`).getTime())
+                        .map((trx, idx) => (
                     <div key={idx} className="relative pl-6">
                       <div className="absolute w-4 h-4 bg-sky-500 rounded-full -left-[9px] top-1 border-4 border-white shadow-sm"></div>
                       <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex justify-between items-start">
@@ -244,8 +261,11 @@ export default function FinancePage() {
                       </div>
                     </div>
                   ))}
-              </div>
-            </div>
+                    </div>
+                  </div>
+                </>
+              );
+            })()}
           </div>
         </div>
       )}
