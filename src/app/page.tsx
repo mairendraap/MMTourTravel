@@ -33,9 +33,13 @@ export default function Home() {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const recentActivityRef = useRef(data.recentActivity);
+  useEffect(() => {
+    recentActivityRef.current = data.recentActivity;
+  }, [data.recentActivity]);
+
   const processQrText = (decodedText: string) => {
     playBeep();
-    html5QrcodeScanner.current?.clear().catch(console.error);
     setShowScanner(false);
     
     let targetId = decodedText;
@@ -47,7 +51,7 @@ export default function Home() {
     }
     
     if (targetId) {
-      const allOrders = data.recentActivity;
+      const allOrders = recentActivityRef.current;
       const order = allOrders.find((o: any) => o.id === targetId);
       
       if (order) {
@@ -76,45 +80,57 @@ export default function Home() {
   };
 
   useEffect(() => {
+    let html5QrCode: any = null;
+
     if (showScanner) {
       isScanning.current = false;
-      import('html5-qrcode').then(({ Html5QrcodeScanner }) => {
+      import('html5-qrcode').then(({ Html5Qrcode }) => {
         setTimeout(() => {
           // Check if it's running on HTTPS or localhost. If not, don't auto-start webcam.
           const isSecure = window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
           
           if (isSecure) {
-            html5QrcodeScanner.current = new Html5QrcodeScanner("reader", {
-              qrbox: { width: 250, height: 250 },
-              fps: 5,
-            }, false);
+            html5QrCode = new Html5Qrcode("reader");
 
             let scanReady = false;
             setTimeout(() => scanReady = true, 1500);
 
-            html5QrcodeScanner.current.render(
+            html5QrCode.start(
+              { facingMode: "environment" },
+              { fps: 5, qrbox: { width: 250, height: 250 } },
               (decodedText: string) => {
                 if (isScanning.current || !scanReady) return;
                 isScanning.current = true;
-                processQrText(decodedText);
+                
+                // Stop camera before processing
+                html5QrCode.stop().then(() => {
+                  html5QrCode.clear();
+                  processQrText(decodedText);
+                }).catch(() => {
+                  processQrText(decodedText);
+                });
               },
               (error: any) => {}
-            );
+            ).catch((err: any) => console.error("Camera start failed", err));
           }
         }, 100);
       }).catch(err => console.error("Error loading scanner:", err));
-    } else {
-      if (html5QrcodeScanner.current) {
-        html5QrcodeScanner.current.clear().catch(console.error);
-      }
     }
     
     return () => {
-      if (html5QrcodeScanner.current) {
-        html5QrcodeScanner.current.clear().catch(console.error);
+      if (html5QrCode) {
+        try {
+          if (html5QrCode.isScanning) {
+            html5QrCode.stop().then(() => html5QrCode.clear()).catch(console.error);
+          } else {
+            html5QrCode.clear();
+          }
+        } catch(e) {
+           // ignore
+        }
       }
     };
-  }, [showScanner, data.recentActivity]);
+  }, [showScanner]);
 
   const fetchDashboardData = async () => {
     setIsLoading(true);
