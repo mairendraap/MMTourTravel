@@ -29,7 +29,7 @@ export default function Navbar() {
   useEffect(() => {
     const fetchWaStatus = async () => {
       try {
-        const res = await fetch(`/api/wa/status`);
+        const res = await fetch(`/api/wa/status?t=${Date.now()}`);
         if (res.ok) {
           const data = await res.json();
           setWaStatus(data.status);
