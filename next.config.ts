@@ -12,6 +12,14 @@ const nextConfig: NextConfig = {
     cpus: 1,
     workerThreads: false,
   },
+  async rewrites() {
+    return [
+      {
+        source: '/uploads/:path*',
+        destination: '/api/uploads/:path*',
+      },
+    ];
+  },
 };
 
 export default nextConfig;
