@@ -51,7 +51,7 @@ export default function NewOrderPage() {
   const [manualGrandTotal, setManualGrandTotal] = useState<number | null>(null);
   
   const [isGenerating, setIsGenerating] = useState(false);
-  const [invoiceId, setInvoiceId] = useState(`INV-${Math.floor(Math.random()*10000)}`);
+  const [invoiceId, setInvoiceId] = useState<string>('RNT-' + Math.floor(Math.random() * 10000).toString().padStart(4, '0'));
   
   // Payment Proof States
   const [isPaymentMode, setIsPaymentMode] = useState(false);
@@ -337,7 +337,8 @@ export default function NewOrderPage() {
           photoCustomer: photoCustomer,
           paymentStatus: currentCustomerInfo.paymentStatus,
           photoProofUrl: proofUrl,
-          notes: currentCustomerInfo.notes
+          notes: currentCustomerInfo.notes,
+          orderId: invoiceId
         })
       });
       const data = await res.json();

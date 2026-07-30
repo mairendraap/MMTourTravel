@@ -38,7 +38,7 @@ export async function POST(request: Request) {
     const { 
       customerInfo, items, totalPerDay, startDate, endDate, 
       photoKtp, photoCustomer, paymentStatus, discountAmount = 0, voucherCode = '',
-      photoProofUrl = '', grandTotal, notes = ''
+      photoProofUrl = '', grandTotal, notes = '', orderId: frontendOrderId
     } = body;
 
     const SPREADSHEET_ID = '1fOiFNf62ujrr34y0uftMa-V69QvntSSh_lAtntUyTs4';
@@ -54,8 +54,8 @@ export async function POST(request: Request) {
 
     const sheets = google.sheets({ version: 'v4', auth });
     
-    // Generate IDs
-    const orderId = `RNT-${Math.floor(Math.random() * 10000).toString().padStart(4, '0')}`;
+    // Use frontend orderId if provided, otherwise generate one
+    const orderId = frontendOrderId || `RNT-${Math.floor(Math.random() * 10000).toString().padStart(4, '0')}`;
     
     // Upload photos to ImgBB if they exist
     let ktpLink = 'Tidak Ada';
