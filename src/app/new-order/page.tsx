@@ -719,8 +719,8 @@ export default function NewOrderPage() {
 
           <div className="mt-4 pt-4 border-t border-gray-200 space-y-3">
             <div className="flex gap-2">
-              <input type="text" value={voucherCode} onChange={(e) => setVoucherCode(e.target.value)} placeholder="Kode Voucher" className="flex-1 bg-white border border-gray-300 rounded-lg px-3 py-2 text-sm text-gray-900 focus:outline-none focus:border-sky-500 uppercase" />
-              <button onClick={applyVoucher} disabled={isVerifyingVoucher || !voucherCode} className="px-4 py-2 bg-gray-100 hover:bg-gray-200 border border-gray-300 text-gray-700 font-medium rounded-lg text-sm transition-colors disabled:opacity-50">Terapkan</button>
+              <input type="text" value={voucherCode} onChange={(e) => setVoucherCode(e.target.value)} placeholder="Kode Voucher" className="flex-1 min-w-0 bg-white border border-gray-300 rounded-lg px-3 py-2 text-sm text-gray-900 focus:outline-none focus:border-sky-500 uppercase" />
+              <button onClick={applyVoucher} disabled={isVerifyingVoucher || !voucherCode} className="shrink-0 whitespace-nowrap px-4 py-2 bg-gray-100 hover:bg-gray-200 border border-gray-300 text-gray-700 font-medium rounded-lg text-sm transition-colors disabled:opacity-50">Terapkan</button>
             </div>
             {appliedVoucher && (
               <div className="flex justify-between items-center text-green-600 text-sm bg-green-50 p-2 rounded-lg border border-green-100">
@@ -942,7 +942,7 @@ export default function NewOrderPage() {
       )}
 
       {/* Hidden Invoice Template for PDF Generation */}
-      <div ref={invoiceRef} style={{ position: 'absolute', top: '-9999px', left: '-9999px', width: '800px', backgroundColor: '#ffffff', color: '#191919', fontFamily: 'sans-serif', zIndex: -1 }}>
+      <div ref={invoiceRef} style={{ position: 'fixed', top: '-9999px', left: '-9999px', width: '800px', backgroundColor: '#ffffff', color: '#191919', fontFamily: 'sans-serif', zIndex: -1000, pointerEvents: 'none' }}>
         {/* PAGE 1: Order Details */}
         <div id="invoice-page-1" style={{ padding: '48px', minHeight: '1131px', display: 'flex', flexDirection: 'column', backgroundColor: '#ffffff', position: 'relative' }}>
 
