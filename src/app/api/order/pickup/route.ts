@@ -67,6 +67,11 @@ export async function POST(request: Request) {
       customerLink = await saveImageLocally(photoCustomer, `WAJAH_PICKUP_${orderId}.jpg`) || 'Gagal Upload';
     }
 
+    let proofLink = photoProofUrl || '';
+    if (photoProofUrl && photoProofUrl.startsWith('data:image')) {
+      proofLink = await saveImageLocally(photoProofUrl, `TRANSFER_PICKUP_${orderId}.jpg`) || 'Gagal Upload';
+    }
+
     // 1. Update Orders sheet
     const ordersRes = await sheets.spreadsheets.values.get({ spreadsheetId: SPREADSHEET_ID, range: 'Orders!A:U' });
     const ordersRows = ordersRes.data.values || [];
@@ -88,7 +93,7 @@ export async function POST(request: Request) {
     if (photoCustomer && photoCustomer.startsWith('data:image')) rowToUpdate[10] = customerLink;
     if (photoKtp && photoKtp.startsWith('data:image')) rowToUpdate[11] = ktpLink;
     if (paymentStatus) rowToUpdate[12] = paymentStatus;
-    if (photoProofUrl) rowToUpdate[17] = photoProofUrl;
+    if (proofLink) rowToUpdate[17] = proofLink;
     if (paymentStatus === 'Lunas') rowToUpdate[20] = paymentMethod;
 
     await sheets.spreadsheets.values.update({
