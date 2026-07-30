@@ -2,7 +2,7 @@
 
 import { useState, useRef, useCallback, useEffect } from 'react';
 import Webcam from 'react-webcam';
-import { Camera, Plus, Trash2, Image as ImageIcon, FileText, RefreshCcw, Send } from 'lucide-react';
+import { Camera, Plus, Trash2, Image as ImageIcon, FileText, RefreshCcw, Send, Search, X } from 'lucide-react';
 
 import { playBeep, playShutter, playSuccess } from '@/utils/sound';
 import Swal from 'sweetalert2';
@@ -58,15 +58,7 @@ export default function NewOrderPage() {
   const [photoTransfer, setPhotoTransfer] = useState<string | null>(null);
   const [isUploadingProof, setIsUploadingProof] = useState(false);
   
-  // Use ref to keep latest state for callbacks (like polling)
-  const orderStateRef = useRef({ items, photoKtp, photoCustomer, grandTotal, totalPerDay, discountAmount: 0, invoiceId, appliedVoucher, manualGrandTotal });
-  useEffect(() => {
-    let discount = 0;
-    const base = totalPerDay * Math.max(1, Math.ceil((new Date(customerInfo.endDate || Date.now()).getTime() - new Date(customerInfo.startDate || Date.now()).getTime()) / (1000 * 60 * 60 * 24)));
-    if (appliedVoucher) { discount = appliedVoucher.type === 'Persen' ? base * (appliedVoucher.value / 100) : appliedVoucher.value; }
-    orderStateRef.current = { items, photoKtp, photoCustomer, grandTotal, totalPerDay, discountAmount: discount, invoiceId, appliedVoucher, manualGrandTotal };
-  }, [items, photoKtp, photoCustomer, grandTotal, totalPerDay, invoiceId, appliedVoucher, customerInfo.startDate, customerInfo.endDate, manualGrandTotal]);
-  
+
   // Dynamic QRIS states
   const [qrisUrl, setQrisUrl] = useState<string | null>(null);
   const [qrisLoading, setQrisLoading] = useState(false);
@@ -199,6 +191,15 @@ export default function NewOrderPage() {
   }
   const calculatedGrandTotal = Math.max(0, baseTotal - discountAmount);
   const grandTotal = manualGrandTotal !== null ? manualGrandTotal : calculatedGrandTotal;
+
+  // Use ref to keep latest state for callbacks (like polling)
+  const orderStateRef = useRef({ items, photoKtp, photoCustomer, grandTotal, totalPerDay, discountAmount: 0, invoiceId, appliedVoucher, manualGrandTotal });
+  useEffect(() => {
+    let discount = 0;
+    const base = totalPerDay * Math.max(1, Math.ceil((new Date(customerInfo.endDate || Date.now()).getTime() - new Date(customerInfo.startDate || Date.now()).getTime()) / (1000 * 60 * 60 * 24)));
+    if (appliedVoucher) { discount = appliedVoucher.type === 'Persen' ? base * (appliedVoucher.value / 100) : appliedVoucher.value; }
+    orderStateRef.current = { items, photoKtp, photoCustomer, grandTotal, totalPerDay, discountAmount: discount, invoiceId, appliedVoucher, manualGrandTotal };
+  }, [items, photoKtp, photoCustomer, grandTotal, totalPerDay, invoiceId, appliedVoucher, customerInfo.startDate, customerInfo.endDate, manualGrandTotal]);
 
   const applyVoucher = async () => {
     if (!voucherCode.trim()) return;
