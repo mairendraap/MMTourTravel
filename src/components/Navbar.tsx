@@ -166,21 +166,18 @@ export default function Navbar() {
             <div className="flex items-center gap-2">
               <button 
                 onClick={() => setShowWaModal(true)}
-                className={`px-3 py-1.5 rounded-lg font-medium transition-colors shadow-sm flex items-center justify-center gap-2 border text-sm ${
-                  waStatus === 'CONNECTED' ? 'bg-green-50 text-green-700 border-green-200 hover:bg-green-100' :
-                  waStatus === 'QR' ? 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100' :
-                  'bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100'
+                className={`p-2 rounded-lg font-medium transition-colors shadow-sm flex items-center justify-center gap-1 border ${
+                  waStatus === 'CONNECTED' ? 'bg-green-500 text-white border-green-600 hover:bg-green-600' :
+                  waStatus === 'QR' ? 'bg-amber-500 text-white border-amber-600 hover:bg-amber-600' :
+                  'bg-gray-100 text-gray-400 border-gray-200 hover:bg-gray-200'
                 }`}
                 title={waStatus === 'CONNECTED' ? 'WA Terhubung' : waStatus === 'QR' ? 'Scan WA' : 'WA Offline'}
               >
-                <MessageCircle className="w-4 h-4" />
-                <span className="hidden md:inline">
-                  {waStatus === 'CONNECTED' ? 'WA Aktif' : waStatus === 'QR' ? 'Scan WA' : 'WA Offline'}
-                </span>
+                <MessageCircle className="w-5 h-5" />
                 {waStatus === 'QR' && (
-                  <span className="relative flex h-2 w-2 ml-1">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
+                  <span className="relative flex h-2 w-2 -ml-1 -mt-3">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-white"></span>
                   </span>
                 )}
               </button>
@@ -188,13 +185,12 @@ export default function Navbar() {
               {/* Sync Device Button */}
               <button 
                 onClick={openSyncModal}
-                className={`px-3 py-1.5 rounded-lg font-medium transition-colors shadow-sm flex items-center justify-center gap-2 border text-sm ${
-                  syncSession ? 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100' : 'bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100'
+                className={`p-2 rounded-lg font-medium transition-colors shadow-sm flex items-center justify-center border ${
+                  syncSession ? 'bg-blue-500 text-white border-blue-600 hover:bg-blue-600' : 'bg-gray-100 text-gray-400 border-gray-200 hover:bg-gray-200'
                 }`}
                 title="Hubungkan HP"
               >
-                <Smartphone className="w-4 h-4" />
-                <span className="hidden md:inline">{syncSession ? 'HP Terhubung' : 'Hubungkan HP'}</span>
+                <Smartphone className="w-5 h-5" />
               </button>
             </div>
 
