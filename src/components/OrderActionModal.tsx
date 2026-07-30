@@ -533,10 +533,18 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
       if (formattedPhone.startsWith('0')) formattedPhone = '62' + formattedPhone.substring(1);
       
       const totalAmount = Number(selectedOrder.total);
-      const dpPaid = selectedOrder.paymentStatus === 'DP' && checkoutMode !== 'pickup' ? Number(selectedOrder.dpNominal || 0) : 0;
-      let nominal = selectedOrder.paymentStatus === 'Lunas' ? 0 : Math.max(0, totalAmount - dpPaid);
-      if (checkoutMode === 'pickup' && pickupPaymentStatus === 'DP') {
-         nominal = Number(dpInputAmount || 0);
+      let nominal = 0;
+      if (selectedOrder.paymentStatus === 'Lunas') {
+        nominal = 0;
+      } else if (checkoutMode === 'pickup' && pickupPaymentStatus === 'DP') {
+        // During pickup with DP, use the manually entered DP amount
+        nominal = Number(dpInputAmount || 0);
+      } else if (selectedOrder.paymentStatus === 'DP') {
+        // For existing DP orders, show the DP nominal (what customer needs to pay)
+        nominal = Number(selectedOrder.dpNominal || 0);
+      } else {
+        // Belum Lunas / Booking - show full amount
+        nominal = Math.max(0, totalAmount);
       }
       
       const message = `Halo *${selectedOrder.customer}*, berikut rincian tagihan pesanan Anda (Order: *${selectedOrder.id}*).\n\nSilakan lakukan transfer sebesar *Rp ${nominal.toLocaleString('id-ID')}* ke:\n🏦 *BCA 1801390523*\n👤 a.n. *Ananda Aldiansyah*\n\nMohon kirimkan bukti transfer/pembayaran jika sudah selesai. Terima kasih!`;
