@@ -239,7 +239,7 @@ export default function NewOrderPage() {
       let formattedPhone = (customerInfo.phone || '').trim().replace(/\D/g, '');
       if (formattedPhone.startsWith('0')) formattedPhone = '62' + formattedPhone.substring(1);
         
-        const nominal = customerInfo.paymentStatus === 'DP' ? Number(customerInfo.dpNominal) : Math.max(0, grandTotal);
+        const nominal = (customerInfo.paymentStatus === 'DP' || customerInfo.paymentStatus === 'Booking') ? Number(customerInfo.dpNominal || 0) : Math.max(0, grandTotal);
         
         const message = `Halo *${customerInfo.name}*, berikut rincian tagihan pesanan alat Anda.\n\nSilakan lakukan transfer sebesar *Rp ${nominal.toLocaleString('id-ID')}* ke:\n🏦 *BCA 1801390523*\n👤 a.n. *Ananda Aldiansyah*\n\nMohon kirimkan bukti transfer/pembayaran jika sudah selesai. Terima kasih!`;
         
