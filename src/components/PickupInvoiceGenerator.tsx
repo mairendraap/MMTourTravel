@@ -140,8 +140,6 @@ const PickupInvoiceGenerator = forwardRef<PickupInvoiceRef, {}>((props, ref) => 
   
   const addedItems = itemsParsed.length > 0 ? itemsParsed.filter((i:any) => i.isAdded) : [];
 
-  const addedItems = itemsParsed.length > 0 ? itemsParsed.filter((i:any) => i.isAdded) : [];
-
   const getProxiedUrl = (url: string | null | undefined) => {
     if (!url) return undefined;
     if (url.startsWith('data:')) return url;
