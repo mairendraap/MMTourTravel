@@ -28,7 +28,8 @@ export async function POST(request: Request) {
       paymentMethod,
       customerName,
       photoProofUrl,
-      dpNominal
+      dpNominal,
+      signatureUrl
     } = await request.json();
     if (!orderId) {
       return NextResponse.json({ success: false, error: 'orderId diperlukan' }, { status: 400 });
@@ -88,17 +89,18 @@ export async function POST(request: Request) {
     
     const orderRowIndex = matchingIndices[matchingIndices.length - 1]; // Use the last (most recent) row as primary
     const rowToUpdate = [...ordersRows[orderRowIndex]];
-    while(rowToUpdate.length < 21) rowToUpdate.push(''); // Ensure length up to index 20 (Column U)
+    while(rowToUpdate.length < 23) rowToUpdate.push(''); // Ensure length up to index 22 (Column W)
     rowToUpdate[8] = 'Sedang Disewa';
     if (photoCustomer && photoCustomer.startsWith('data:image')) rowToUpdate[10] = customerLink;
     if (photoKtp && photoKtp.startsWith('data:image')) rowToUpdate[11] = ktpLink;
     if (paymentStatus) rowToUpdate[12] = paymentStatus;
     if (proofLink) rowToUpdate[17] = proofLink;
     if (paymentStatus === 'Lunas') rowToUpdate[20] = paymentMethod;
+    if (signatureUrl) rowToUpdate[22] = signatureUrl;
 
     // Update ALL matching rows (handles duplicates)
     const batchData = matchingIndices.map(idx => ({
-      range: `Orders!A${idx + 1}:U${idx + 1}`,
+      range: `Orders!A${idx + 1}:W${idx + 1}`,
       values: [rowToUpdate]
     }));
 

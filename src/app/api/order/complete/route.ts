@@ -4,7 +4,7 @@ import path from 'path';
 
 export async function POST(request: Request) {
   try {
-    let { orderId, transType, paymentMethod, nominalPaid, customerName, photoProofUrl, isUnpaidReturn, updatedPaymentStatus } = await request.json();
+    let { orderId, transType, paymentMethod, nominalPaid, customerName, photoProofUrl, isUnpaidReturn, updatedPaymentStatus, signatureUrl } = await request.json();
     if (!orderId) {
       return NextResponse.json({ success: false, error: 'Order ID is required' }, { status: 400 });
     }
@@ -106,8 +106,12 @@ export async function POST(request: Request) {
       data.push({ range: `Orders!U${orderRowNumber}`, values: [[paymentMethod]] }); // Column U is Pelunasan Method
     }
 
-    if (photoProofUrl && photoProofUrl.startsWith('/uploads')) {
+    if (photoProofUrl) {
       data.push({ range: `Orders!R${orderRowNumber}`, values: [[photoProofUrl]] }); // Column R is transfer proof
+    }
+
+    if (signatureUrl) {
+      data.push({ range: `Orders!W${orderRowNumber}`, values: [[signatureUrl]] }); // Column W is Signature
     }
 
     await sheets.spreadsheets.values.batchUpdate({
