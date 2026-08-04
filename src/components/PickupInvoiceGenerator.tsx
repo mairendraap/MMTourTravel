@@ -24,6 +24,7 @@ export type PickupInvoiceData = {
   gender?: string;
   transferUrl?: string | null;
   institution?: string;
+  signatureUrl?: string | null;
 };
 
 export interface PickupInvoiceRef {
@@ -53,30 +54,32 @@ const PickupInvoiceGenerator = forwardRef<PickupInvoiceRef, {}>((props, ref) => 
         const imgData3 = page3 ? await toJpeg(page3, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8 }) : null;
         const imgData4 = page4 ? await toJpeg(page4, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8 }) : null;
         
-        const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+        // Create a temporary jsPDF instance to access getImageProperties safely
+        const tempPdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
         
-        const imgProps1 = pdf.getImageProperties(imgData1);
-        const pdfWidth = pdf.internal.pageSize.getWidth();
+        const imgProps1 = tempPdf.getImageProperties(imgData1);
+        const pdfWidth = 210; // A4 width in mm
         const pdfHeight1 = (imgProps1.height * pdfWidth) / imgProps1.width;
+        
+        const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: [pdfWidth, Math.max(297, pdfHeight1)] });
         pdf.addImage(imgData1, 'JPEG', 0, 0, pdfWidth, pdfHeight1);
         
-        pdf.addPage();
-        
-        const imgProps2 = pdf.getImageProperties(imgData2);
+        const imgProps2 = tempPdf.getImageProperties(imgData2);
         const pdfHeight2 = (imgProps2.height * pdfWidth) / imgProps2.width;
+        pdf.addPage([pdfWidth, Math.max(297, pdfHeight2)]);
         pdf.addImage(imgData2, 'JPEG', 0, 0, pdfWidth, pdfHeight2);
         
         if (imgData3) {
-          pdf.addPage();
-          const imgProps3 = pdf.getImageProperties(imgData3);
+          const imgProps3 = tempPdf.getImageProperties(imgData3);
           const pdfHeight3 = (imgProps3.height * pdfWidth) / imgProps3.width;
+          pdf.addPage([pdfWidth, Math.max(297, pdfHeight3)]);
           pdf.addImage(imgData3, 'JPEG', 0, 0, pdfWidth, pdfHeight3);
         }
 
         if (imgData4) {
-          pdf.addPage();
-          const imgProps4 = pdf.getImageProperties(imgData4);
+          const imgProps4 = tempPdf.getImageProperties(imgData4);
           const pdfHeight4 = (imgProps4.height * pdfWidth) / imgProps4.width;
+          pdf.addPage([pdfWidth, Math.max(297, pdfHeight4)]);
           pdf.addImage(imgData4, 'JPEG', 0, 0, pdfWidth, pdfHeight4);
         }
         
@@ -161,10 +164,28 @@ const PickupInvoiceGenerator = forwardRef<PickupInvoiceRef, {}>((props, ref) => 
   const discountAmount = Number(data.discountAmount || 0);
   const newGrandTotal = Math.max(0, subTotal - discountAmount);
 
-  let originalPaid = data.paymentStatus === 'Lunas' ? (originalSubtotal - discountAmount) : (data.paymentStatus === 'DP' ? Number(data.dpNominal || 0) : 0);
-  if (originalPaid < 0) originalPaid = 0;
+  // Calculate how much has already been paid
+  let originalPaid = 0;
+  if (data.paymentStatus === 'Lunas') {
+    originalPaid = itemsParsed.length > 0 ? Math.max(0, originalSubtotal - discountAmount) : Number(data.total || 0);
+  } else if (Number(data.dpNominal || 0) > 0) {
+    // Covers both 'DP' and 'Booking' with DP payment
+    originalPaid = Number(data.dpNominal);
+  }
+  let additionalPaid = 0;
+  if (itemsParsed.length > 0) {
+    addedItems.forEach((item: any) => {
+      if (item.additionalPaymentStatus === 'Lunas') {
+        const isOneTimeFee = item.isCustom && item.isOneTimeFee;
+        const days = isOneTimeFee ? 1 : calculateDays(item.startDate, item.endDate);
+        additionalPaid += Number(item.pricePerDay || 0) * item.qty * days;
+      } else if (item.additionalPaymentStatus === 'DP') {
+        additionalPaid += Number(item.additionalDpNominal || 0);
+      }
+    });
+  }
   
-  const sisaTagihan = itemsParsed.length > 0 ? Math.max(0, newGrandTotal - originalPaid) : Math.max(0, Number(data.total || 0) - Number(data.dpNominal || 0));
+  const sisaTagihan = itemsParsed.length > 0 ? Math.max(0, newGrandTotal - originalPaid - additionalPaid) : Math.max(0, Number(data.total || 0) - originalPaid);
 
   return (
     <div ref={invoiceRef} style={{ position: 'absolute', top: '-9999px', left: '-9999px', width: '800px', backgroundColor: '#ffffff', color: '#191919', fontFamily: 'sans-serif', zIndex: -1 }}>
@@ -185,7 +206,12 @@ const PickupInvoiceGenerator = forwardRef<PickupInvoiceRef, {}>((props, ref) => 
             </div>
           </div>
           <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
-            <h2 style={{ fontSize: '30px', fontWeight: 'bold', color: '#191919', margin: 0 }}>INVOICE (UPDATE)</h2>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <h2 style={{ fontSize: '30px', fontWeight: 'bold', color: '#191919', margin: 0 }}>INVOICE (UPDATE)</h2>
+              {data.paymentStatus === 'Lunas' && (
+                <span style={{ backgroundColor: '#22c55e', color: '#ffffff', padding: '2px 6px', borderRadius: '4px', fontSize: '14px', fontWeight: '600' }}>LUNAS</span>
+              )}
+            </div>
             <p style={{ color: '#666666', fontWeight: '500', margin: 0 }}>{data.id}</p>
             <p style={{ color: '#666666', marginTop: '8px', margin: 0 }}>Tanggal Ambil: {data.startDate ? data.startDate.replace('T', ' ') : '-'}</p>
           </div>
@@ -196,7 +222,7 @@ const PickupInvoiceGenerator = forwardRef<PickupInvoiceRef, {}>((props, ref) => 
             <h3 style={{ color: '#075985', fontWeight: 'bold', marginBottom: '8px', textTransform: 'uppercase', fontSize: '14px', letterSpacing: '0.05em', margin: 0 }}>Ditagihkan Kepada:</h3>
             <p style={{ fontSize: '20px', fontWeight: 'bold', color: '#191919', margin: '8px 0' }}>{data.customer || 'Nama Pelanggan'}</p>
             <p style={{ color: '#4b5563', margin: '4px 0', fontSize: '14px', fontWeight: '500' }}>{data.phone || 'Nomor HP'}</p>
-            <p style={{ color: '#4b5563', margin: '4px 0' }}>{data.address || 'Alamat Pelanggan'}</p>
+            <p style={{ color: '#6b7280', margin: '4px 0', fontSize: '13px', wordWrap: 'break-word', wordBreak: 'break-all' }}>{data.address || 'Alamat Pelanggan'}</p>
           </div>
           
           <div style={{ border: '1px solid #e5e7eb', padding: '12px', borderRadius: '12px', backgroundColor: '#ffffff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)' }}>
@@ -305,18 +331,7 @@ const PickupInvoiceGenerator = forwardRef<PickupInvoiceRef, {}>((props, ref) => 
                 {/* Sewa Awal Section */}
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', backgroundColor: '#ffffff', borderRadius: '8px', border: '1px solid #e5e7eb', marginBottom: '8px' }}>
                   <div>
-                    <span style={{ fontSize: '13px', fontWeight: '600', color: '#374151' }}>Sewa Awal</span>
-                    <span style={{ 
-                      marginLeft: '8px', 
-                      fontSize: '10px', 
-                      fontWeight: '700', 
-                      padding: '2px 8px', 
-                      borderRadius: '9999px',
-                      backgroundColor: data.paymentStatus === 'Lunas' ? '#dcfce7' : data.paymentStatus === 'DP' ? '#fef9c3' : '#fee2e2',
-                      color: data.paymentStatus === 'Lunas' ? '#16a34a' : data.paymentStatus === 'DP' ? '#d97706' : '#dc2626',
-                    }}>
-                      {data.paymentStatus} ({data.paymentMethod || 'Cash'})
-                    </span>
+                    <span style={{ fontSize: '13px', fontWeight: '600', color: '#374151' }}>Total Sewa Awal</span>
                   </div>
                   <span style={{ fontSize: '13px', fontWeight: '700', color: '#1f2937' }}>Rp {originalSubtotal.toLocaleString('id-ID')}</span>
                 </div>
@@ -324,38 +339,7 @@ const PickupInvoiceGenerator = forwardRef<PickupInvoiceRef, {}>((props, ref) => 
                 {/* Tambahan Sewa Section */}
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', backgroundColor: '#f0f9ff', borderRadius: '8px', border: '1px dashed #bae6fd', marginBottom: '8px' }}>
                   <div>
-                    <span style={{ fontSize: '13px', fontWeight: '600', color: '#0369a1' }}>Tambahan Sewa</span>
-                    {(() => {
-                      // Parse additionalPayment info from itemsJson if available
-                      const addedPaymentInfo = (() => {
-                        try {
-                          const items = JSON.parse(data.itemsJson || '[]');
-                          const added = items.filter((i: any) => i.isAdded);
-                          if (added.length > 0 && added[0].additionalPaymentStatus) {
-                            return { status: added[0].additionalPaymentStatus, method: added[0].additionalPaymentMethod || 'Cash' };
-                          }
-                        } catch {}
-                        return null;
-                      })();
-                      
-                      return addedPaymentInfo ? (
-                        <span style={{ 
-                          marginLeft: '8px', 
-                          fontSize: '10px', 
-                          fontWeight: '700', 
-                          padding: '2px 8px', 
-                          borderRadius: '9999px',
-                          backgroundColor: addedPaymentInfo.status === 'Lunas' ? '#dcfce7' : addedPaymentInfo.status === 'DP' ? '#fef9c3' : '#fee2e2',
-                          color: addedPaymentInfo.status === 'Lunas' ? '#16a34a' : addedPaymentInfo.status === 'DP' ? '#d97706' : '#dc2626',
-                        }}>
-                          {addedPaymentInfo.status} ({addedPaymentInfo.method})
-                        </span>
-                      ) : (
-                        <span style={{ marginLeft: '8px', fontSize: '10px', fontWeight: '700', padding: '2px 8px', borderRadius: '9999px', backgroundColor: '#f3f4f6', color: '#6b7280' }}>
-                          Belum Bayar
-                        </span>
-                      );
-                    })()}
+                    <span style={{ fontSize: '13px', fontWeight: '600', color: '#0369a1' }}>Total Sewa Tambahan</span>
                   </div>
                   <span style={{ fontSize: '13px', fontWeight: '700', color: '#0369a1' }}>Rp {addedTotalCalc.toLocaleString('id-ID')}</span>
                 </div>
@@ -380,6 +364,12 @@ const PickupInvoiceGenerator = forwardRef<PickupInvoiceRef, {}>((props, ref) => 
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: '#d97706', marginTop: '4px' }}>
                       <span>Sudah Dibayar (Sewa Awal)</span>
                       <span style={{ fontWeight: '600' }}>- Rp {originalPaid.toLocaleString('id-ID')}</span>
+                    </div>
+                  )}
+                  {additionalPaid > 0 && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: '#d97706', marginTop: '4px' }}>
+                      <span>Sudah Dibayar (Tambahan)</span>
+                      <span style={{ fontWeight: '600' }}>- Rp {additionalPaid.toLocaleString('id-ID')}</span>
                     </div>
                   )}
                 </div>
@@ -414,7 +404,7 @@ const PickupInvoiceGenerator = forwardRef<PickupInvoiceRef, {}>((props, ref) => 
           {/* GRAND TOTAL / SISA TAGIHAN BOX */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div style={{ padding: '12px 20px', borderRadius: '8px', backgroundColor: data.paymentStatus === 'Lunas' ? '#dcfce7' : data.paymentStatus === 'DP' ? '#fef9c3' : data.paymentStatus === 'Booking' ? '#f3f4f6' : '#fee2e2', border: `1px solid ${data.paymentStatus === 'Lunas' ? '#86efac' : data.paymentStatus === 'DP' ? '#fde047' : data.paymentStatus === 'Booking' ? '#e5e7eb' : '#fca5a5'}` }}>
-              <p style={{ margin: 0, fontSize: '11px', color: '#4b5563', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Status Pembayaran Awal</p>
+              <p style={{ margin: 0, fontSize: '11px', color: '#4b5563', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Status Pembayaran</p>
               <p style={{ margin: '4px 0 0 0', fontSize: '20px', fontWeight: '900', color: data.paymentStatus === 'Booking' ? '#4b5563' : data.paymentStatus === 'Lunas' ? '#16a34a' : data.paymentStatus === 'DP' ? '#d97706' : '#dc2626' }}>
                 {data.paymentStatus}
               </p>
@@ -422,9 +412,9 @@ const PickupInvoiceGenerator = forwardRef<PickupInvoiceRef, {}>((props, ref) => 
             
             <div style={{ backgroundColor: '#f0f9ff', padding: '16px 24px', borderRadius: '8px', border: '1px solid #e0f2fe', textAlign: 'right' }}>
               <p style={{ margin: 0, fontSize: '11px', fontWeight: '700', color: '#374151', textTransform: 'uppercase' }}>
-                {itemsParsed.length > 0 && addedItems.length > 0 ? 'SISA TAGIHAN TAMBAHAN' : (data.paymentStatus === 'DP' ? 'SISA TAGIHAN' : 'GRAND TOTAL')}
+                {data.paymentStatus === 'Lunas' ? 'GRAND TOTAL' : (itemsParsed.length > 0 && addedItems.length > 0 ? 'SISA TAGIHAN TAMBAHAN' : (data.paymentStatus === 'DP' ? 'SISA TAGIHAN' : 'GRAND TOTAL'))}
               </p>
-              <p style={{ margin: '4px 0 0 0', fontSize: '24px', fontWeight: '900', color: '#0369a1' }}>Rp {sisaTagihan.toLocaleString('id-ID')}</p>
+              <p style={{ margin: '4px 0 0 0', fontSize: '24px', fontWeight: '900', color: '#0369a1' }}>Rp {(data.paymentStatus === 'Lunas' ? newGrandTotal : sisaTagihan).toLocaleString('id-ID')}</p>
             </div>
           </div>
         </div>
@@ -527,6 +517,12 @@ const PickupInvoiceGenerator = forwardRef<PickupInvoiceRef, {}>((props, ref) => 
                 <img src={data.photoCustomer} alt="Wajah" style={{ width: '256px', height: 'auto', borderRadius: '12px', border: '1px solid #e5e7eb', marginTop: '16px' }} crossOrigin="anonymous" />
               </div>
             )}
+            {data.signatureUrl && (
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                <p style={{ fontWeight: 'bold', color: '#374151', marginBottom: '16px', backgroundColor: '#f3f4f6', padding: '8px 24px', borderRadius: '9999px', margin: 0, paddingBottom: '8px' }}>Tanda Tangan</p>
+                <img src={data.signatureUrl} alt="Tanda Tangan" style={{ width: '256px', height: 'auto', borderRadius: '12px', border: '1px solid #e5e7eb', marginTop: '16px', backgroundColor: '#ffffff' }} crossOrigin="anonymous" />
+              </div>
+            )}
           </div>
 
           <div style={{ backgroundColor: '#f0f9ff', borderRadius: '16px', padding: '32px', border: '1px solid #e0f2fe', flex: 1 }}>
@@ -550,7 +546,7 @@ const PickupInvoiceGenerator = forwardRef<PickupInvoiceRef, {}>((props, ref) => 
               </div>
               <div style={{ gridColumn: 'span 2' }}>
                 <p style={{ color: '#0284c7', fontWeight: '600', fontSize: '14px', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '4px', margin: 0 }}>Alamat</p>
-                <p style={{ fontWeight: 'bold', color: '#111827', borderBottom: '1px solid #e5e7eb', paddingBottom: '8px', margin: 0, marginTop: '4px', minHeight: '48px' }}>{data.address || '-'}</p>
+                <p style={{ fontWeight: 'bold', color: '#111827', borderBottom: '1px solid #e5e7eb', paddingBottom: '8px', margin: 0, marginTop: '4px', minHeight: '48px', wordWrap: 'break-word', wordBreak: 'break-all' }}>{data.address || '-'}</p>
               </div>
             </div>
           </div>

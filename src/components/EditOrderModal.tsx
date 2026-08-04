@@ -106,21 +106,11 @@ export default function EditOrderModal({ order, onClose, onSuccess }: EditOrderM
 
   const subTotal = originalTotal + addedTotal;
   
-  // Calculate discount logic: keep percentage or nominal
-  let discountAmount = 0;
-  if (order.voucherCode) {
-    if (Number(order.discountAmount) > 0 && originalTotal > 0) {
-      const percentage = Number(order.discountAmount) / originalTotal;
-      if (percentage > 0 && percentage <= 1) { 
-        discountAmount = subTotal * percentage;
-      } else { 
-        discountAmount = Number(order.discountAmount);
-      }
-    }
-  }
+  // Calculate discount: always use the original fixed discount nominal, subtracted from combined grand total
+  const discountAmount = Number(order.discountAmount || 0);
   const newGrandTotal = Math.max(0, subTotal - discountAmount);
 
-  const alreadyPaid = (order.paymentStatus === 'Lunas' ? (originalTotal - Number(order.discountAmount)) : (order.paymentStatus === 'DP' ? Number(order.dpNominal) : 0));
+  const alreadyPaid = (order.paymentStatus === 'Lunas' ? (originalTotal - Number(order.discountAmount || 0)) : Number(order.dpNominal || 0));
   
   const sisaTagihan = Math.max(0, newGrandTotal - alreadyPaid);
 
@@ -210,6 +200,7 @@ export default function EditOrderModal({ order, onClose, onSuccess }: EditOrderM
           ...item,
           additionalPaymentStatus: additionalPaymentStatus,
           additionalPaymentMethod: additionalPaymentMethod,
+          additionalDpNominal: additionalPaymentStatus === 'DP' ? additionalDpNominal : 0
         }))
       ];
       

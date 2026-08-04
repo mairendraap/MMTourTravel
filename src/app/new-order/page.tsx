@@ -2,7 +2,7 @@
 
 import { useState, useRef, useCallback, useEffect } from 'react';
 import Webcam from 'react-webcam';
-import { Camera, Plus, Trash2, Image as ImageIcon, FileText, RefreshCcw, Send, Search, X } from 'lucide-react';
+import { Camera, Plus, Trash2, Image as ImageIcon, FileText, RefreshCcw, Send, Search, X, PenTool } from 'lucide-react';
 
 import { playBeep, playShutter, playSuccess } from '@/utils/sound';
 import Swal from 'sweetalert2';
@@ -105,12 +105,51 @@ export default function NewOrderPage() {
   const [manualGrandTotal, setManualGrandTotal] = useState<number | null>(null);
   
   const [isGenerating, setIsGenerating] = useState(false);
-  const [invoiceId, setInvoiceId] = useState<string>('RNT-' + Math.floor(Math.random() * 10000).toString().padStart(4, '0'));
+  const [invoiceId, setInvoiceId] = useState<string>(() => {
+    const now = new Date();
+    const yy = String(now.getFullYear()).slice(2);
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const unique = Math.floor(Date.now() / 1000).toString().slice(-4);
+    const rand = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
+    return `RNT-${unique}${rand}-${yy}${mm}`;
+  });
   
   // Payment Proof States
   const [isPaymentMode, setIsPaymentMode] = useState(false);
   const [photoTransfer, setPhotoTransfer] = useState<string | null>(null);
   const [isUploadingProof, setIsUploadingProof] = useState(false);
+  
+  // Signature States
+  const [signatureUrl, setSignatureUrl] = useState<string | null>(null);
+  const [signatureSessionId, setSignatureSessionId] = useState<string | null>(null);
+  const [isWaitingSignature, setIsWaitingSignature] = useState(false);
+  
+  // Signature Polling Effect
+  useEffect(() => {
+    let interval: NodeJS.Timeout;
+    if (isWaitingSignature && signatureSessionId) {
+      interval = setInterval(async () => {
+        try {
+          const res = await fetch(`/api/signature/status?sessionId=${signatureSessionId}`);
+          const data = await res.json();
+          if (data.success && data.session?.status === 'completed' && data.session?.signatureUrl) {
+            setSignatureUrl(data.session.signatureUrl);
+            setIsWaitingSignature(false);
+            const Swal = (await import('sweetalert2')).default;
+            Swal.fire({
+              toast: true,
+              position: 'top-end',
+              icon: 'success',
+              title: 'Tanda Tangan Diterima!',
+              showConfirmButton: false,
+              timer: 3000
+            });
+          }
+        } catch (err) {}
+      }, 2000);
+    }
+    return () => clearInterval(interval);
+  }, [isWaitingSignature, signatureSessionId]);
   
 
   // Dynamic QRIS states
@@ -334,13 +373,24 @@ export default function NewOrderPage() {
     }
   }, [customerInfo.paymentMethod]);
 
-  // Generate QRIS when payment method changes to QRIS
+  // Generate QRIS only when payment modal is open (isPaymentMode=true)
   useEffect(() => {
-    if (customerInfo.paymentMethod === 'QRIS' && !qrisUrl && (customerInfo.paymentStatus === 'Lunas' || customerInfo.paymentStatus === 'DP')) {
-      const nominal = customerInfo.paymentStatus === 'DP' ? Number(customerInfo.dpNominal) : grandTotal;
+    if (!isPaymentMode) return;
+    if (customerInfo.paymentMethod !== 'QRIS') return;
+    if (qrisUrl) return; // already have a QR code
+
+    const needsPayment = customerInfo.paymentStatus === 'Lunas' || customerInfo.paymentStatus === 'DP' || (customerInfo.paymentStatus === 'Booking' && Number(customerInfo.dpNominal) > 0);
+    if (!needsPayment) return;
+
+    const nominal = (customerInfo.paymentStatus === 'DP' || customerInfo.paymentStatus === 'Booking') ? Number(customerInfo.dpNominal) : grandTotal;
+    if (nominal <= 0) return;
+
+    // Reset previous failure state and regenerate
+    const timer = setTimeout(() => {
       generateQris(Math.round(nominal));
-    }
-  }, [customerInfo.paymentMethod, customerInfo.paymentStatus, qrisUrl, grandTotal, customerInfo.dpNominal]);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [isPaymentMode, customerInfo.paymentMethod, customerInfo.paymentStatus, qrisUrl, grandTotal, customerInfo.dpNominal]);
 
   const generateQris = async (nominal: number) => {
     setQrisLoading(true);
@@ -422,6 +472,9 @@ export default function NewOrderPage() {
 
     const isPaying = customerInfo.paymentStatus === 'DP' || customerInfo.paymentStatus === 'Lunas' || (customerInfo.paymentStatus === 'Booking' && customerInfo.dpNominal > 0);
     if (isPaying && (customerInfo.paymentMethod === 'Transfer' || customerInfo.paymentMethod === 'QRIS')) {
+      // Reset QRIS state so it can be freshly generated when modal opens
+      setQrisUrl(null);
+      setMidtransOrderId(null);
       setIsPaymentMode(true);
       return;
     }
@@ -454,7 +507,8 @@ export default function NewOrderPage() {
           photoProofUrl: proofUrl,
           notes: currentCustomerInfo.notes,
           orderId: currentState.invoiceId,
-          isEditMode
+          isEditMode,
+          signatureUrl // Include signature URL in payload
         })
       });
       const data = await res.json();
@@ -473,25 +527,27 @@ export default function NewOrderPage() {
       const imgData1 = await toJpeg(page1, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8 });
       const imgData2 = await toJpeg(page2, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8 });
       
-      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      // Use temporary jsPDF to get image properties safely
+      const tempPdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
       
-      const imgProps1 = pdf.getImageProperties(imgData1);
-      const pdfWidth = pdf.internal.pageSize.getWidth();
+      const imgProps1 = tempPdf.getImageProperties(imgData1);
+      const pdfWidth = 210;
       const pdfHeight1 = (imgProps1.height * pdfWidth) / imgProps1.width;
+      
+      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: [pdfWidth, Math.max(297, pdfHeight1)] });
       pdf.addImage(imgData1, 'JPEG', 0, 0, pdfWidth, pdfHeight1);
       
-      pdf.addPage();
-      
-      const imgProps2 = pdf.getImageProperties(imgData2);
+      const imgProps2 = tempPdf.getImageProperties(imgData2);
       const pdfHeight2 = (imgProps2.height * pdfWidth) / imgProps2.width;
+      pdf.addPage([pdfWidth, Math.max(297, pdfHeight2)]);
       pdf.addImage(imgData2, 'JPEG', 0, 0, pdfWidth, pdfHeight2);
 
       const page3 = invoiceRef.current!.querySelector('#invoice-page-3') as HTMLElement;
       if (page3) {
         const imgData3 = await toJpeg(page3, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8 });
-        pdf.addPage();
-        const imgProps3 = pdf.getImageProperties(imgData3);
+        const imgProps3 = tempPdf.getImageProperties(imgData3);
         const pdfHeight3 = (imgProps3.height * pdfWidth) / imgProps3.width;
+        pdf.addPage([pdfWidth, Math.max(297, pdfHeight3)]);
         pdf.addImage(imgData3, 'JPEG', 0, 0, pdfWidth, pdfHeight3);
       }
       
@@ -545,7 +601,11 @@ export default function NewOrderPage() {
       setPhotoKtp(null);
       setPhotoCustomer(null);
       setPhotoTransfer(null);
+      setPhotoTransfer(null);
       setQrisUrl(null);
+      setSignatureUrl(null);
+      setSignatureSessionId(null);
+      setIsWaitingSignature(false);
       
     } catch (error: any) {
       console.error('Error processing order:', error);
@@ -555,6 +615,31 @@ export default function NewOrderPage() {
       setIsPaymentMode(false);
       setIsUploadingProof(false);
     }
+  };
+
+  const requestSignature = async () => {
+    const sId = invoiceId || `TEMP_${Date.now()}`;
+    setSignatureSessionId(sId);
+    setIsWaitingSignature(true);
+    const signUrl = `${window.location.origin}/sign?sessionId=${sId}`;
+    
+    const Swal = (await import('sweetalert2')).default;
+    Swal.fire({
+      title: 'Minta Tanda Tangan',
+      html: `
+        <p class="mb-4 text-sm text-gray-500">Minta pelanggan scan QR Code ini dengan kamera HP mereka.</p>
+        <div class="flex justify-center mb-4">
+          <img src="https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(signUrl)}" alt="QR Code" class="w-64 h-64 border rounded-xl" />
+        </div>
+        <p class="text-xs text-amber-600 bg-amber-50 p-2 rounded">Menunggu pelanggan menandatangani dan menekan simpan...</p>
+      `,
+      showConfirmButton: true,
+      confirmButtonText: 'Tutup QR (Batal)',
+      confirmButtonColor: '#d1d5db',
+      allowOutsideClick: false,
+    }).then(() => {
+      setIsWaitingSignature(false); // Stop polling if they close the modal before finishing
+    });
   };
 
   const confirmPayment = async () => {
@@ -887,6 +972,14 @@ export default function NewOrderPage() {
                 Kirim Nota via WhatsApp (Otomatis)
               </label>
             </div>
+            
+            <button 
+              onClick={requestSignature}
+              className={`w-full flex items-center justify-center gap-2 px-6 py-3.5 ${signatureUrl ? 'bg-green-100 text-green-700 hover:bg-green-200 border border-green-300' : 'bg-gray-100 text-gray-700 hover:bg-gray-200 border border-gray-300'} rounded-xl font-bold transition-colors shadow-sm text-lg mt-2 mb-2`}
+            >
+              <PenTool className="w-6 h-6" />
+              {signatureUrl ? 'Tanda Tangan Diterima' : (isWaitingSignature ? 'Menunggu Tanda Tangan...' : 'Minta Tanda Tangan Pelanggan (Opsional)')}
+            </button>
             <button onClick={generatePDFAndSave} disabled={isGenerating || items.length === 0} className="w-full flex items-center justify-center gap-2 px-6 py-3.5 bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white rounded-xl font-bold transition-colors shadow-sm text-lg mt-2">
               <FileText className="w-6 h-6" />
               {isGenerating ? 'Memproses Pesanan...' : 'Proses Pesanan & Buat PDF'}
@@ -1106,7 +1199,7 @@ export default function NewOrderPage() {
               <h3 style={{ color: '#075985', fontWeight: 'bold', marginBottom: '8px', textTransform: 'uppercase', fontSize: '14px', letterSpacing: '0.05em', margin: 0 }}>Ditagihkan Kepada:</h3>
               <p style={{ fontSize: '20px', fontWeight: 'bold', color: '#191919', margin: '8px 0' }}>{customerInfo.name || 'Nama Pelanggan'}</p>
               <p style={{ color: '#4b5563', margin: '4px 0' }}>{customerInfo.phone || 'Nomor HP'}</p>
-              <p style={{ color: '#4b5563', margin: '4px 0' }}>{customerInfo.address || 'Alamat Pelanggan'}</p>
+              <p style={{ color: '#4b5563', margin: '4px 0', wordWrap: 'break-word', wordBreak: 'break-all' }}>{customerInfo.address || 'Alamat Pelanggan'}</p>
             </div>
             
             {/* QR CODE SECTION */}
@@ -1165,7 +1258,7 @@ export default function NewOrderPage() {
                   <div style={{ color: '#d97706' }}>Sudah Dibayar (DP): <strong>- Rp {customerInfo.dpNominal.toLocaleString('id-ID')}</strong></div>
                 )}
               </div>
-              <div style={{ width: '300px', backgroundColor: '#f0f9ff', padding: '24px', borderRadius: '8px', border: '1px solid #e0f2fe' }}>
+              <div style={{ minWidth: '350px', backgroundColor: '#f0f9ff', padding: '24px', borderRadius: '8px', border: '1px solid #e0f2fe' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                   <span style={{ fontWeight: 'bold', color: '#374151' }}>{(customerInfo.paymentStatus === 'DP' || (customerInfo.paymentStatus === 'Booking' && customerInfo.dpNominal > 0)) ? 'SISA TAGIHAN' : 'GRAND TOTAL'}</span>
                   <span style={{ fontSize: '24px', fontWeight: '900', color: '#0369a1' }}>Rp {Math.max(0, grandTotal - ((customerInfo.paymentStatus === 'DP' || customerInfo.paymentStatus === 'Booking') ? customerInfo.dpNominal : 0)).toLocaleString('id-ID')}</span>
@@ -1217,7 +1310,7 @@ export default function NewOrderPage() {
               </div>
               <div style={{ gridColumn: 'span 2' }}>
                 <p style={{ color: '#0284c7', fontWeight: '600', fontSize: '14px', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '4px', margin: 0 }}>Alamat</p>
-                <p style={{ fontWeight: 'bold', color: '#111827', borderBottom: '1px solid #e5e7eb', paddingBottom: '8px', margin: 0, marginTop: '4px', minHeight: '48px' }}>{customerInfo.address || '-'}</p>
+                <p style={{ fontWeight: 'bold', color: '#111827', borderBottom: '1px solid #e5e7eb', paddingBottom: '8px', margin: 0, marginTop: '4px', minHeight: '48px', wordWrap: 'break-word', wordBreak: 'break-all' }}>{customerInfo.address || '-'}</p>
               </div>
             </div>
           </div>

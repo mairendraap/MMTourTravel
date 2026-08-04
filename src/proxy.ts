@@ -6,7 +6,7 @@ export function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
 
   // Define public paths that don't require authentication
-  const isPublicPath = path === '/login' || path.startsWith('/api/') || path.startsWith('/_next/') || path === '/favicon.ico' || path.includes('.png');
+  const isPublicPath = path === '/login' || path === '/sign' || path.startsWith('/api/') || path.startsWith('/_next/') || path === '/favicon.ico' || path.includes('.png');
 
   // Check if the auth cookie exists
   const token = request.cookies.get('skyrent_auth')?.value;

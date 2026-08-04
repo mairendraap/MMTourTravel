@@ -72,21 +72,21 @@ export async function POST(request: Request) {
       proofLink = await saveImageLocally(photoProofUrl, `TRANSFER_PICKUP_${orderId}.jpg`) || 'Gagal Upload';
     }
 
-    // 1. Update Orders sheet
+    // 1. Update Orders sheet — find ALL rows with this orderId (handles legacy duplicates)
     const ordersRes = await sheets.spreadsheets.values.get({ spreadsheetId: SPREADSHEET_ID, range: 'Orders!A:U' });
     const ordersRows = ordersRes.data.values || [];
-    let orderRowIndex = -1;
+    const matchingIndices: number[] = [];
     for (let i = 0; i < ordersRows.length; i++) {
       if (ordersRows[i][0] === orderId) {
-        orderRowIndex = i;
-        break;
+        matchingIndices.push(i);
       }
     }
 
-    if (orderRowIndex === -1) {
+    if (matchingIndices.length === 0) {
       return NextResponse.json({ success: false, error: 'Pesanan tidak ditemukan' }, { status: 404 });
     }
     
+    const orderRowIndex = matchingIndices[matchingIndices.length - 1]; // Use the last (most recent) row as primary
     const rowToUpdate = [...ordersRows[orderRowIndex]];
     while(rowToUpdate.length < 21) rowToUpdate.push(''); // Ensure length up to index 20 (Column U)
     rowToUpdate[8] = 'Sedang Disewa';
@@ -96,11 +96,18 @@ export async function POST(request: Request) {
     if (proofLink) rowToUpdate[17] = proofLink;
     if (paymentStatus === 'Lunas') rowToUpdate[20] = paymentMethod;
 
-    await sheets.spreadsheets.values.update({
+    // Update ALL matching rows (handles duplicates)
+    const batchData = matchingIndices.map(idx => ({
+      range: `Orders!A${idx + 1}:U${idx + 1}`,
+      values: [rowToUpdate]
+    }));
+
+    await sheets.spreadsheets.values.batchUpdate({
       spreadsheetId: SPREADSHEET_ID,
-      range: `Orders!A${orderRowIndex + 1}:U${orderRowIndex + 1}`,
-      valueInputOption: 'USER_ENTERED',
-      requestBody: { values: [rowToUpdate] }
+      requestBody: {
+        valueInputOption: 'USER_ENTERED',
+        data: batchData
+      }
     });
 
     // 2. Update Schedule sheet
@@ -129,12 +136,17 @@ export async function POST(request: Request) {
 
     // 3. Update DP in Orders sheet if dpNominal is provided (and it's a DP payment)
     if (dpNominal && dpNominal > 0 && paymentStatus === 'DP') {
-       // We need to update column P (DP Nominal) in Orders sheet
-       await sheets.spreadsheets.values.update({
+       // Update column P (DP Nominal) for ALL matching rows
+       const dpBatchData = matchingIndices.map(idx => ({
+         range: `Orders!P${idx + 1}`,
+         values: [[dpNominal]]
+       }));
+       await sheets.spreadsheets.values.batchUpdate({
           spreadsheetId: SPREADSHEET_ID,
-          range: `Orders!P${orderRowIndex + 1}`,
-          valueInputOption: 'USER_ENTERED',
-          requestBody: { values: [[dpNominal]] }
+          requestBody: {
+            valueInputOption: 'USER_ENTERED',
+            data: dpBatchData
+          }
        });
     }
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { Clock, CheckCircle, X, RefreshCcw, Camera, Image as ImageIcon, FileText, Send } from 'lucide-react';
+import { Clock, CheckCircle, X, RefreshCcw, Camera, Image as ImageIcon, FileText, Send, AlertTriangle, PenTool } from 'lucide-react';
 import { playBeep, playShutter, playSuccess } from '@/utils/sound';
 import Webcam from 'react-webcam';
 import { toJpeg } from 'html-to-image';
@@ -48,6 +48,12 @@ function OrderSummaryDetails({ order }: { order: any }) {
             <div className="flex justify-between text-sm text-amber-600 font-medium">
               <span>DP / Uang Muka:</span>
               <span>- Rp {Number(order.dpNominal).toLocaleString('id-ID')}</span>
+            </div>
+          )}
+          {parsed.additionalPaid > 0 && (
+            <div className="flex justify-between text-sm text-amber-600 font-medium">
+              <span>Sudah Dibayar (Tambahan):</span>
+              <span>- Rp {parsed.additionalPaid.toLocaleString('id-ID')}</span>
             </div>
           )}
           <div className="flex justify-between font-black text-lg text-gray-900 pt-3 border-t border-gray-100 mt-2">
@@ -101,6 +107,12 @@ function OrderSummaryDetails({ order }: { order: any }) {
           <span>Sudah Dibayar (Awal):</span>
           <span>- Rp {parsed.originalPaid.toLocaleString('id-ID')}</span>
         </div>
+        {parsed.additionalPaid > 0 && (
+          <div className="flex justify-between text-sm text-amber-600 font-medium border-b border-gray-100 pb-2 mb-2">
+            <span>Sudah Dibayar (Tambahan):</span>
+            <span>- Rp {parsed.additionalPaid.toLocaleString('id-ID')}</span>
+          </div>
+        )}
         <div className="flex justify-between font-black text-lg text-gray-900 pt-1">
           <span>Sisa Tagihan / Grand Total:</span>
           <span className="text-sky-700">Rp {parsed.sisaTagihan.toLocaleString('id-ID')}</span>
@@ -132,6 +144,37 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
   const [midtransOrderId, setMidtransOrderId] = useState<string | null>(null);
   const [pickupPaymentStatus, setPickupPaymentStatus] = useState<string>('Lunas');
   const [dpInputAmount, setDpInputAmount] = useState<number | ''>('');
+  
+  // Signature States
+  const [signatureUrl, setSignatureUrl] = useState<string | null>(selectedOrder.signatureUrl || null);
+  const [signatureSessionId, setSignatureSessionId] = useState<string | null>(null);
+  const [isWaitingSignature, setIsWaitingSignature] = useState(false);
+  
+  // Signature Polling Effect
+  useEffect(() => {
+    let interval: NodeJS.Timeout;
+    if (isWaitingSignature && signatureSessionId) {
+      interval = setInterval(async () => {
+        try {
+          const res = await fetch(`/api/signature/status?sessionId=${signatureSessionId}`);
+          const data = await res.json();
+          if (data.success && data.session?.status === 'completed' && data.session?.signatureUrl) {
+            setSignatureUrl(data.session.signatureUrl);
+            setIsWaitingSignature(false);
+            Swal.fire({
+              toast: true,
+              position: 'top-end',
+              icon: 'success',
+              title: 'Tanda Tangan Diterima!',
+              showConfirmButton: false,
+              timer: 3000
+            });
+          }
+        } catch (err) {}
+      }, 2000);
+    }
+    return () => clearInterval(interval);
+  }, [isWaitingSignature, signatureSessionId]);
   
   const receiptRef = useRef<ReturnReceiptRef>(null);
   const pickupInvoiceRef = useRef<PickupInvoiceRef>(null);
@@ -225,10 +268,17 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
   // Generate QRIS when payment method changes to QRIS
   useEffect(() => {
     if (checkoutPaymentMethod === 'QRIS' && !qrisUrl && selectedOrder) {
-      const nominal = (checkoutMode === 'pickup' && pickupPaymentStatus === 'DP')
-        ? Number(dpInputAmount || 0)
-        : Math.max(0, Number(selectedOrder.total) - (selectedOrder.paymentStatus === 'DP' ? Number(selectedOrder.dpNominal) : 0));
-        
+      let nominal = 0;
+      if (checkoutMode === 'pickup' && pickupPaymentStatus === 'DP') {
+        // Pickup DP: use manually entered DP amount
+        nominal = Number(dpInputAmount || 0);
+      } else if (selectedOrder.paymentStatus === 'DP') {
+        // Regular DP order: generate QRIS for the DP nominal amount
+        nominal = Number(selectedOrder.dpNominal || 0);
+      } else {
+        // Full payment (Lunas) or other statuses: pay the remaining total
+        nominal = Math.max(0, Number(selectedOrder.total) - (selectedOrder.paymentStatus === 'DP' ? Number(selectedOrder.dpNominal) : 0));
+      }
       if (nominal > 0) {
         const timer = setTimeout(() => {
           generateQris(Math.round(nominal));
@@ -390,7 +440,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
       }
       
       const totalAmount = Number(selectedOrder.total);
-      const dpPaid = selectedOrder.paymentStatus === 'DP' ? Number(selectedOrder.dpNominal || 0) : 0;
+      const dpPaid = Number(selectedOrder.dpNominal || 0);
       let nominalPaid = selectedOrder.paymentStatus === 'Lunas' ? 0 : Math.max(0, totalAmount - dpPaid);
 
       if (checkoutMode === 'pickup') {
@@ -420,35 +470,40 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
             paymentMethod: checkoutPaymentMethod,
             customerName: selectedOrder.customer,
             photoProofUrl: proofUrl,
-            dpNominal: pickupPaymentStatus === 'DP' ? nominalPaid : 0
+            dpNominal: pickupPaymentStatus === 'DP' ? (Number(selectedOrder.dpNominal || 0) + nominalPaid) : 0,
+            signatureUrl
           })
         });
         const data = await res.json();
         if (data.success) {
           await Swal.fire('Berhasil!', 'Alat berhasil diambil! Status pesanan kini Sedang Disewa.', 'success');
-          onRefresh();
           if (pickupInvoiceRef.current) {
-            await pickupInvoiceRef.current.generateAndSend({
-              id: selectedOrder.id,
-              customer: selectedOrder.customer,
-              phone: selectedOrder.phone || '',
-              address: selectedOrder.address || '',
-              institution: selectedOrder.institution,
-              items: selectedOrder.items,
-              total: selectedOrder.total || '0',
-              discountAmount: Number(selectedOrder.discountAmount || 0),
-              dpNominal: pickupPaymentStatus === 'DP' ? nominalPaid : Number(selectedOrder.dpNominal || 0),
-              paymentStatus: pickupPaymentStatus,
-              startDate: selectedOrder.startDate,
-              endDate: selectedOrder.endDate,
-              photoKtp: photoKtp || selectedOrder.photoKtp,
-              photoCustomer: photoCustomer || selectedOrder.photoCustomer,
-              gender: selectedOrder.gender || 'L',
-              paymentMethod: checkoutPaymentMethod,
-              transferUrl: proofUrl || selectedOrder.photoTransferUrl
-            }, !autoSendWa);
+            try {
+              await pickupInvoiceRef.current.generateAndSend({
+                id: selectedOrder.id,
+                customer: selectedOrder.customer,
+                phone: selectedOrder.phone || '',
+                address: selectedOrder.address || '',
+                institution: selectedOrder.institution,
+                items: selectedOrder.items,
+                itemsJson: selectedOrder.itemsJson,
+                total: selectedOrder.total || '0',
+                paymentStatus: pickupPaymentStatus,
+                dpNominal: pickupPaymentStatus === 'DP' ? (Number(selectedOrder.dpNominal || 0) + nominalPaid) : 0,
+                discountAmount: Number(selectedOrder.discountAmount) || 0,
+                startDate: selectedOrder.startDate,
+                endDate: selectedOrder.endDate,
+                photoKtp: photoKtp || selectedOrder.photoKtp,
+                photoCustomer: photoCustomer || selectedOrder.photoCustomer,
+                transferUrl: proofUrl || selectedOrder.photoTransferUrl,
+                gender: selectedOrder.gender || 'L',
+                paymentMethod: checkoutPaymentMethod || selectedOrder.paymentMethod || 'Cash',
+                signatureUrl: signatureUrl || selectedOrder.signatureUrl
+              }, !autoSendWa);
+            } catch (e) {
+              console.error("Failed to generate/send invoice:", e);
+            }
           }
-          
           onClose();
         } else {
           throw new Error(data.error);
@@ -462,7 +517,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
     }
   };
 
-  const completeOrder = async (orderData: any, transType: string = 'Pelunasan', paymentMethod: string = 'Cash', nominalPaid: number = 0, proofUrl: string | null = null) => {
+  const completeOrder = async (orderData: any, transType: string = 'Pelunasan', paymentMethod: string = 'Cash', nominalPaid: number = 0, proofUrl: string | null = null, isUnpaidReturn: boolean = false, updatedPaymentStatus?: string) => {
     try {
       const res = await fetch('/api/order/complete', {
         method: 'POST',
@@ -473,7 +528,10 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
           paymentMethod,
           nominalPaid,
           customerName: orderData.customer,
-          photoProofUrl: proofUrl
+          photoProofUrl: proofUrl,
+          isUnpaidReturn,
+          updatedPaymentStatus,
+          signatureUrl
         })
       });
 
@@ -488,8 +546,19 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
               address: orderData.address || '',
               institution: orderData.institution,
               items: orderData.items,
+              itemsJson: orderData.itemsJson,
               total: orderData.total || '0',
-              transferUrl: proofUrl || orderData.photoTransferUrl
+              paymentStatus: updatedPaymentStatus || (isUnpaidReturn ? 'Belum Lunas' : 'Lunas'),
+              dpNominal: Number(orderData.dpNominal) || 0,
+              discountAmount: Number(orderData.discountAmount) || 0,
+              startDate: orderData.startDate,
+              endDate: orderData.endDate,
+              photoKtp: orderData.photoKtp,
+              photoCustomer: orderData.photoCustomer,
+              transferUrl: proofUrl || orderData.photoTransferUrl,
+              gender: orderData.gender || 'L',
+              paymentMethod: paymentMethod || orderData.paymentMethod || 'Cash',
+              signatureUrl: signatureUrl || orderData.signatureUrl
             }, !autoSendWa);
           } catch (e) {
             console.error("Failed to generate/send receipt:", e);
@@ -507,6 +576,30 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
     } finally {
       setIsCompleting(false);
     }
+  };
+
+  const requestSignature = async () => {
+    const sId = selectedOrder.id || `TEMP_${Date.now()}`;
+    setSignatureSessionId(sId);
+    setIsWaitingSignature(true);
+    const signUrl = `${window.location.origin}/sign?sessionId=${sId}`;
+    
+    Swal.fire({
+      title: 'Minta Tanda Tangan',
+      html: `
+        <p class="mb-4 text-sm text-gray-500">Minta pelanggan scan QR Code ini dengan kamera HP mereka.</p>
+        <div class="flex justify-center mb-4">
+          <img src="https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(signUrl)}" alt="QR Code" class="w-64 h-64 border rounded-xl" />
+        </div>
+        <p class="text-xs text-amber-600 bg-amber-50 p-2 rounded">Menunggu pelanggan menandatangani dan menekan simpan...</p>
+      `,
+      showConfirmButton: true,
+      confirmButtonText: 'Tutup QR (Batal)',
+      confirmButtonColor: '#d1d5db',
+      allowOutsideClick: false,
+    }).then(() => {
+      setIsWaitingSignature(false);
+    });
   };
 
   const sendBillingWA = async () => {
@@ -534,17 +627,12 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
       
       const totalAmount = Number(selectedOrder.total);
       let nominal = 0;
-      if (selectedOrder.paymentStatus === 'Lunas') {
-        nominal = 0;
-      } else if (checkoutMode === 'pickup' && pickupPaymentStatus === 'DP') {
-        // During pickup with DP, use the manually entered DP amount
+      if (checkoutMode === 'pickup' && pickupPaymentStatus === 'DP') {
         nominal = Number(dpInputAmount || 0);
-      } else if (selectedOrder.paymentStatus === 'DP') {
-        // For existing DP orders, show the DP nominal (what customer needs to pay)
-        nominal = Number(selectedOrder.dpNominal || 0);
+      } else if (selectedOrder.paymentStatus === 'Lunas') {
+        nominal = 0;
       } else {
-        // Belum Lunas / Booking - show full amount
-        nominal = Math.max(0, totalAmount);
+        nominal = Math.max(0, Number(selectedOrder.total) - Number(selectedOrder.dpNominal || 0));
       }
       
       const message = `Halo *${selectedOrder.customer}*, berikut rincian tagihan pesanan Anda (Order: *${selectedOrder.id}*).\n\nSilakan lakukan transfer sebesar *Rp ${nominal.toLocaleString('id-ID')}* ke:\n🏦 *BCA 1801390523*\n👤 a.n. *Ananda Aldiansyah*\n\nMohon kirimkan bukti transfer/pembayaran jika sudah selesai. Terima kasih!`;
@@ -583,13 +671,21 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
           </button>
         </div>
         
-        {selectedOrder.status === 'Selesai' ? (
+        {selectedOrder.status === 'Selesai' || (selectedOrder.status === 'Selesai (Belum Lunas)' && checkoutStep === 0) ? (
           <div className="p-6 space-y-6 overflow-y-auto bg-gray-50/30">
-            <div className="bg-green-50 border border-green-200 rounded-xl p-5 shadow-sm text-center">
-              <CheckCircle className="w-12 h-12 text-green-500 mx-auto mb-2" />
-              <h3 className="text-xl font-black text-green-800 uppercase tracking-wide">Pesanan Selesai</h3>
-              <p className="text-sm text-green-700 font-medium">Alat telah dikembalikan & pembayaran lunas.</p>
-            </div>
+            {selectedOrder.status === 'Selesai (Belum Lunas)' ? (
+              <div className="bg-purple-50 border border-purple-200 rounded-xl p-5 shadow-sm text-center">
+                <AlertTriangle className="w-12 h-12 text-purple-500 mx-auto mb-2" />
+                <h3 className="text-xl font-black text-purple-800 uppercase tracking-wide">Tunggakan (Belum Lunas)</h3>
+                <p className="text-sm text-purple-700 font-medium">Alat telah dikembalikan, namun tagihan belum lunas sepenuhnya.</p>
+              </div>
+            ) : (
+              <div className="bg-green-50 border border-green-200 rounded-xl p-5 shadow-sm text-center">
+                <CheckCircle className="w-12 h-12 text-green-500 mx-auto mb-2" />
+                <h3 className="text-xl font-black text-green-800 uppercase tracking-wide">Pesanan Selesai</h3>
+                <p className="text-sm text-green-700 font-medium">Alat telah dikembalikan & pembayaran lunas.</p>
+              </div>
+            )}
             
             <div className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm">
               <h4 className="font-bold text-gray-800 border-b border-gray-100 pb-2 mb-3">Detail Pelanggan</h4>
@@ -622,9 +718,19 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
                     address: selectedOrder.address || '',
                     institution: selectedOrder.institution,
                     items: selectedOrder.items,
+                    itemsJson: selectedOrder.itemsJson,
                     total: selectedOrder.total || '0',
-                    paymentMethod: selectedOrder.paymentMethod,
-                    transferUrl: selectedOrder.photoTransferUrl
+                    paymentStatus: selectedOrder.status === 'Selesai (Belum Lunas)' ? 'Belum Lunas' : 'Lunas',
+                    dpNominal: Number(selectedOrder.dpNominal) || 0,
+                    discountAmount: Number(selectedOrder.discountAmount) || 0,
+                    startDate: selectedOrder.startDate,
+                    endDate: selectedOrder.endDate,
+                    photoKtp: selectedOrder.photoKtp,
+                    photoCustomer: selectedOrder.photoCustomer,
+                    transferUrl: selectedOrder.photoTransferUrl,
+                    gender: selectedOrder.gender || 'L',
+                    paymentMethod: selectedOrder.paymentMethod || 'Cash',
+                    signatureUrl: signatureUrl || selectedOrder.signatureUrl
                   }, true);
                   Swal.fire('Berhasil', 'Nota PDF berhasil dibuat ulang!', 'success');
                 }
@@ -633,6 +739,49 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
             >
               <FileText className="w-5 h-5" /> Cetak / Unduh Ulang Nota
             </button>
+
+            {selectedOrder.status === 'Selesai (Belum Lunas)' && (
+              <>
+                <button 
+                  onClick={async () => {
+                    if (receiptRef.current) {
+                      Swal.fire({ title: 'Mengirim WA...', text: 'Membuat PDF Nota Pengembalian dan mengirim ke pelanggan', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+                      await receiptRef.current.generateAndSend({
+                        id: selectedOrder.id,
+                        customer: selectedOrder.customer,
+                        phone: selectedOrder.phone || '',
+                        address: selectedOrder.address || '',
+                        institution: selectedOrder.institution,
+                        items: selectedOrder.items,
+                        itemsJson: selectedOrder.itemsJson,
+                        total: selectedOrder.total || '0',
+                        paymentStatus: selectedOrder.status === 'Selesai (Belum Lunas)' ? 'Belum Lunas' : 'Lunas',
+                        dpNominal: Number(selectedOrder.dpNominal) || 0,
+                        discountAmount: Number(selectedOrder.discountAmount) || 0,
+                        startDate: selectedOrder.startDate,
+                        endDate: selectedOrder.endDate,
+                        photoKtp: selectedOrder.photoKtp,
+                        photoCustomer: selectedOrder.photoCustomer,
+                        transferUrl: selectedOrder.photoTransferUrl,
+                        gender: selectedOrder.gender || 'L',
+                        paymentMethod: selectedOrder.paymentMethod || 'Cash',
+                        signatureUrl: signatureUrl || selectedOrder.signatureUrl
+                      }, false); // skipWa = false
+                      Swal.fire('Berhasil', 'Nota PDF berhasil dikirim via WA!', 'success');
+                    }
+                  }}
+                  className="w-full bg-[#25D366] hover:bg-[#128C7E] text-white font-bold py-3 rounded-lg shadow-sm transition-colors flex items-center justify-center gap-2 mb-3"
+                >
+                  <Send className="w-5 h-5" /> Kirim Tagihan PDF ke WA Pelanggan
+                </button>
+                <button 
+                  onClick={initiateCompleteOrder}
+                  className="w-full bg-amber-500 hover:bg-amber-600 text-white font-bold py-3 rounded-lg shadow-sm transition-colors flex items-center justify-center gap-2"
+                >
+                  <AlertTriangle className="w-5 h-5" /> Lanjutkan ke Pembayaran / Penagihan (Manual)
+                </button>
+              </>
+            )}
           </div>
         ) : checkoutStep === 0 ? (
         <div className="p-6 space-y-6 overflow-y-auto">
@@ -793,6 +942,13 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
                 </label>
               </div>
               <button 
+                onClick={requestSignature}
+                className={`w-full flex items-center justify-center gap-2 px-6 py-3.5 ${signatureUrl ? 'bg-green-100 text-green-700 hover:bg-green-200 border border-green-300' : 'bg-gray-100 text-gray-700 hover:bg-gray-200 border border-gray-300'} rounded-xl font-bold transition-colors shadow-sm text-lg mt-2 mb-4`}
+              >
+                <PenTool className="w-6 h-6" />
+                {signatureUrl ? 'Tanda Tangan Diterima' : (isWaitingSignature ? 'Menunggu Tanda Tangan...' : 'Minta Tanda Tangan Pelanggan (Opsional)')}
+              </button>
+              <button 
                 onClick={handlePickup} 
                 disabled={isProcessingPickup}
                 className="w-full bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white font-bold py-3 rounded-lg shadow-sm transition-colors flex items-center justify-center gap-2"
@@ -817,13 +973,45 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
                 </label>
               </div>
               <button 
-                onClick={initiateCompleteOrder} 
-                disabled={isCompleting}
-                className="w-full bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white font-bold py-3 rounded-lg shadow-sm transition-colors flex items-center justify-center gap-2"
+                onClick={requestSignature}
+                className={`w-full flex items-center justify-center gap-2 px-6 py-3.5 ${signatureUrl ? 'bg-green-100 text-green-700 hover:bg-green-200 border border-green-300' : 'bg-gray-100 text-gray-700 hover:bg-gray-200 border border-gray-300'} rounded-xl font-bold transition-colors shadow-sm text-lg mt-2 mb-4`}
               >
-                {isCompleting ? <RefreshCcw className="w-5 h-5 animate-spin" /> : <CheckCircle className="w-5 h-5" />}
-                {isCompleting ? 'Memproses...' : 'Terima Alat & Selesaikan Pesanan'}
+                <PenTool className="w-6 h-6" />
+                {signatureUrl ? 'Tanda Tangan Diterima' : (isWaitingSignature ? 'Menunggu Tanda Tangan...' : 'Minta Tanda Tangan Pelanggan (Opsional)')}
               </button>
+              <div className="flex flex-col gap-2">
+                <button 
+                  onClick={initiateCompleteOrder} 
+                  disabled={isCompleting}
+                  className="w-full bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white font-bold py-3 rounded-lg shadow-sm transition-colors flex items-center justify-center gap-2"
+                >
+                  {isCompleting ? <RefreshCcw className="w-5 h-5 animate-spin" /> : <CheckCircle className="w-5 h-5" />}
+                  {isCompleting ? 'Memproses...' : 'Terima Alat & Pelunasan'}
+                </button>
+                <button 
+                  onClick={async () => {
+                    const result = await Swal.fire({
+                      title: 'Terima Alat Tapi Belum Lunas?',
+                      text: 'Barang/katalog akan dikembalikan ke status Tersedia, namun transaksi ini dicatat sebagai Belum Lunas (Tunggakan).',
+                      icon: 'warning',
+                      showCancelButton: true,
+                      confirmButtonColor: '#d33',
+                      cancelButtonColor: '#3085d6',
+                      confirmButtonText: 'Ya, Terima Alat (Belum Lunas)',
+                      cancelButtonText: 'Batal'
+                    });
+                    if (result.isConfirmed) {
+                      setIsCompleting(true);
+                      await completeOrder(selectedOrder, 'Tunggakan', '', 0, null, true, selectedOrder.paymentStatus || 'Belum Lunas');
+                    }
+                  }} 
+                  disabled={isCompleting}
+                  className="w-full bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white font-medium py-2.5 rounded-lg transition-colors flex items-center justify-center gap-2 text-sm"
+                >
+                  <AlertTriangle className="w-4 h-4" />
+                  Terima Alat Saja (Belum Lunas / Tunggakan)
+                </button>
+              </div>
             </div>
           )}
 
@@ -886,6 +1074,9 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
                       photoKtp: selectedOrder.photoKtp,
                       photoCustomer: selectedOrder.photoCustomer,
                       transferUrl: selectedOrder.photoProofUrl,
+                      gender: selectedOrder.gender || 'L',
+                      paymentMethod: selectedOrder.paymentMethod || 'Cash',
+                      signatureUrl: signatureUrl || selectedOrder.signatureUrl
                     }, true);
                     Swal.fire('Berhasil', 'Invoice Update berhasil didownload', 'success');
                   }
@@ -915,6 +1106,9 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
                       photoKtp: selectedOrder.photoKtp,
                       photoCustomer: selectedOrder.photoCustomer,
                       transferUrl: selectedOrder.photoProofUrl,
+                      gender: selectedOrder.gender || 'L',
+                      paymentMethod: selectedOrder.paymentMethod || 'Cash',
+                      signatureUrl: signatureUrl || selectedOrder.signatureUrl
                     }, false); // don't skip wa
                     Swal.fire('Berhasil', 'Invoice Update berhasil dikirim via WA', 'success');
                   }
@@ -928,32 +1122,62 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
         ) : (
         <div className="p-6 space-y-6 overflow-y-auto">
           <div className="space-y-6">
-            <div id="billing-capture-area" className="bg-amber-50 border border-amber-200 rounded-xl p-5 shadow-inner">
-              <h3 className="text-amber-900 font-bold mb-3 flex items-center gap-2">Detail Pembayaran</h3>
-            <div className="space-y-2 mb-4">
-              <div className="flex justify-between text-sm text-amber-800">
-                <span>Subtotal:</span>
-                <span>Rp {(Number(selectedOrder.total) + Number(selectedOrder.discountAmount || 0)).toLocaleString('id-ID')}</span>
-              </div>
-              {selectedOrder.discountAmount > 0 && (
-                <div className="flex justify-between text-sm text-amber-800">
-                  <span>Diskon ({selectedOrder.voucherCode}):</span>
-                  <span>- Rp {Number(selectedOrder.discountAmount).toLocaleString('id-ID')}</span>
+            <div className="flex justify-center w-full">
+              <div id="billing-capture-area" style={{ width: '384px', backgroundColor: '#f0f9ff' }} className="p-4">
+                <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-sm w-full relative">
+                  <div className="bg-sky-600 p-5 relative overflow-hidden text-center flex flex-col items-center justify-center">
+                    <img src="/logo.png" alt="Skyrent Logo" className="h-12 relative z-10 brightness-0 invert opacity-90 object-contain drop-shadow-md" onError={(e) => e.currentTarget.style.display = 'none'} />
+                    <h3 className="text-white font-black text-2xl tracking-wider mt-2 relative z-10 drop-shadow-md">SKYRENT</h3>
+                    <p className="text-sky-100 text-[10px] uppercase font-bold tracking-widest relative z-10 mt-1 bg-sky-700/50 px-2 py-0.5 rounded">INVOICE TAGIHAN</p>
+                  </div>
+                  
+                  <div className="p-6 relative bg-white">
+                <div className="text-center mb-5">
+                  <p className="text-gray-400 text-[11px] font-bold uppercase tracking-widest mb-1">Nomor Pesanan</p>
+                  <p className="text-gray-800 font-bold text-lg">{selectedOrder.id}</p>
                 </div>
-              )}
-              {selectedOrder.paymentStatus === 'DP' && checkoutMode !== 'pickup' && (
-                <div className="flex justify-between text-sm text-amber-800">
-                  <span>DP (Sudah Dibayar):</span>
-                  <span>- Rp {Number(selectedOrder.dpNominal).toLocaleString('id-ID')}</span>
+                
+                <div className="border-t border-dashed border-gray-200 my-4"></div>
+
+                <div className="space-y-3 mb-2">
+                  <div className="flex justify-between items-center text-sm">
+                    <span className="text-gray-500 font-medium">Pelanggan</span>
+                    <span className="text-gray-900 font-bold text-right truncate max-w-[160px]">{selectedOrder.customer}</span>
+                  </div>
+                  <div className="flex justify-between items-center text-sm mt-3">
+                    <span className="text-gray-500 font-medium">Subtotal</span>
+                    <span className="text-gray-800 font-semibold">Rp {(Number(selectedOrder.total) + Number(selectedOrder.discountAmount || 0)).toLocaleString('id-ID')}</span>
+                  </div>
+                  {selectedOrder.discountAmount > 0 && (
+                    <div className="flex justify-between items-center text-sm text-green-600">
+                      <span className="font-medium">Diskon ({selectedOrder.voucherCode})</span>
+                      <span className="font-semibold">- Rp {Number(selectedOrder.discountAmount).toLocaleString('id-ID')}</span>
+                    </div>
+                  )}
+                  {Number(selectedOrder.dpNominal || 0) > 0 && selectedOrder.paymentStatus !== 'Lunas' && !(checkoutMode === 'pickup' && pickupPaymentStatus === 'DP') && (
+                    <div className="flex justify-between items-center text-sm text-sky-600">
+                      <span className="font-medium">Sudah Dibayar (DP)</span>
+                      <span className="font-semibold">- Rp {Number(selectedOrder.dpNominal).toLocaleString('id-ID')}</span>
+                    </div>
+                  )}
                 </div>
-              )}
-              <div className="flex justify-between font-bold text-lg text-amber-900 pt-2 border-t border-amber-200">
-                <span>Total Ditagihkan:</span>
-                <span>Rp {selectedOrder.paymentStatus === 'Lunas' ? 0 : Math.max(0, Number(selectedOrder.total) - (selectedOrder.paymentStatus === 'DP' && checkoutMode !== 'pickup' ? Number(selectedOrder.dpNominal) : 0)).toLocaleString('id-ID')}</span>
+                
+                <div className="border-t border-dashed border-gray-200 my-4"></div>
+                
+                <div className="bg-sky-50 p-4 rounded-xl border border-sky-100">
+                  <div className="flex justify-between items-center">
+                    <span className="font-bold text-sky-900 uppercase text-xs">Total Ditagihkan</span>
+                    <span className="font-black text-xl text-sky-600">Rp {(checkoutMode === 'pickup' && pickupPaymentStatus === 'DP') ? Number(dpInputAmount || 0).toLocaleString('id-ID') : (selectedOrder.paymentStatus === 'Lunas' ? 0 : Math.max(0, Number(selectedOrder.total) - Number(selectedOrder.dpNominal || 0))).toLocaleString('id-ID')}</span>
+                  </div>
+                </div>
+                
+                <div className="mt-5 text-center">
+                  <p className="text-[10px] text-gray-400 font-medium italic">Simpan bukti tagihan ini sebagai referensi pembayaran Anda.</p>
+                  </div>
+                </div>
               </div>
             </div>
-
-            {selectedOrder.paymentStatus !== 'Lunas' && (
+            </div>            {selectedOrder.paymentStatus !== 'Lunas' && (
               <>
                 <label className="block text-sm font-bold text-gray-700 mb-2">Metode Pembayaran</label>
                 <select 
@@ -1111,7 +1335,6 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
               )}
             </div>
           </div>
-        </div>
         )}
       </div>
       

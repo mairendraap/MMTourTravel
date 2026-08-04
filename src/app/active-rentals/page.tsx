@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { Search, Clock, RefreshCcw, CheckCircle, AlertCircle, ArrowUpDown } from 'lucide-react';
+import { Search, Clock, RefreshCcw, CheckCircle, AlertCircle, ArrowUpDown, AlertTriangle } from 'lucide-react';
 import Link from 'next/link';
 import Swal from 'sweetalert2';
 import OrderActionModal from '@/components/OrderActionModal';
@@ -137,6 +137,7 @@ export default function ActiveRentalsPage() {
   };
 
   const getComputedStatus = (rental: any) => {
+    if (rental.status === 'Selesai (Belum Lunas)') return 'unpaid_return';
     const countdown = formatCountdown(rental.endDate);
     if (countdown.status === 'overdue') return 'late';
     if (rental.status && rental.status.toLowerCase().includes('disewa')) return 'picked_up';
@@ -160,6 +161,7 @@ export default function ActiveRentalsPage() {
       case 'late': return 'bg-red-50 border-red-200';
       case 'waiting': return 'bg-amber-50 border-amber-200';
       case 'trip': return 'bg-indigo-50 border-indigo-200';
+      case 'unpaid_return': return 'bg-purple-50 border-purple-200';
       default: return 'bg-gray-50 border-gray-200';
     }
   };
@@ -168,6 +170,7 @@ export default function ActiveRentalsPage() {
     { id: 'waiting', title: 'Menunggu Diambil', icon: <Clock className="w-5 h-5 text-amber-500" /> },
     { id: 'picked_up', title: 'Sedang Disewa', icon: <CheckCircle className="w-5 h-5 text-sky-500" /> },
     { id: 'late', title: 'Terlambat', icon: <AlertCircle className="w-5 h-5 text-red-500" /> },
+    { id: 'unpaid_return', title: 'Belum Lunas (Kembali)', icon: <AlertTriangle className="w-5 h-5 text-purple-500" /> },
   ] : [
     { id: 'trip_aktif', title: 'Trip Aktif', icon: <Clock className="w-5 h-5 text-indigo-500" /> },
     { id: 'trip_selesai', title: 'Trip Selesai', icon: <CheckCircle className="w-5 h-5 text-green-500" /> },
@@ -241,7 +244,7 @@ export default function ActiveRentalsPage() {
       )}
 
       {/* Kanban Board */}
-      <div className={`grid grid-cols-1 gap-4 items-start xl:gap-6 ${activeTab === 'alat' ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}>
+      <div className={`grid grid-cols-1 gap-4 items-start xl:gap-6 ${activeTab === 'alat' ? 'lg:grid-cols-4 md:grid-cols-2' : 'md:grid-cols-2'}`}>
         {columns.map(col => {
           let columnItems = [];
           if (col.id === 'trip_aktif' || col.id === 'trip_selesai') {

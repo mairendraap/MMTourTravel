@@ -44,10 +44,32 @@ export const parseOrderItems = (data: any) => {
   const discountAmount = Number(data.discountAmount || 0);
   const newGrandTotal = Math.max(0, subTotal - discountAmount);
 
-  let originalPaid = data.paymentStatus === 'Lunas' ? (originalSubtotal - discountAmount) : (data.paymentStatus === 'DP' ? Number(data.dpNominal || 0) : 0);
-  if (originalPaid < 0) originalPaid = 0;
+  // Calculate how much has already been paid
+  // - Lunas: paid full originalSubtotal minus discount
+  // - DP or Booking with dpNominal: paid the dpNominal amount
+  // - Otherwise: nothing paid yet
+  let originalPaid = 0;
+  if (data.paymentStatus === 'Lunas') {
+    originalPaid = hasParsedItems ? Math.max(0, originalSubtotal - discountAmount) : Number(data.total || 0);
+  } else if (Number(data.dpNominal || 0) > 0) {
+    // Covers both 'DP' status and 'Booking' status with DP payment
+    originalPaid = Number(data.dpNominal);
+  }
   
-  const sisaTagihan = hasParsedItems ? Math.max(0, newGrandTotal - originalPaid) : Math.max(0, Number(data.total || 0) - Number(data.dpNominal || 0));
+  let additionalPaid = 0;
+  if (hasParsedItems) {
+    addedItems.forEach((item: any) => {
+      if (item.additionalPaymentStatus === 'Lunas') {
+        const isOneTimeFee = item.isCustom && item.isOneTimeFee;
+        const days = isOneTimeFee ? 1 : calculateDays(item.startDate, item.endDate);
+        additionalPaid += Number(item.pricePerDay || 0) * item.qty * days;
+      } else if (item.additionalPaymentStatus === 'DP') {
+        additionalPaid += Number(item.additionalDpNominal || 0);
+      }
+    });
+  }
+  
+  const sisaTagihan = hasParsedItems ? Math.max(0, newGrandTotal - originalPaid - additionalPaid) : Math.max(0, Number(data.total || 0) - originalPaid);
 
   return {
     originalItems,
@@ -60,6 +82,7 @@ export const parseOrderItems = (data: any) => {
     discountAmount,
     newGrandTotal,
     originalPaid,
+    additionalPaid,
     sisaTagihan
   };
 };

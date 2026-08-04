@@ -4,7 +4,7 @@ import path from 'path';
 
 export async function POST(request: Request) {
   try {
-    let { orderId, transType, paymentMethod, nominalPaid, customerName, photoProofUrl } = await request.json();
+    let { orderId, transType, paymentMethod, nominalPaid, customerName, photoProofUrl, isUnpaidReturn, updatedPaymentStatus } = await request.json();
     if (!orderId) {
       return NextResponse.json({ success: false, error: 'Order ID is required' }, { status: 400 });
     }
@@ -92,13 +92,19 @@ export async function POST(request: Request) {
     });
 
     // Batch Update Orders and Catalog
+    const orderStatus = isUnpaidReturn ? 'Selesai (Belum Lunas)' : 'Selesai';
+    const payStatus = updatedPaymentStatus || (isUnpaidReturn ? (orderRows[orderIndex][12] || 'Belum Lunas') : 'Lunas');
+
     const data = [
-      { range: `Orders!I${orderRowNumber}`, values: [['Selesai']] }, // Column I is Status
-      { range: `Orders!M${orderRowNumber}`, values: [['Lunas']] },   // Column M is Payment Status
-      { range: `Orders!U${orderRowNumber}`, values: [[paymentMethod]] }, // Column U is Pelunasan Method
+      { range: `Orders!I${orderRowNumber}`, values: [[orderStatus]] }, // Column I is Status
+      { range: `Orders!M${orderRowNumber}`, values: [[payStatus]] },   // Column M is Payment Status
       ...scheduleRowUpdates,
       ...catalogRowUpdates
     ];
+
+    if (paymentMethod) {
+      data.push({ range: `Orders!U${orderRowNumber}`, values: [[paymentMethod]] }); // Column U is Pelunasan Method
+    }
 
     if (photoProofUrl && photoProofUrl.startsWith('/uploads')) {
       data.push({ range: `Orders!R${orderRowNumber}`, values: [[photoProofUrl]] }); // Column R is transfer proof

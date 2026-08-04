@@ -46,7 +46,7 @@ export default function Home() {
     let targetId = decodedText;
     
     // Most robust method: extract the RNT- pattern directly
-    const match = decodedText.match(/(RNT-\d+)/);
+    const match = decodedText.match(/(RNT-[\w-]+)/);
     if (match) {
       targetId = match[1];
     } else {

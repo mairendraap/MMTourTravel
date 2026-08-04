@@ -175,7 +175,8 @@ export async function POST(request: Request) {
             notes,
             customerInfo.institution || '',
             '', // pelunasanMethod (Column U)
-            JSON.stringify(items) // Items JSON (Column V)
+            JSON.stringify(items), // Items JSON (Column V)
+            signatureUrl || '' // Signature URL (Column W)
           ]
         ]
       }
@@ -183,10 +184,11 @@ export async function POST(request: Request) {
     }
 
     // Log to Cashflow if there's payment (Only log if it's new order or there's explicit payment instruction)
-    // Actually, in edit mode, they might be paying the remaining balance or DP.
-    if (!isEditMode && (paymentStatus === 'DP' || paymentStatus === 'Lunas')) {
+    // Include Booking orders that pay a DP upfront
+    const hasPayment = paymentStatus === 'DP' || paymentStatus === 'Lunas' || (paymentStatus === 'Booking' && dpNominal > 0);
+    if (!isEditMode && hasPayment) {
       const nominalPaid = paymentStatus === 'Lunas' ? Math.max(0, totalPrice - discountAmount) : dpNominal;
-      const transType = paymentStatus === 'Lunas' ? 'Lunas Awal' : 'DP';
+      const transType = paymentStatus === 'Lunas' ? 'Lunas Awal' : 'DP Booking';
       
       const now = new Date(new Date().toLocaleString("en-US", {timeZone: "Asia/Jakarta"}));
       const dateStr = now.toISOString().split('T')[0];

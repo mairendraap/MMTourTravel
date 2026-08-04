@@ -36,7 +36,15 @@ export async function GET() {
     const pendingReturnItems: any[] = [];
 
     // Skip header row if exists
-    const orderData = orderRows.length > 0 && orderRows[0][0] === 'Order_ID' ? orderRows.slice(1) : orderRows;
+    const orderDataRaw = orderRows.length > 0 && orderRows[0][0] === 'Order_ID' ? orderRows.slice(1) : orderRows;
+
+    // Deduplicate by orderId — keep the LAST occurrence (most recent) for each orderId
+    const orderMap = new Map<string, any[]>();
+    for (const row of orderDataRaw) {
+      if (!row || row.length === 0 || !row[0]) continue;
+      orderMap.set(row[0], row); // Overwrites earlier duplicates
+    }
+    const orderData = Array.from(orderMap.values());
 
     for (const row of orderData) {
       if (!row || row.length === 0) continue;
@@ -99,7 +107,8 @@ export async function GET() {
         notes: row[18] || '',
         institution: row[19] || '',
         pelunasanMethod: row[20] || '',
-        itemsJson: row[21] || '[]'
+        itemsJson: row[21] || '[]',
+        signatureUrl: row[22] || ''
       };
 
       recentActivity.push(orderObj);
