@@ -625,13 +625,11 @@ export default function NewOrderPage() {
     
     const Swal = (await import('sweetalert2')).default;
     Swal.fire({
-      title: 'Minta Tanda Tangan',
+      title: 'Customer Signature',
       html: `
-        <p class="mb-4 text-sm text-gray-500">Minta pelanggan scan QR Code ini dengan kamera HP mereka.</p>
-        <div class="flex justify-center mb-4">
+        <div class="flex justify-center my-4">
           <img src="https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(signUrl)}" alt="QR Code" class="w-64 h-64 border rounded-xl" />
         </div>
-        <p class="text-xs text-amber-600 bg-amber-50 p-2 rounded">Menunggu pelanggan menandatangani dan menekan simpan...</p>
       `,
       showConfirmButton: true,
       confirmButtonText: 'Tutup QR (Batal)',
