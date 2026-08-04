@@ -533,34 +533,42 @@ export default function NewOrderPage() {
       
       await new Promise(r => setTimeout(r, 100)); 
       
-      const page1 = invoiceRef.current!.querySelector('#invoice-page-1') as HTMLElement;
-      const page2 = invoiceRef.current!.querySelector('#invoice-page-2') as HTMLElement;
+      const page1 = document.getElementById('invoice-page-1') as HTMLElement;
+      const page2 = document.getElementById('invoice-page-2') as HTMLElement;
+      const page3 = document.getElementById('invoice-page-3') as HTMLElement;
+      const page4 = document.getElementById('invoice-page-4') as HTMLElement;
       
       const imgData1 = await toJpeg(page1, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8 });
       const imgData2 = await toJpeg(page2, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8 });
+      const imgData3 = await toJpeg(page3, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8 });
+      const imgData4 = page4 ? await toJpeg(page4, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8 }) : null;
+
+      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      const pdfWidth = pdf.internal.pageSize.getWidth();
       
-      // Use temporary jsPDF to get image properties safely
-      const tempPdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-      
-      const imgProps1 = tempPdf.getImageProperties(imgData1);
-      const pdfWidth = 210;
+      // Page 1
+      const imgProps1 = pdf.getImageProperties(imgData1);
       const pdfHeight1 = (imgProps1.height * pdfWidth) / imgProps1.width;
-      
-      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: [pdfWidth, Math.max(297, pdfHeight1)] });
       pdf.addImage(imgData1, 'JPEG', 0, 0, pdfWidth, pdfHeight1);
       
-      const imgProps2 = tempPdf.getImageProperties(imgData2);
+      // Page 2
+      pdf.addPage();
+      const imgProps2 = pdf.getImageProperties(imgData2);
       const pdfHeight2 = (imgProps2.height * pdfWidth) / imgProps2.width;
-      pdf.addPage([pdfWidth, Math.max(297, pdfHeight2)]);
       pdf.addImage(imgData2, 'JPEG', 0, 0, pdfWidth, pdfHeight2);
+      
+      // Page 3 (S&K)
+      pdf.addPage();
+      const imgProps3 = pdf.getImageProperties(imgData3);
+      const pdfHeight3 = (imgProps3.height * pdfWidth) / imgProps3.width;
+      pdf.addImage(imgData3, 'JPEG', 0, 0, pdfWidth, pdfHeight3);
 
-      const page3 = invoiceRef.current!.querySelector('#invoice-page-3') as HTMLElement;
-      if (page3) {
-        const imgData3 = await toJpeg(page3, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8 });
-        const imgProps3 = tempPdf.getImageProperties(imgData3);
-        const pdfHeight3 = (imgProps3.height * pdfWidth) / imgProps3.width;
-        pdf.addPage([pdfWidth, Math.max(297, pdfHeight3)]);
-        pdf.addImage(imgData3, 'JPEG', 0, 0, pdfWidth, pdfHeight3);
+      // Page 4 (Transfer Proof)
+      if (imgData4) {
+        pdf.addPage();
+        const imgProps4 = pdf.getImageProperties(imgData4);
+        const pdfHeight4 = (imgProps4.height * pdfWidth) / imgProps4.width;
+        pdf.addImage(imgData4, 'JPEG', 0, 0, pdfWidth, pdfHeight4);
       }
       
       pdf.save(`${generatedOrderId}_Invoice_Skyrent_${currentCustomerInfo.name || 'Customer'}.pdf`);
@@ -1339,9 +1347,84 @@ export default function NewOrderPage() {
           </div>
         </div>
 
-        {/* PAGE 3: Transfer Proof (Optional) */}
+        {/* PAGE 3: SYARAT DAN KETENTUAN */}
+        <div id="invoice-page-3" style={{ padding: '48px', minHeight: '1131px', display: 'flex', flexDirection: 'column', backgroundColor: '#ffffff', borderTop: '8px solid #0284c7' }}>
+          <div style={{ marginBottom: '40px', textAlign: 'center' }}>
+            <h2 style={{ fontSize: '30px', fontWeight: 'bold', color: '#0369a1', borderBottom: '2px solid #bae6fd', display: 'inline-block', paddingBottom: '8px', paddingLeft: '32px', paddingRight: '32px', margin: 0 }}>SYARAT & KETENTUAN SEWA</h2>
+          </div>
+
+          <div style={{ flex: 1, color: '#374151', fontSize: '14px', lineHeight: '1.6' }}>
+            <div style={{ marginBottom: '16px' }}>
+              <h4 style={{ fontWeight: 'bold', color: '#111827', marginBottom: '4px', fontSize: '14px' }}>1. Persyaratan Identitas</h4>
+              <ul style={{ paddingLeft: '16px', margin: 0 }}>
+                <li>Penyewa wajib menitipkan KTP/SIM/Paspor asli yang masih berlaku selama masa sewa.</li>
+                <li>Identitas yang dititipkan harus milik penyewa yang mengambil alat atau terdaftar dalam nota.</li>
+              </ul>
+            </div>
+            
+            <div style={{ marginBottom: '16px' }}>
+              <h4 style={{ fontWeight: 'bold', color: '#111827', marginBottom: '4px', fontSize: '14px' }}>2. Pengembalian dan Keterlambatan</h4>
+              <ul style={{ paddingLeft: '16px', margin: 0 }}>
+                <li>Alat dikembalikan sesuai dengan waktu yang tertera pada nota.</li>
+                <li>Keterlambatan pengembalian akan dikenakan denda sesuai tarif harian alat per hari keterlambatan.</li>
+                <li>Toleransi keterlambatan maksimal 2 jam dari waktu pengembalian. Lebih dari itu dihitung denda 1 hari.</li>
+              </ul>
+            </div>
+            
+            <div style={{ marginBottom: '16px' }}>
+              <h4 style={{ fontWeight: 'bold', color: '#111827', marginBottom: '4px', fontSize: '14px' }}>3. Kerusakan dan Kehilangan</h4>
+              <ul style={{ paddingLeft: '16px', margin: 0 }}>
+                <li>Penyewa wajib memeriksa kondisi alat saat pengambilan. Komplain setelah meninggalkan lokasi tidak dilayani.</li>
+                <li>Jika terjadi kerusakan, penyewa wajib menanggung biaya perbaikan fisik/mesin atau mengganti sparepart yang rusak (misal: layar pecah, body penyok, lensa baret).</li>
+                <li>Jika terjadi kehilangan barang/aksesoris, penyewa wajib mengganti rugi senilai harga barang baru yang sepadan di pasaran saat itu.</li>
+              </ul>
+            </div>
+            
+            <div style={{ marginBottom: '16px' }}>
+              <h4 style={{ fontWeight: 'bold', color: '#111827', marginBottom: '4px', fontSize: '14px' }}>4. Larangan</h4>
+              <ul style={{ paddingLeft: '16px', margin: 0 }}>
+                <li>Dilarang membongkar, memodifikasi, atau memperbaiki alat sendiri tanpa izin Skyrent.</li>
+                <li>Dilarang menyewakan kembali (sub-rental) alat kepada pihak ketiga.</li>
+                <li>Dilarang membawa alat ke area ekstrem (air laut, hujan lebat) tanpa pelindung memadai (underwater case/rain cover).</li>
+              </ul>
+            </div>
+            
+            <div style={{ marginBottom: '16px' }}>
+              <h4 style={{ fontWeight: 'bold', color: '#111827', marginBottom: '4px', fontSize: '14px' }}>5. Tanggung Jawab Data</h4>
+              <ul style={{ paddingLeft: '16px', margin: 0 }}>
+                <li>Penyewa wajib mem-backup mandiri seluruh file/data sebelum memori dikembalikan.</li>
+                <li>Skyrent akan melakukan format memori seketika saat alat dikembalikan. Skyrent TIDAK bertanggung jawab atas hilangnya data yang belum dipindahkan.</li>
+              </ul>
+            </div>
+          </div>
+          
+          <div style={{ marginTop: 'auto', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+            <div style={{ textAlign: 'center', width: '250px', position: 'relative' }}>
+              <p style={{ marginBottom: '10px', color: '#4b5563', fontSize: '14px' }}>Hormat Kami, Pihak Skyrent</p>
+              <div style={{ height: '70px', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '10px' }}>
+                <img src="/admin-signature.png" alt="Admin Signature" style={{ maxHeight: '70px', maxWidth: '150px', objectFit: 'contain' }} onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+              </div>
+              <div style={{ borderBottom: '1px solid #9ca3af', width: '200px', margin: '0 auto' }}></div>
+              <p style={{ marginTop: '8px', fontWeight: 'bold', color: '#111827', fontSize: '14px' }}>SKYRENT TEAM</p>
+            </div>
+            <div style={{ textAlign: 'center', width: '250px' }}>
+              <p style={{ marginBottom: '40px', color: '#4b5563', fontSize: '14px' }}>Yang Menerima, Penyewa</p>
+              <div style={{ borderBottom: '1px solid #9ca3af', width: '200px', margin: '0 auto' }}></div>
+              <p style={{ marginTop: '8px', fontWeight: 'bold', color: '#111827', fontSize: '14px', marginBottom: '4px' }}>{customerInfo.name}</p>
+              <p style={{ margin: '0 0 2px 0', color: '#4b5563', fontSize: '12px' }}>{customerInfo.phone || '-'}</p>
+              <p style={{ margin: 0, color: '#4b5563', fontSize: '12px', lineHeight: '1.4' }}>{customerInfo.address || '-'}</p>
+            </div>
+          </div>
+
+          <div style={{ borderTop: '1px solid #e5e7eb', marginTop: '40px', paddingTop: '24px', display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: '#9ca3af' }}>
+            <p>Dengan menerima nota ini, Penyewa dianggap telah membaca dan menyetujui seluruh ketentuan di atas.</p>
+            <p>Halaman 3</p>
+          </div>
+        </div>
+
+        {/* PAGE 4: Transfer Proof (Optional) */}
         {photoTransfer && (
-          <div id="invoice-page-3" style={{ padding: '48px', minHeight: '1131px', display: 'flex', flexDirection: 'column', backgroundColor: '#ffffff', borderTop: '8px solid #0284c7' }}>
+          <div id="invoice-page-4" style={{ padding: '48px', minHeight: '1131px', display: 'flex', flexDirection: 'column', backgroundColor: '#ffffff', borderTop: '8px solid #0284c7' }}>
             <div style={{ marginBottom: '40px', textAlign: 'center' }}>
               <h2 style={{ fontSize: '30px', fontWeight: 'bold', color: '#0369a1', borderBottom: '2px solid #bae6fd', display: 'inline-block', paddingBottom: '8px', paddingLeft: '32px', paddingRight: '32px', margin: 0 }}>LAMPIRAN BUKTI TRANSFER</h2>
             </div>

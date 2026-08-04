@@ -506,6 +506,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
             }
             Swal.close();
           }
+          onRefresh();
           onClose();
         } else {
           throw new Error(data.error);
