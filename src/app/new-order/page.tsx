@@ -113,6 +113,18 @@ export default function NewOrderPage() {
     const rand = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
     return `RNT-${unique}${rand}-${yy}${mm}`;
   });
+  const [invoiceQrCode, setInvoiceQrCode] = useState<string>('');
+
+  useEffect(() => {
+    if (invoiceId) {
+      import('qrcode').then(QRCode => {
+        const url = typeof window !== 'undefined' ? `${window.location.origin}/active-rentals?orderId=${invoiceId}` : invoiceId;
+        QRCode.default.toDataURL(url, { width: 120, margin: 1, color: { dark: '#000000', light: '#ffffff' } })
+          .then(setInvoiceQrCode)
+          .catch(console.error);
+      });
+    }
+  }, [invoiceId]);
   
   // Payment Proof States
   const [isPaymentMode, setIsPaymentMode] = useState(false);
@@ -623,21 +635,29 @@ export default function NewOrderPage() {
     setIsWaitingSignature(true);
     const signUrl = `${window.location.origin}/sign?sessionId=${sId}`;
     
-    const Swal = (await import('sweetalert2')).default;
-    Swal.fire({
-      title: 'Customer Signature',
-      html: `
-        <div class="flex justify-center my-4">
-          <img src="https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(signUrl)}" alt="QR Code" class="w-64 h-64 border rounded-xl" />
-        </div>
-      `,
-      showConfirmButton: true,
-      confirmButtonText: 'Tutup QR (Batal)',
-      confirmButtonColor: '#d1d5db',
-      allowOutsideClick: false,
-    }).then(() => {
-      setIsWaitingSignature(false); // Stop polling if they close the modal before finishing
-    });
+    try {
+      const QRCode = (await import('qrcode')).default;
+      const qrDataUrl = await QRCode.toDataURL(signUrl, { width: 250, margin: 1, color: { dark: '#0284c7', light: '#ffffff' } });
+      
+      const Swal = (await import('sweetalert2')).default;
+      Swal.fire({
+        title: 'Customer Signature',
+        html: `
+          <div class="flex justify-center my-4">
+            <img src="${qrDataUrl}" alt="QR Code" class="w-64 h-64 border rounded-xl" />
+          </div>
+        `,
+        showConfirmButton: true,
+        confirmButtonText: 'Tutup QR (Batal)',
+        confirmButtonColor: '#d1d5db',
+        allowOutsideClick: false,
+      }).then(() => {
+        setIsWaitingSignature(false);
+      });
+    } catch (e) {
+      console.error('Failed to generate QR', e);
+      setIsWaitingSignature(false);
+    }
   };
 
   const confirmPayment = async () => {
@@ -1202,12 +1222,13 @@ export default function NewOrderPage() {
             
             {/* QR CODE SECTION */}
             <div style={{ border: '1px solid #e5e7eb', padding: '12px', borderRadius: '12px', backgroundColor: '#ffffff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)' }}>
-              <img 
-                src={`https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=${encodeURIComponent(typeof window !== 'undefined' ? `${window.location.origin}/active-rentals?orderId=${invoiceId}` : invoiceId)}`} 
-                alt="QR Code" 
-                style={{ width: '120px', height: '120px' }} 
-                crossOrigin="anonymous"
-              />
+              {invoiceQrCode && (
+                <img 
+                  src={invoiceQrCode} 
+                  alt="QR Code" 
+                  style={{ width: '120px', height: '120px' }} 
+                />
+              )}
               <p style={{ margin: '8px 0 0 0', fontSize: '10px', color: '#4b5563', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Scan untuk Pesanan</p>
             </div>
           </div>

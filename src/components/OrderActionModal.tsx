@@ -587,20 +587,29 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
     setIsWaitingSignature(true);
     const signUrl = `${window.location.origin}/sign?sessionId=${sId}`;
     
-    Swal.fire({
-      title: 'Customer Signature',
-      html: `
-        <div class="flex justify-center my-4">
-          <img src="https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(signUrl)}" alt="QR Code" class="w-64 h-64 border rounded-xl" />
-        </div>
-      `,
-      showConfirmButton: true,
-      confirmButtonText: 'Tutup QR (Batal)',
-      confirmButtonColor: '#d1d5db',
-      allowOutsideClick: false,
-    }).then(() => {
+    try {
+      const QRCode = (await import('qrcode')).default;
+      const qrDataUrl = await QRCode.toDataURL(signUrl, { width: 250, margin: 1, color: { dark: '#0284c7', light: '#ffffff' } });
+      
+      Swal.fire({
+        title: 'Customer Signature',
+        html: `
+          <div class="flex justify-center my-4">
+            <img src="${qrDataUrl}" alt="QR Code" class="w-64 h-64 border rounded-xl" />
+          </div>
+        `,
+        showConfirmButton: true,
+        confirmButtonText: 'Tutup QR (Batal)',
+        confirmButtonColor: '#d1d5db',
+        allowOutsideClick: false,
+      }).then(() => {
+        setIsWaitingSignature(false);
+      });
+    } catch (e) {
+      console.error('Failed to generate QR', e);
+      Swal.fire('Error', 'Gagal membuat QR Code', 'error');
       setIsWaitingSignature(false);
-    });
+    }
   };
 
   const sendBillingWA = async () => {

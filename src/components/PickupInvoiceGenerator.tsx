@@ -1,6 +1,6 @@
 'use client';
 
-import { forwardRef, useImperativeHandle, useRef, useState } from 'react';
+import { forwardRef, useImperativeHandle, useRef, useState, useEffect } from 'react';
 import jsPDF from 'jspdf';
 import { toJpeg } from 'html-to-image';
 
@@ -34,6 +34,18 @@ export interface PickupInvoiceRef {
 const PickupInvoiceGenerator = forwardRef<PickupInvoiceRef, {}>((props, ref) => {
   const invoiceRef = useRef<HTMLDivElement>(null);
   const [data, setData] = useState<PickupInvoiceData | null>(null);
+  const [qrCodeUrl, setQrCodeUrl] = useState<string>('');
+
+  useEffect(() => {
+    if (data?.id) {
+      import('qrcode').then(QRCode => {
+        const url = typeof window !== 'undefined' ? `${window.location.origin}/active-rentals?orderId=${data.id}` : data.id;
+        QRCode.default.toDataURL(url, { width: 120, margin: 1, color: { dark: '#000000', light: '#ffffff' } })
+          .then(setQrCodeUrl)
+          .catch(console.error);
+      });
+    }
+  }, [data?.id]);
 
   useImperativeHandle(ref, () => ({
     generateAndSend: async (invoiceData: PickupInvoiceData, skipWa?: boolean) => {
@@ -234,12 +246,13 @@ const PickupInvoiceGenerator = forwardRef<PickupInvoiceRef, {}>((props, ref) => 
           </div>
           
           <div style={{ border: '1px solid #e5e7eb', padding: '12px', borderRadius: '12px', backgroundColor: '#ffffff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)' }}>
-            <img 
-              src={`https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=${encodeURIComponent(typeof window !== 'undefined' ? `${window.location.origin}/active-rentals?orderId=${data.id}` : data.id)}`} 
-              alt="QR Code" 
-              style={{ width: '120px', height: '120px' }} 
-              crossOrigin="anonymous"
-            />
+            {qrCodeUrl && (
+              <img 
+                src={qrCodeUrl} 
+                alt="QR Code" 
+                style={{ width: '120px', height: '120px' }} 
+              />
+            )}
             <p style={{ margin: '8px 0 0 0', fontSize: '10px', color: '#4b5563', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Scan untuk Pesanan</p>
           </div>
         </div>
