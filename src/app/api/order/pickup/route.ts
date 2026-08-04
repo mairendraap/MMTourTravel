@@ -173,7 +173,7 @@ export async function POST(request: Request) {
               transType || (paymentStatus === 'DP' ? 'DP' : 'Pelunasan'),
               paymentMethod || 'Cash',
               nominalPaid,
-              photoProofUrl || ''
+              proofLink || ''
             ]
           ]
         }

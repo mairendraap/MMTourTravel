@@ -137,6 +137,13 @@ export async function POST(request: Request) {
           itemsJson                                 // Updated items JSON
         ];
 
+        console.log("UPDATE ROW LENGTHS:");
+        rowData.forEach((val, idx) => {
+          if (typeof val === 'string' && val.length > 1000) {
+            console.log(`Column ${idx} is suspiciously long: ${val.length} chars`);
+          }
+        });
+
         await sheets.spreadsheets.values.update({
           spreadsheetId: SPREADSHEET_ID,
           range: `Orders!A${rowIndex + 1}:V${rowIndex + 1}`,
@@ -145,42 +152,48 @@ export async function POST(request: Request) {
         });
       }
     } else {
+      const appendData = [
+        orderId,
+        startDate || new Date().toISOString().split('T')[0],
+        endDate || new Date().toISOString().split('T')[0],
+        customerInfo.name,
+        customerInfo.phone,
+        customerInfo.gender,
+        customerInfo.address,
+        totalPrice,
+        isBookingStatus ? 'Book' : 'Sedang Disewa',
+        itemsDetails,
+        customerLink,
+        ktpLink,
+        paymentStatus || 'Belum Lunas',
+        discountAmount,
+        voucherCode,
+        dpNominal,
+        paymentMethod,
+        photoProofUrl || '',
+        notes,
+        customerInfo.institution || '',
+        '', // pelunasanMethod (Column U)
+        JSON.stringify(items), // Items JSON (Column V)
+        signatureUrl || '' // Signature URL (Column W)
+      ];
+
+      console.log("APPEND ROW LENGTHS:");
+      appendData.forEach((val, idx) => {
+        if (typeof val === 'string' && val.length > 1000) {
+          console.log(`Column ${idx} is suspiciously long: ${val.length} chars`);
+        }
+      });
+
       await sheets.spreadsheets.values.append({
         spreadsheetId: SPREADSHEET_ID,
         range: 'Orders!A:A',
         valueInputOption: 'USER_ENTERED',
         insertDataOption: 'INSERT_ROWS',
         requestBody: {
-
-        values: [
-          [
-            orderId,
-            startDate || new Date().toISOString().split('T')[0],
-            endDate || new Date().toISOString().split('T')[0],
-            customerInfo.name,
-            customerInfo.phone,
-            customerInfo.gender,
-            customerInfo.address,
-            totalPrice,
-            isBookingStatus ? 'Book' : 'Sedang Disewa',
-            itemsDetails,
-            customerLink,
-            ktpLink,
-            paymentStatus || 'Belum Lunas',
-            discountAmount,
-            voucherCode,
-            dpNominal,
-            paymentMethod,
-            photoProofUrl || '',
-            notes,
-            customerInfo.institution || '',
-            '', // pelunasanMethod (Column U)
-            JSON.stringify(items), // Items JSON (Column V)
-            signatureUrl || '' // Signature URL (Column W)
-          ]
-        ]
-      }
-    });
+          values: [appendData]
+        }
+      });
     }
 
     // Log to Cashflow if there's payment (Only log if it's new order or there's explicit payment instruction)
