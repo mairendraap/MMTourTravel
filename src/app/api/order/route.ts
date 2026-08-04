@@ -200,7 +200,7 @@ export async function POST(request: Request) {
     // Include Booking orders that pay a DP upfront
     const hasPayment = paymentStatus === 'DP' || paymentStatus === 'Lunas' || (paymentStatus === 'Booking' && dpNominal > 0);
     if (!isEditMode && hasPayment) {
-      const nominalPaid = paymentStatus === 'Lunas' ? Math.max(0, totalPrice - discountAmount) : dpNominal;
+      const nominalPaid = paymentStatus === 'Lunas' ? totalPrice : dpNominal;
       const transType = paymentStatus === 'Lunas' ? 'Lunas Awal' : 'DP Booking';
       
       const now = new Date(new Date().toLocaleString("en-US", {timeZone: "Asia/Jakarta"}));

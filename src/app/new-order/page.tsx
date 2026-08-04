@@ -1416,7 +1416,10 @@ export default function NewOrderPage() {
               <p style={{ marginTop: '8px', fontWeight: 'bold', color: '#111827', fontSize: '14px' }}>SKYRENT TEAM</p>
             </div>
             <div style={{ textAlign: 'center', width: '250px' }}>
-              <p style={{ marginBottom: '40px', color: '#4b5563', fontSize: '14px' }}>Yang Menerima, Penyewa</p>
+              <p style={{ marginBottom: '10px', color: '#4b5563', fontSize: '14px' }}>Yang Menerima, Penyewa</p>
+              <div style={{ height: '70px', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '10px' }}>
+                {signatureUrl && <img src={signatureUrl} alt="Customer Signature" style={{ maxHeight: '70px', maxWidth: '150px', objectFit: 'contain' }} />}
+              </div>
               <div style={{ borderBottom: '1px solid #9ca3af', width: '200px', margin: '0 auto' }}></div>
               <p style={{ marginTop: '8px', fontWeight: 'bold', color: '#111827', fontSize: '14px', marginBottom: '4px' }}>{customerInfo.name}</p>
               <p style={{ margin: '0 0 2px 0', color: '#4b5563', fontSize: '12px' }}>{customerInfo.phone || '-'}</p>
