@@ -629,7 +629,15 @@ export default function NewOrderPage() {
       
     } catch (error: any) {
       console.error('Error processing order:', error);
-      Swal.fire('Terjadi Kesalahan', error.message, 'error');
+      let errMsg = 'Gagal memproses pesanan';
+      if (error?.message) {
+        errMsg = error.message;
+      } else if (typeof error === 'string') {
+        errMsg = error;
+      } else if (error && error.type === 'error' && error.target) {
+        errMsg = 'Gagal memuat gambar (CORS/Network Error pada komponen PDF).';
+      }
+      Swal.fire('Terjadi Kesalahan', errMsg, 'error');
     } finally {
       setIsGenerating(false);
       setIsPaymentMode(false);
