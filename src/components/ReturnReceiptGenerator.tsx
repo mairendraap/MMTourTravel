@@ -480,8 +480,11 @@ const ReturnReceiptGenerator = forwardRef<ReturnReceiptRef, {}>((props, ref) => 
         </div>
         
         <div style={{ marginTop: 'auto', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-          <div style={{ textAlign: 'center', width: '250px' }}>
-            <p style={{ marginBottom: '40px', color: '#4b5563', fontSize: '14px' }}>Hormat Kami, Pihak Skyrent</p>
+          <div style={{ textAlign: 'center', width: '250px', position: 'relative' }}>
+            <p style={{ marginBottom: '10px', color: '#4b5563', fontSize: '14px' }}>Hormat Kami, Pihak Skyrent</p>
+            <div style={{ height: '70px', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '10px' }}>
+              <img src="/admin-signature.png" alt="Admin Signature" style={{ maxHeight: '70px', maxWidth: '150px', objectFit: 'contain' }} onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+            </div>
             <div style={{ borderBottom: '1px solid #9ca3af', width: '200px', margin: '0 auto' }}></div>
             <p style={{ marginTop: '8px', fontWeight: 'bold', color: '#111827', fontSize: '14px' }}>SKYRENT TEAM</p>
           </div>
