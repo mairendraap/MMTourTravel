@@ -478,6 +478,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
         if (data.success) {
           await Swal.fire('Berhasil!', 'Alat berhasil diambil! Status pesanan kini Sedang Disewa.', 'success');
           if (pickupInvoiceRef.current) {
+            Swal.fire({ title: 'Memproses...', text: 'Membuat Invoice Update', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
             try {
               await pickupInvoiceRef.current.generateAndSend({
                 id: selectedOrder.id,
@@ -503,6 +504,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
             } catch (e) {
               console.error("Failed to generate/send invoice:", e);
             }
+            Swal.close();
           }
           onClose();
         } else {
@@ -563,6 +565,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
           } catch (e) {
             console.error("Failed to generate/send receipt:", e);
           }
+          Swal.close();
         }
         
         await Swal.fire('Berhasil!', 'Pesanan berhasil diselesaikan. Nota sudah diunduh & dikirim ke WA pelanggan.', 'success');
