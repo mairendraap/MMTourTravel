@@ -74,7 +74,7 @@ export async function POST(request: Request) {
     }
 
     // 1. Update Orders sheet — find ALL rows with this orderId (handles legacy duplicates)
-    const ordersRes = await sheets.spreadsheets.values.get({ spreadsheetId: SPREADSHEET_ID, range: 'Orders!A:U' });
+    const ordersRes = await sheets.spreadsheets.values.get({ spreadsheetId: SPREADSHEET_ID, range: 'Orders!A:W' });
     const ordersRows = ordersRes.data.values || [];
     const matchingIndices: number[] = [];
     for (let i = 0; i < ordersRows.length; i++) {

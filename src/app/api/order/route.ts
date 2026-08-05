@@ -96,7 +96,7 @@ export async function POST(request: Request) {
     
     if (isEditMode && frontendOrderId) {
       // Edit mode: We must find the row and update it.
-      const ordersRes = await sheets.spreadsheets.values.get({ spreadsheetId: SPREADSHEET_ID, range: 'Orders!A:V' });
+      const ordersRes = await sheets.spreadsheets.values.get({ spreadsheetId: SPREADSHEET_ID, range: 'Orders!A:W' });
       const rows = ordersRes.data.values || [];
       const rowIndex = rows.findIndex(r => r[0] === frontendOrderId);
       
@@ -134,7 +134,8 @@ export async function POST(request: Request) {
           originalNotes,                            // Keep original notes
           originalInstitution,                      // Keep original institution
           originalPelunasanMethod,                  // Keep original pelunasan method
-          itemsJson                                 // Updated items JSON
+          itemsJson,                                // Updated items JSON
+          existingRow[22] || ''                     // Keep original signature URL (Column W)
         ];
 
         console.log("UPDATE ROW LENGTHS:");
@@ -146,7 +147,7 @@ export async function POST(request: Request) {
 
         await sheets.spreadsheets.values.update({
           spreadsheetId: SPREADSHEET_ID,
-          range: `Orders!A${rowIndex + 1}:V${rowIndex + 1}`,
+          range: `Orders!A${rowIndex + 1}:W${rowIndex + 1}`,
           valueInputOption: 'USER_ENTERED',
           requestBody: { values: [rowData] }
         });

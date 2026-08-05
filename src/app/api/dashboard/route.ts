@@ -17,7 +17,7 @@ export async function GET() {
     const sheets = google.sheets({ version: 'v4', auth });
     
     const [ordersRes, itemsRes] = await Promise.all([
-      sheets.spreadsheets.values.get({ spreadsheetId: SPREADSHEET_ID, range: 'Orders!A:V' }),
+      sheets.spreadsheets.values.get({ spreadsheetId: SPREADSHEET_ID, range: 'Orders!A:W' }),
       sheets.spreadsheets.values.get({ spreadsheetId: SPREADSHEET_ID, range: 'Catalog!A:D' })
     ]);
 
