@@ -256,13 +256,28 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
       setCheckoutPaymentMethod('Cash');
       setQrisUrl(null);
       setMidtransOrderId(null);
-      setPickupPaymentStatus(
-        ['Booking', 'Belum Lunas'].includes(selectedOrder.paymentStatus) 
-          ? 'Lunas' 
-          : selectedOrder.paymentStatus || 'Lunas'
-      );
+      setMidtransOrderId(null);
+      setPickupPaymentStatus(selectedOrder.paymentStatus || 'Lunas');
       setDpInputAmount('');
     }
+  }, [selectedOrder]);
+
+  const addedItemsTotal = useMemo(() => {
+    try {
+      if (selectedOrder?.itemsJson) {
+        const parsed = JSON.parse(selectedOrder.itemsJson);
+        let sum = 0;
+        if (Array.isArray(parsed)) {
+          parsed.forEach((item: any) => {
+            if (item.isNew && item.price) {
+              sum += (Number(item.price) || 0) * (Number(item.qty) || 1);
+            }
+          });
+        }
+        return sum;
+      }
+    } catch (e) {}
+    return 0;
   }, [selectedOrder]);
 
   // Generate QRIS when payment method changes to QRIS
@@ -275,6 +290,8 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
       } else if (selectedOrder.paymentStatus === 'DP') {
         // Regular DP order: generate QRIS for the DP nominal amount
         nominal = Number(selectedOrder.dpNominal || 0);
+      } else if (selectedOrder.paymentStatus === 'Lunas') {
+        nominal = addedItemsTotal;
       } else {
         // Full payment (Lunas) or other statuses: pay the remaining total
         nominal = Math.max(0, Number(selectedOrder.total) - (selectedOrder.paymentStatus === 'DP' ? Number(selectedOrder.dpNominal) : 0));
@@ -441,7 +458,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
       
       const totalAmount = Number(selectedOrder.total);
       const dpPaid = Number(selectedOrder.dpNominal || 0);
-      let nominalPaid = selectedOrder.paymentStatus === 'Lunas' ? 0 : Math.max(0, totalAmount - dpPaid);
+      let nominalPaid = selectedOrder.paymentStatus === 'Lunas' ? addedItemsTotal : Math.max(0, totalAmount - dpPaid);
 
       if (checkoutMode === 'pickup') {
          if (pickupPaymentStatus === 'DP') {
@@ -674,9 +691,9 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-gray-900/50 backdrop-blur-sm animate-in fade-in duration-200">
       <div className="bg-white rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200 max-h-[90vh] flex flex-col">
         <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50/50 shrink-0">
-          <h2 className="text-lg font-semibold text-gray-900">
-            {checkoutStep === 0 ? 'Detail Pesanan' : (checkoutMode === 'pickup' ? 'Pembayaran Pengambilan' : 'Pelunasan Pesanan')}
-          </h2>
+          <h3 className="text-xl font-bold text-gray-900">
+            {checkoutStep === 0 ? 'Detail Pesanan' : (checkoutMode === 'pickup' ? 'Pembayaran Pengambilan' : (selectedOrder.paymentStatus === 'Lunas' && addedItemsTotal === 0 ? 'Pengembalian Pesanan' : 'Pelunasan Pesanan'))}
+          </h3>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600 p-1 rounded-md hover:bg-gray-100 transition-colors">
             <X className="w-5 h-5" />
           </button>
@@ -1177,8 +1194,8 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
                 
                 <div className="bg-sky-50 p-4 rounded-xl border border-sky-100">
                   <div className="flex justify-between items-center">
-                    <span className="font-bold text-sky-900 uppercase text-xs">Total Ditagihkan</span>
-                    <span className="font-black text-xl text-sky-600">Rp {(checkoutMode === 'pickup' && pickupPaymentStatus === 'DP') ? Number(dpInputAmount || 0).toLocaleString('id-ID') : (selectedOrder.paymentStatus === 'Lunas' ? 0 : Math.max(0, Number(selectedOrder.total) - Number(selectedOrder.dpNominal || 0))).toLocaleString('id-ID')}</span>
+                    <span className="font-bold text-sky-900 uppercase text-xs">{(selectedOrder.paymentStatus === 'Lunas' && addedItemsTotal > 0) ? 'Sisa Tagihan Tambahan' : 'Total Ditagihkan'}</span>
+                    <span className="font-black text-xl text-sky-600">Rp {(checkoutMode === 'pickup' && pickupPaymentStatus === 'DP') ? Number(dpInputAmount || 0).toLocaleString('id-ID') : (selectedOrder.paymentStatus === 'Lunas' ? addedItemsTotal : Math.max(0, Number(selectedOrder.total) - Number(selectedOrder.dpNominal || 0))).toLocaleString('id-ID')}</span>
                   </div>
                 </div>
                 

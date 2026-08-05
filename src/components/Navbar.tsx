@@ -20,6 +20,8 @@ export default function Navbar() {
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  if (pathname === '/login' || pathname === '/sign') return null;
+
   // Global Actions State
   const [waStatus, setWaStatus] = useState<'DISCONNECTED'|'QR'|'CONNECTED'|'ERROR'>('ERROR');
   const [waQrUrl, setWaQrUrl] = useState<string | null>(null);
