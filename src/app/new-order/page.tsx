@@ -962,7 +962,7 @@ export default function NewOrderPage() {
 
           <div className="mt-4 pt-4 border-t border-gray-200 space-y-3">
             <div className="flex gap-2">
-              <input type="text" value={voucherCode} onChange={(e) => setVoucherCode(e.target.value)} placeholder="Kode Voucher" className="flex-1 min-w-0 bg-white border border-gray-300 rounded-lg px-3 py-2 text-sm text-gray-900 focus:outline-none focus:border-sky-500 uppercase" />
+              <input type="text" value={voucherCode} onChange={(e) => setVoucherCode(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !isVerifyingVoucher && voucherCode) applyVoucher(); }} placeholder="Kode Voucher" className="flex-1 min-w-0 bg-white border border-gray-300 rounded-lg px-3 py-2 text-sm text-gray-900 focus:outline-none focus:border-sky-500 uppercase" />
               <button onClick={applyVoucher} disabled={isVerifyingVoucher || !voucherCode} className="shrink-0 whitespace-nowrap px-4 py-2 bg-gray-100 hover:bg-gray-200 border border-gray-300 text-gray-700 font-medium rounded-lg text-sm transition-colors disabled:opacity-50">Terapkan</button>
             </div>
             {appliedVoucher && (
