@@ -156,6 +156,7 @@ const ReturnReceiptGenerator = forwardRef<ReturnReceiptRef, {}>((props, ref) => 
   const getProxiedUrl = (url: string | null | undefined) => {
     if (!url) return undefined;
     if (url.startsWith('data:')) return url;
+    if (url.startsWith('/uploads/')) return `/api/uploads/${url.split('/').pop()}`;
     if (url.startsWith('/')) return url;
     return `/api/proxy-image?url=${encodeURIComponent(url)}`;
   };
