@@ -169,6 +169,40 @@ app.post('/logout', async (req, res) => {
     }
 });
 
+// Storage Cleanup Cron Job (Runs every 24 hours)
+const uploadsDir = path.join(__dirname, 'public', 'uploads');
+const cleanOldUploads = () => {
+    if (!fs.existsSync(uploadsDir)) return;
+    try {
+        const files = fs.readdirSync(uploadsDir);
+        const now = Date.now();
+        const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000; // 30 Days
+
+        let deletedCount = 0;
+        for (const file of files) {
+            const filePath = path.join(uploadsDir, file);
+            try {
+                const stat = fs.statSync(filePath);
+                if (now - stat.mtimeMs > MAX_AGE_MS) {
+                    fs.unlinkSync(filePath);
+                    deletedCount++;
+                }
+            } catch (err) {
+                // Ignore individual file errors
+            }
+        }
+        if (deletedCount > 0) {
+            console.log(`STORAGE-CLEANUP: Deleted ${deletedCount} old files from uploads folder.`);
+        }
+    } catch (err) {
+        console.error('STORAGE-CLEANUP Error:', err.message);
+    }
+};
+
+// Run cleanup once on startup, then every 24 hours
+setTimeout(cleanOldUploads, 5000); // Wait 5s after boot
+setInterval(cleanOldUploads, 24 * 60 * 60 * 1000);
+
 app.listen(port, () => {
     console.log(`WA-BOT Server berjalan di http://localhost:${port}`);
 });
