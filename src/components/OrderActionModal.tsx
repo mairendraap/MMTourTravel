@@ -600,7 +600,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
   };
 
   const requestSignature = async () => {
-    const sId = selectedOrder.id || `TEMP_${Date.now()}`;
+    const sId = selectedOrder.id ? `${selectedOrder.id}_${Date.now()}` : `TEMP_${Date.now()}`;
     setSignatureSessionId(sId);
     setIsWaitingSignature(true);
     const signUrl = `${window.location.origin}/sign?sessionId=${sId}`;
