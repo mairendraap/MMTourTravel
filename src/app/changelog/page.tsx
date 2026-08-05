@@ -141,6 +141,46 @@ export default function ChangelogPage() {
                 Membetulkan bug pada halaman Keuangan di mana hitungan total pendapatan sebelumnya mengalami anomali penambahan karena kesalahan algoritma dalam pengurangan saldo (pengeluaran). Sistem sekarang menghitung saldo akhir (Laba Bersih) dengan mutlak dan akurat.
               </p>
             </div>
+
+            <div>
+              <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2 mb-2">
+                <span className="w-2 h-2 bg-orange-500 rounded-full"></span>
+                Koreksi Alur Pelunasan & Sisa Tagihan (Zero Balance Edge Case)
+              </h3>
+              <p className="text-gray-600 leading-relaxed text-sm">
+                Memperbaiki sistem salah kalkulasi Sisa Tagihan saat pelanggan mengembalikan barang. Sistem kini dapat membedakan status Lunas murni dengan status Lunas yang memiliki tambahan biaya/denda susulan (via Edit Invoice). Judul konfirmasi juga dinamis berubah menjadi "Pengembalian Pesanan" jika tidak ada tagihan, menghindari kebingungan admin.
+              </p>
+            </div>
+
+            <div>
+              <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2 mb-2">
+                <span className="w-2 h-2 bg-orange-500 rounded-full"></span>
+                Peningkatan Keamanan Kiosk Mode (Tanda Tangan)
+              </h3>
+              <p className="text-gray-600 leading-relaxed text-sm">
+                Menutup celah keamanan pada antarmuka Tanda Tangan Digital dengan menyembunyikan Navbar dan Sidebar (Lockdown). Hal ini mencegah pelanggan yang sedang meminjam perangkat kasir (smartphone/tablet) untuk mengakses modul rahasia secara tidak sengaja (seperti Keuangan atau pengaturan WhatsApp).
+              </p>
+            </div>
+
+            <div>
+              <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2 mb-2">
+                <span className="w-2 h-2 bg-orange-500 rounded-full"></span>
+                Pembersihan Storage Otomatis (Auto-Cleanup Cron Job)
+              </h3>
+              <p className="text-gray-600 leading-relaxed text-sm">
+                Menginjeksi robot pembersih otomatis pada background server untuk mendeteksi dan melenyapkan (purge) foto/berkas pesanan lama (KTP, Wajah, Bukti Transfer) yang umurnya telah melewati 30 hari. Hal ini menjamin ruang penyimpanan (Storage) VPS selalu bersih dan ringan untuk operasional jangka panjang.
+              </p>
+            </div>
+
+            <div>
+              <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2 mb-2">
+                <span className="w-2 h-2 bg-orange-500 rounded-full"></span>
+                Bypass Static Cache (Dynamic API Proxy untuk Nota)
+              </h3>
+              <p className="text-gray-600 leading-relaxed text-sm">
+                Menyempurnakan pemuatan gambar pada generator PDF dengan mengalihkan aset foto lokal menggunakan Dynamic Router Next.js. Pembaruan ini menyapu bersih masalah gambar (seperti tanda tangan) yang sering nge-blank / gagal dimuat karena terblokir cache internal saat di-hosting menggunakan Docker.
+              </p>
+            </div>
           </div>
         </div>
 
