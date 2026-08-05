@@ -294,7 +294,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
         nominal = addedItemsTotal;
       } else {
         // Full payment (Lunas) or other statuses: pay the remaining total
-        nominal = Math.max(0, Number(selectedOrder.total) - (selectedOrder.paymentStatus === 'DP' ? Number(selectedOrder.dpNominal) : 0));
+        nominal = selectedOrder.paymentStatus === 'Lunas' ? addedItemsTotal : Math.max(0, Number(selectedOrder.total) - Number(selectedOrder.dpNominal || 0));
       }
       if (nominal > 0) {
         const timer = setTimeout(() => {
@@ -1260,7 +1260,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
                 ) : (
                   <button 
                     onClick={() => {
-                      let nominal = Math.max(0, Number(selectedOrder.total) - (selectedOrder.paymentStatus === 'DP' ? Number(selectedOrder.dpNominal) : 0));
+                      let nominal = selectedOrder.paymentStatus === 'Lunas' ? addedItemsTotal : Math.max(0, Number(selectedOrder.total) - Number(selectedOrder.dpNominal || 0));
                       if (checkoutMode === 'pickup' && pickupPaymentStatus === 'DP') {
                         if (!dpInputAmount || dpInputAmount <= 0) return Swal.fire('Error', 'Harap isi nominal DP', 'error');
                         nominal = dpInputAmount;

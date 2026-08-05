@@ -105,7 +105,8 @@ const ReturnReceiptGenerator = forwardRef<ReturnReceiptRef, {}>((props, ref) => 
           let formattedPhone = (invoiceData.phone || '').trim().replace(/\D/g, '');
           if (formattedPhone.startsWith('0')) formattedPhone = '62' + formattedPhone.substring(1);
           
-          const message = `Halo ${invoiceData.customer}, terima kasih telah mengembalikan alat yang disewa di Skyrent (Order: *${invoiceData.id}*). Status pesanan sudah dinyatakan SELESAI${invoiceData.paymentStatus === 'Belum Lunas' ? ' namun masih memiliki SISA TAGIHAN (Belum Lunas)' : ' dan LUNAS'}.\n\nBerikut lampiran nota pengembalian alat Anda.`;
+          const statusText = invoiceData.paymentStatus !== 'Lunas' ? `SUDAH DIKEMBALIKAN namun status pesanan BELUM LUNAS` : `SELESAI dan LUNAS`;
+          const message = `Halo ${invoiceData.customer}, terima kasih telah mengembalikan alat yang disewa di Skyrent (Order: *${invoiceData.id}*). Alat ${statusText}.\n\nBerikut lampiran nota pengembalian alat Anda.`;
           
           const formData = new FormData();
           formData.append('phone', formattedPhone);

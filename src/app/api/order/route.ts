@@ -104,14 +104,24 @@ export async function POST(request: Request) {
         const existingRow = rows[rowIndex];
         // Preserve original payment data from the existing row
         const originalPaymentStatus = existingRow[12] || 'Belum Lunas';  // Column M
-        const originalDpNominal = existingRow[15] || 0;                   // Column P
+        const originalDpNominal = existingRow[15] ? Number(existingRow[15]) : 0;                   // Column P
         const originalPaymentMethod = existingRow[16] || 'Cash';          // Column Q
         const originalPhotoProof = existingRow[17] || '';                  // Column R
         const originalNotes = existingRow[18] || '';                       // Column S
         const originalInstitution = existingRow[19] || '';                 // Column T
         const originalPelunasanMethod = existingRow[20] || '';             // Column U
+
+        let newDpNominal = originalDpNominal;
+        let newPaymentStatus = originalPaymentStatus;
+
+        if (additionalPayment && additionalPayment.nominal) {
+          newDpNominal += Number(additionalPayment.nominal);
+          if (originalPaymentStatus === 'Belum Lunas') {
+            newPaymentStatus = 'DP';
+          }
+        }
         
-        // Prepare updated row - preserve original payment data, only update items/total
+        // Prepare updated row - preserve original payment data, only update items/total/dp
         const rowData = [
           frontendOrderId,
           existingRow[1] || startDate || new Date().toISOString().split('T')[0],  // Keep original start date
@@ -125,10 +135,10 @@ export async function POST(request: Request) {
           itemsDetails,                             // Updated items list
           existingRow[10] || customerLink,          // Keep original photo
           existingRow[11] || ktpLink,               // Keep original KTP
-          originalPaymentStatus,                    // Keep original payment status
+          newPaymentStatus,                         // Keep/Update payment status
           discountAmount,                           // Updated discount (merged)
           existingRow[14] || voucherCode,           // Keep original voucher
-          originalDpNominal,                        // Keep original DP nominal
+          newDpNominal,                             // Updated DP nominal
           originalPaymentMethod,                    // Keep original payment method
           originalPhotoProof,                       // Keep original proof
           originalNotes,                            // Keep original notes
