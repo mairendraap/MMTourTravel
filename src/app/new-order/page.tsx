@@ -462,7 +462,6 @@ export default function NewOrderPage() {
   }, [qrisUrl, midtransOrderId]);
 
   const generatePDFAndSave = async () => {
-    if (!invoiceRef.current) return;
     
     // Form Validation
     if (!customerInfo.name.trim()) return Swal.fire('Data Tidak Lengkap', 'Nama Pelanggan harus diisi!', 'warning');
