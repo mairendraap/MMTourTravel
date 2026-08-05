@@ -426,7 +426,7 @@ const ReturnReceiptGenerator = forwardRef<ReturnReceiptRef, {}>((props, ref) => 
           </div>
 
           {/* GRAND TOTAL / SISA TAGIHAN BOX */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px' }}>
             <div style={{ padding: '12px 20px', borderRadius: '8px', backgroundColor: data.paymentStatus === 'Lunas' ? '#dcfce7' : data.paymentStatus === 'DP' ? '#fef9c3' : data.paymentStatus === 'Booking' ? '#f3f4f6' : '#fee2e2', border: `1px solid ${data.paymentStatus === 'Lunas' ? '#86efac' : data.paymentStatus === 'DP' ? '#fde047' : data.paymentStatus === 'Booking' ? '#e5e7eb' : '#fca5a5'}` }}>
               <p style={{ margin: 0, fontSize: '11px', color: '#4b5563', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Status Pembayaran</p>
               <p style={{ margin: '4px 0 0 0', fontSize: '20px', fontWeight: '900', color: data.paymentStatus === 'Booking' ? '#4b5563' : data.paymentStatus === 'Lunas' ? '#16a34a' : data.paymentStatus === 'DP' ? '#d97706' : '#dc2626' }}>
@@ -439,6 +439,17 @@ const ReturnReceiptGenerator = forwardRef<ReturnReceiptRef, {}>((props, ref) => 
                 {data.paymentStatus === 'Lunas' ? 'GRAND TOTAL' : (itemsParsed.length > 0 && addedItems.length > 0 ? 'SISA TAGIHAN TAMBAHAN' : (data.paymentStatus === 'DP' ? 'SISA TAGIHAN' : 'GRAND TOTAL'))}
               </p>
               <p style={{ margin: '4px 0 0 0', fontSize: '24px', fontWeight: '900', color: '#0369a1' }}>Rp {(data.paymentStatus === 'Lunas' ? newGrandTotal : sisaTagihan).toLocaleString('id-ID')}</p>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 'auto' }}>
+            <div style={{ textAlign: 'center', width: '250px' }}>
+              <p style={{ marginBottom: '10px', color: '#4b5563', fontSize: '14px' }}>Yang Menyerahkan, Penyewa</p>
+              <div style={{ height: '70px', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '10px' }}>
+                {data.signatureUrl && <img src={getProxiedUrl(data.signatureUrl)} alt="Customer Signature" style={{ maxHeight: '70px', maxWidth: '150px', objectFit: 'contain' }} />}
+              </div>
+              <div style={{ borderBottom: '1px solid #9ca3af', width: '200px', margin: '0 auto' }}></div>
+              <p style={{ marginTop: '8px', fontWeight: 'bold', color: '#111827', fontSize: '14px', marginBottom: '4px' }}>{data.customer}</p>
             </div>
           </div>
         </div>
