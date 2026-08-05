@@ -294,7 +294,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
         nominal = addedItemsTotal;
       } else {
         // Full payment (Lunas) or other statuses: pay the remaining total
-        nominal = selectedOrder.paymentStatus === 'Lunas' ? addedItemsTotal : Math.max(0, Number(selectedOrder.total) - Number(selectedOrder.dpNominal || 0));
+        nominal = selectedOrder.paymentStatus === 'Lunas' ? Math.max(0, addedItemsTotal - Number(selectedOrder.dpNominal || 0)) : Math.max(0, Number(selectedOrder.total) - Number(selectedOrder.dpNominal || 0));
       }
       if (nominal > 0) {
         const timer = setTimeout(() => {
@@ -1195,7 +1195,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
                 <div className="bg-sky-50 p-4 rounded-xl border border-sky-100">
                   <div className="flex justify-between items-center">
                     <span className="font-bold text-sky-900 uppercase text-xs">{(selectedOrder.paymentStatus === 'Lunas' && addedItemsTotal > 0) ? 'Sisa Tagihan Tambahan' : 'Total Ditagihkan'}</span>
-                    <span className="font-black text-xl text-sky-600">Rp {(checkoutMode === 'pickup' && pickupPaymentStatus === 'DP') ? Number(dpInputAmount || 0).toLocaleString('id-ID') : (selectedOrder.paymentStatus === 'Lunas' ? addedItemsTotal : Math.max(0, Number(selectedOrder.total) - Number(selectedOrder.dpNominal || 0))).toLocaleString('id-ID')}</span>
+                    <span className="font-black text-xl text-sky-600">Rp {(checkoutMode === 'pickup' && pickupPaymentStatus === 'DP') ? Number(dpInputAmount || 0).toLocaleString('id-ID') : (selectedOrder.paymentStatus === 'Lunas' ? Math.max(0, addedItemsTotal - Number(selectedOrder.dpNominal || 0)) : Math.max(0, Number(selectedOrder.total) - Number(selectedOrder.dpNominal || 0))).toLocaleString('id-ID')}</span>
                   </div>
                 </div>
                 
@@ -1260,7 +1260,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
                 ) : (
                   <button 
                     onClick={() => {
-                      let nominal = selectedOrder.paymentStatus === 'Lunas' ? addedItemsTotal : Math.max(0, Number(selectedOrder.total) - Number(selectedOrder.dpNominal || 0));
+                      let nominal = selectedOrder.paymentStatus === 'Lunas' ? Math.max(0, addedItemsTotal - Number(selectedOrder.dpNominal || 0)) : Math.max(0, Number(selectedOrder.total) - Number(selectedOrder.dpNominal || 0));
                       if (checkoutMode === 'pickup' && pickupPaymentStatus === 'DP') {
                         if (!dpInputAmount || dpInputAmount <= 0) return Swal.fire('Error', 'Harap isi nominal DP', 'error');
                         nominal = dpInputAmount;

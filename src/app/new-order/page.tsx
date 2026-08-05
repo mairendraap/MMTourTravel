@@ -1413,7 +1413,8 @@ export default function NewOrderPage() {
                 <img src="/admin-signature.png" alt="Admin Signature" style={{ maxHeight: '70px', maxWidth: '150px', objectFit: 'contain' }} onError={(e) => { e.currentTarget.style.display = 'none'; }} />
               </div>
               <div style={{ borderBottom: '1px solid #9ca3af', width: '200px', margin: '0 auto' }}></div>
-              <p style={{ marginTop: '8px', fontWeight: 'bold', color: '#111827', fontSize: '14px' }}>SKYRENT TEAM</p>
+              <p style={{ marginTop: '8px', fontWeight: 'bold', color: '#111827', fontSize: '14px', marginBottom: '2px' }}>ANANDA ALDIANSYAH</p>
+            <p style={{ margin: 0, color: '#4b5563', fontSize: '12px' }}>Skyrent Team</p>
             </div>
             <div style={{ textAlign: 'center', width: '250px' }}>
               <p style={{ marginBottom: '10px', color: '#4b5563', fontSize: '14px' }}>Yang Menerima, Penyewa</p>
