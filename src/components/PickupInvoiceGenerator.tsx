@@ -77,6 +77,19 @@ const PickupInvoiceGenerator = forwardRef<PickupInvoiceRef, {}>((props, ref) => 
         const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: [pdfWidth, Math.max(297, pdfHeight1)] });
         pdf.addImage(imgData1, 'JPEG', 0, 0, pdfWidth, pdfHeight1);
         
+        // Page 1 Continuations (Dynamic)
+        let contIndex = 0;
+        while (true) {
+          const contPage = invoiceRef.current.querySelector(`#invoice-page-1-cont-${contIndex}`) as HTMLElement;
+          if (!contPage) break;
+          const contImgData = await toJpeg(contPage, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8, useCORS: true, allowTaint: true });
+          const contImgProps = tempPdf.getImageProperties(contImgData);
+          const contPdfHeight = (contImgProps.height * pdfWidth) / contImgProps.width;
+          pdf.addPage([pdfWidth, Math.max(297, contPdfHeight)]);
+          pdf.addImage(contImgData, 'JPEG', 0, 0, pdfWidth, contPdfHeight);
+          contIndex++;
+        }
+        
         const imgProps2 = tempPdf.getImageProperties(imgData2);
         const pdfHeight2 = (imgProps2.height * pdfWidth) / imgProps2.width;
         pdf.addPage([pdfWidth, Math.max(297, pdfHeight2)]);
@@ -270,88 +283,48 @@ const PickupInvoiceGenerator = forwardRef<PickupInvoiceRef, {}>((props, ref) => 
         </div>
 
         {/* ITEMS LIST */}
-        {itemsParsed.length > 0 ? (
-          <>
-            <div style={{ marginBottom: '8px', fontWeight: '500', color: '#9ca3af', fontSize: '12px', borderBottom: '1px solid #e5e7eb', paddingBottom: '4px' }}>
-              Daftar Sewa Awal
-            </div>
-            <table style={{ width: '100%', textAlign: 'left', borderCollapse: 'collapse', marginBottom: addedItems.length > 0 ? '16px' : '32px' }}>
-              <thead>
-                <tr style={{ backgroundColor: '#0284c7', color: '#ffffff' }}>
-                  <th style={{ padding: '8px 16px', fontWeight: '600', fontSize: '12px' }}>Nama Barang</th>
-                  <th style={{ padding: '8px 16px', fontWeight: '600', fontSize: '12px', textAlign: 'center' }}>Qty</th>
-                  <th style={{ padding: '8px 16px', fontWeight: '600', fontSize: '12px', textAlign: 'right' }}>Total (x{globalDays} Hari)</th>
-                </tr>
-              </thead>
-              <tbody>
-                {originalItems.map((item:any, i:number) => (
-                  <tr key={i} style={{ borderBottom: '1px solid #e5e7eb', backgroundColor: '#f9fafb' }}>
-                    <td style={{ padding: '12px 16px', fontWeight: '500', color: '#1f2937' }}>
-                      <div style={{ marginBottom: '4px' }}>{item.name}</div>
-                    </td>
-                    <td style={{ padding: '12px 16px', color: '#4b5563', textAlign: 'center' }}>{item.qty}</td>
-                    <td style={{ padding: '12px 16px', color: '#4b5563', textAlign: 'right' }}>Rp {(Number(item.pricePerDay || 0) * item.qty * globalDays).toLocaleString('id-ID')}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-
-            {addedItems.length > 0 && (
-              <>
-                <div style={{ marginBottom: '8px', fontWeight: '500', color: '#0ea5e9', fontSize: '12px', borderBottom: '1px dashed #bae6fd', paddingBottom: '4px' }}>
-                  Tambahan Sewa
-                </div>
-                <table style={{ width: '100%', textAlign: 'left', borderCollapse: 'collapse', marginBottom: '32px' }}>
-                  <thead>
-                    <tr style={{ backgroundColor: '#0ea5e9', color: '#ffffff' }}>
-                      <th style={{ padding: '8px 16px', fontWeight: '600', fontSize: '12px' }}>Nama Barang</th>
-                      <th style={{ padding: '8px 16px', fontWeight: '600', fontSize: '12px', textAlign: 'center' }}>Waktu</th>
-                      <th style={{ padding: '8px 16px', fontWeight: '600', fontSize: '12px', textAlign: 'center' }}>Qty</th>
-                      <th style={{ padding: '8px 16px', fontWeight: '600', fontSize: '12px', textAlign: 'right' }}>Total</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {addedItems.map((item:any, i:number) => {
-                      const isOneTimeFee = item.isCustom && item.isOneTimeFee;
-                      const itemDays = isOneTimeFee ? 1 : calculateDays(item.startDate, item.endDate);
-                      return (
-                        <tr key={i} style={{ borderBottom: '1px solid #e5e7eb', backgroundColor: '#f0f9ff' }}>
-                          <td style={{ padding: '12px 16px', fontWeight: '500', color: '#1f2937' }}>
-                            <div style={{ marginBottom: '4px' }}>{item.name}</div>
-                          </td>
-                          <td style={{ padding: '12px 16px', color: '#4b5563', textAlign: 'center', fontSize: '11px' }}>
-                            {item.startDate?.slice(5, 10)} s/d {item.endDate?.slice(5, 10)}
-                            <br/><span style={{ color: '#0284c7' }}>({itemDays} Hari)</span>
-                          </td>
-                          <td style={{ padding: '12px 16px', color: '#4b5563', textAlign: 'center' }}>{item.qty}</td>
-                          <td style={{ padding: '12px 16px', color: '#4b5563', textAlign: 'right' }}>Rp {(Number(item.pricePerDay || 0) * item.qty * itemDays).toLocaleString('id-ID')}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </>
-            )}
-          </>
-        ) : (
-          <table style={{ width: '100%', textAlign: 'left', borderCollapse: 'collapse', marginBottom: '32px' }}>
-            <thead>
-              <tr style={{ backgroundColor: '#0284c7', color: '#ffffff' }}>
-                <th style={{ padding: '12px 16px', fontWeight: '600', fontSize: '14px' }}>Nama Barang</th>
-                <th style={{ padding: '12px 16px', fontWeight: '600', fontSize: '14px', textAlign: 'center' }}>Qty</th>
-              </tr>
-            </thead>
-            <tbody>
-              {originalItems.map((item:any, i:number) => (
-                <tr key={i} style={{ borderBottom: '1px solid #e5e7eb' }}>
-                  <td style={{ padding: '16px', fontWeight: '500', color: '#1f2937' }}>
-                    <div style={{ marginBottom: '4px' }}>{item.name}</div>
+        <table style={{ width: '100%', textAlign: 'left', borderCollapse: 'collapse', marginBottom: '16px' }}>
+          <thead>
+            <tr style={{ backgroundColor: '#0284c7', color: '#ffffff' }}>
+              <th style={{ padding: '8px 16px', fontWeight: '600', fontSize: '12px' }}>Nama Barang</th>
+              <th style={{ padding: '8px 16px', fontWeight: '600', fontSize: '12px', textAlign: 'center' }}>Waktu</th>
+              <th style={{ padding: '8px 16px', fontWeight: '600', fontSize: '12px', textAlign: 'center' }}>Qty</th>
+              <th style={{ padding: '8px 16px', fontWeight: '600', fontSize: '12px', textAlign: 'right' }}>Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {itemsParsed.slice(0, 6).map((item:any, i:number) => {
+              const isAddedItem = !!item.isAddedItem;
+              const isOneTimeFee = item.isCustom && item.isOneTimeFee;
+              const itemDays = isAddedItem ? (isOneTimeFee ? 1 : calculateDays(item.startDate, item.endDate)) : globalDays;
+              
+              return (
+                <tr key={i} style={{ borderBottom: '1px solid #e5e7eb', backgroundColor: isAddedItem ? '#f0f9ff' : '#f9fafb' }}>
+                  <td style={{ padding: '12px 16px', fontWeight: '500', color: '#1f2937' }}>
+                    <div style={{ marginBottom: '4px' }}>
+                      {item.name}
+                      {isAddedItem && <span style={{ color: '#0ea5e9', fontSize: '10px', marginLeft: '4px', border: '1px solid #bae6fd', padding: '2px 4px', borderRadius: '4px', backgroundColor: '#e0f2fe' }}>Tambahan</span>}
+                    </div>
                   </td>
-                  <td style={{ padding: '16px', color: '#4b5563', textAlign: 'center' }}>{item.qty}</td>
+                  <td style={{ padding: '12px 16px', color: '#4b5563', textAlign: 'center', fontSize: '11px' }}>
+                    {isAddedItem ? (
+                      <>
+                        {item.startDate?.slice(5, 10)} s/d {item.endDate?.slice(5, 10)}
+                        <br/><span style={{ color: '#0284c7' }}>({itemDays} Hari)</span>
+                      </>
+                    ) : (
+                      `${globalDays} Hari`
+                    )}
+                  </td>
+                  <td style={{ padding: '12px 16px', color: '#4b5563', textAlign: 'center' }}>{item.qty}</td>
+                  <td style={{ padding: '12px 16px', color: '#4b5563', textAlign: 'right' }}>Rp {(Number(item.pricePerDay || 0) * item.qty * itemDays).toLocaleString('id-ID')}</td>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              );
+            })}
+          </tbody>
+        </table>
+        {itemsParsed.length > 6 && (
+          <p style={{ color: '#0284c7', fontStyle: 'italic', fontSize: '12px', margin: 0, marginBottom: '16px' }}>*Daftar barang berlanjut ke halaman berikutnya...</p>
         )}
 
         <div style={{ marginTop: 'auto' }}>
@@ -468,6 +441,64 @@ const PickupInvoiceGenerator = forwardRef<PickupInvoiceRef, {}>((props, ref) => 
           <p>Halaman 1/3</p>
         </div>
       </div>
+
+      {/* PAGE 1 CONTINUATIONS (DYNAMIC) */}
+      {Array.from({ length: Math.ceil(Math.max(0, itemsParsed.length - 6) / 12) }).map((_, pageIndex) => {
+        const startIdx = 6 + (pageIndex * 12);
+        const endIdx = startIdx + 12;
+        const pageItems = itemsParsed.slice(startIdx, endIdx);
+        
+        return (
+          <div key={`cont-${pageIndex}`} id={`invoice-page-1-cont-${pageIndex}`} style={{ padding: '48px', minHeight: '1131px', display: 'flex', flexDirection: 'column', backgroundColor: '#ffffff', position: 'relative', borderTop: '8px solid #0284c7' }}>
+            <div style={{ marginBottom: '24px' }}>
+              <h2 style={{ fontSize: '20px', fontWeight: 'bold', color: '#0284c7', margin: 0 }}>Lanjutan Daftar Barang (Order: {data.id})</h2>
+            </div>
+            
+            <table style={{ width: '100%', textAlign: 'left', borderCollapse: 'collapse' }}>
+              <thead>
+                <tr style={{ backgroundColor: '#0284c7', color: '#ffffff' }}>
+                  <th style={{ padding: '8px 16px', fontWeight: '600', fontSize: '12px' }}>Nama Barang</th>
+                  <th style={{ padding: '8px 16px', fontWeight: '600', fontSize: '12px', textAlign: 'center' }}>Waktu</th>
+                  <th style={{ padding: '8px 16px', fontWeight: '600', fontSize: '12px', textAlign: 'center' }}>Qty</th>
+                  <th style={{ padding: '8px 16px', fontWeight: '600', fontSize: '12px', textAlign: 'right' }}>Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {pageItems.map((item:any, i:number) => {
+                  const isAddedItem = !!item.isAddedItem;
+                  const isOneTimeFee = item.isCustom && item.isOneTimeFee;
+                  const itemDays = isAddedItem ? (isOneTimeFee ? 1 : calculateDays(item.startDate, item.endDate)) : globalDays;
+                  return (
+                    <tr key={i} style={{ borderBottom: '1px solid #e5e7eb', backgroundColor: isAddedItem ? '#f0f9ff' : '#f9fafb' }}>
+                      <td style={{ padding: '12px 16px', fontWeight: '500', color: '#1f2937' }}>
+                        <div style={{ marginBottom: '4px' }}>
+                          {item.name}
+                          {isAddedItem && <span style={{ color: '#0ea5e9', fontSize: '10px', marginLeft: '4px', border: '1px solid #bae6fd', padding: '2px 4px', borderRadius: '4px', backgroundColor: '#e0f2fe' }}>Tambahan</span>}
+                        </div>
+                      </td>
+                      <td style={{ padding: '12px 16px', color: '#4b5563', textAlign: 'center', fontSize: '11px' }}>
+                        {isAddedItem ? (
+                          <>
+                            {item.startDate?.slice(5, 10)} s/d {item.endDate?.slice(5, 10)}
+                            <br/><span style={{ color: '#0284c7' }}>({itemDays} Hari)</span>
+                          </>
+                        ) : (
+                          `${globalDays} Hari`
+                        )}
+                      </td>
+                      <td style={{ padding: '12px 16px', color: '#4b5563', textAlign: 'center' }}>{item.qty}</td>
+                      <td style={{ padding: '12px 16px', color: '#4b5563', textAlign: 'right' }}>Rp {(Number(item.pricePerDay || 0) * item.qty * itemDays).toLocaleString('id-ID')}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            <div style={{ marginTop: 'auto', textAlign: 'center', color: '#9ca3af', fontSize: '12px' }}>
+              Halaman {pageIndex + 2} dari Total Halaman Invoice
+            </div>
+          </div>
+        );
+      })}
 
       {/* PAGE 2: SYARAT DAN KETENTUAN */}
       <div id="invoice-page-2" style={{ padding: '48px', minHeight: '1131px', display: 'flex', flexDirection: 'column', backgroundColor: '#ffffff', borderTop: '8px solid #0284c7' }}>

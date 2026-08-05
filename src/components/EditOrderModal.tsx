@@ -252,7 +252,15 @@ export default function EditOrderModal({ order, onClose, onSuccess }: EditOrderM
   };
 
   return (
-    <div className="fixed inset-0 z-[150] flex items-center justify-center bg-gray-900/50 backdrop-blur-sm p-4 animate-in fade-in">
+    <div 
+      className="fixed inset-0 z-[150] flex items-center justify-center bg-gray-900/50 backdrop-blur-sm p-4 animate-in fade-in"
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          handleSave();
+        }
+      }}
+    >
       <div className="bg-white rounded-2xl w-full max-w-4xl shadow-2xl flex flex-col max-h-[90vh]">
         <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center shrink-0">
           <div>

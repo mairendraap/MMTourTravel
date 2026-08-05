@@ -551,6 +551,19 @@ export default function NewOrderPage() {
       const pdfHeight1 = (imgProps1.height * pdfWidth) / imgProps1.width;
       pdf.addImage(imgData1, 'JPEG', 0, 0, pdfWidth, pdfHeight1);
       
+      // Page 1 Continuations (Dynamic)
+      let contIndex = 0;
+      while (true) {
+        const contPage = document.getElementById(`invoice-page-1-cont-${contIndex}`);
+        if (!contPage) break;
+        const contImgData = await toJpeg(contPage, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8 });
+        pdf.addPage();
+        const contImgProps = pdf.getImageProperties(contImgData);
+        const contPdfHeight = (contImgProps.height * pdfWidth) / contImgProps.width;
+        pdf.addImage(contImgData, 'JPEG', 0, 0, pdfWidth, contPdfHeight);
+        contIndex++;
+      }
+      
       // Page 2
       pdf.addPage();
       const imgProps2 = pdf.getImageProperties(imgData2);
@@ -1205,7 +1218,8 @@ export default function NewOrderPage() {
       )}
 
       {/* Hidden Invoice Template for PDF Generation */}
-      <div ref={invoiceRef} style={{ position: 'fixed', top: '-9999px', left: '-9999px', width: '800px', backgroundColor: '#ffffff', color: '#191919', fontFamily: 'sans-serif', zIndex: -1000, pointerEvents: 'none' }}>
+      {isGenerating && (
+        <div ref={invoiceRef} style={{ position: 'fixed', top: '-9999px', left: '-9999px', width: '800px', backgroundColor: '#ffffff', color: '#191919', fontFamily: 'sans-serif', zIndex: -1000, pointerEvents: 'none' }}>
         {/* PAGE 1: Order Details */}
         <div id="invoice-page-1" style={{ padding: '48px', minHeight: '1131px', display: 'flex', flexDirection: 'column', backgroundColor: '#ffffff', position: 'relative' }}>
 
@@ -1259,7 +1273,7 @@ export default function NewOrderPage() {
               </tr>
             </thead>
             <tbody>
-              {items.map((item, i) => (
+              {items.slice(0, 6).map((item, i) => (
                 <tr key={i} style={{ borderBottom: '1px solid #e5e7eb' }}>
                   <td style={{ padding: '16px', fontWeight: '500', color: '#1f2937' }}>
                     <div style={{ marginBottom: '4px' }}>{item.name}</div>
@@ -1272,6 +1286,9 @@ export default function NewOrderPage() {
               ))}
             </tbody>
           </table>
+          {items.length > 6 && (
+            <p style={{ color: '#0284c7', fontStyle: 'italic', fontSize: '12px', margin: 0, marginBottom: '16px' }}>*Daftar barang berlanjut ke halaman berikutnya...</p>
+          )}
 
           <div style={{ marginTop: 'auto', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
             {/* PAYMENT STATUS */}
@@ -1302,6 +1319,48 @@ export default function NewOrderPage() {
             </div>
           </div>
         </div>
+
+        {/* PAGE 1 CONTINUATIONS (DYNAMIC) */}
+        {Array.from({ length: Math.ceil(Math.max(0, items.length - 6) / 12) }).map((_, pageIndex) => {
+          const startIdx = 6 + (pageIndex * 12);
+          const endIdx = startIdx + 12;
+          const pageItems = items.slice(startIdx, endIdx);
+          
+          return (
+            <div key={`cont-${pageIndex}`} id={`invoice-page-1-cont-${pageIndex}`} style={{ padding: '48px', minHeight: '1131px', display: 'flex', flexDirection: 'column', backgroundColor: '#ffffff', position: 'relative', borderTop: '8px solid #0284c7' }}>
+              <div style={{ marginBottom: '24px' }}>
+                <h2 style={{ fontSize: '20px', fontWeight: 'bold', color: '#0284c7', margin: 0 }}>Lanjutan Daftar Barang (Order: {invoiceId})</h2>
+              </div>
+              
+              <table style={{ width: '100%', textAlign: 'left', borderCollapse: 'collapse' }}>
+                <thead>
+                  <tr style={{ backgroundColor: '#0284c7', color: '#ffffff' }}>
+                    <th style={{ padding: '12px 16px', fontWeight: '600', fontSize: '14px' }}>Nama Barang</th>
+                    <th style={{ padding: '12px 16px', fontWeight: '600', fontSize: '14px' }}>Qty</th>
+                    <th style={{ padding: '12px 16px', fontWeight: '600', fontSize: '14px' }}>Harga/Hari</th>
+                    <th style={{ padding: '12px 16px', fontWeight: '600', fontSize: '14px', textAlign: 'right' }}>Subtotal/Hari</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pageItems.map((item, i) => (
+                    <tr key={i} style={{ borderBottom: '1px solid #e5e7eb' }}>
+                      <td style={{ padding: '16px', fontWeight: '500', color: '#1f2937' }}>
+                        <div style={{ marginBottom: '4px' }}>{item.name}</div>
+                        <div style={{ fontSize: '11px', color: '#6b7280', fontWeight: 'normal' }}>ID: {item.catalogId || 'CUSTOM'}</div>
+                      </td>
+                      <td style={{ padding: '16px', color: '#4b5563' }}>{item.qty}</td>
+                      <td style={{ padding: '16px', color: '#4b5563' }}>Rp {Number(item.pricePerDay).toLocaleString('id-ID')}</td>
+                      <td style={{ padding: '16px', textAlign: 'right', fontWeight: '500', color: '#1f2937' }}>Rp {(Number(item.pricePerDay) * item.qty).toLocaleString('id-ID')}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <div style={{ marginTop: 'auto', textAlign: 'center', color: '#9ca3af', fontSize: '12px' }}>
+                Halaman {pageIndex + 2} dari Total Halaman Invoice
+              </div>
+            </div>
+          );
+        })}
 
         {/* PAGE 2: Customer Details */}
         <div id="invoice-page-2" style={{ padding: '48px', minHeight: '1131px', display: 'flex', flexDirection: 'column', backgroundColor: '#ffffff', borderTop: '8px solid #0284c7' }}>
@@ -1446,6 +1505,7 @@ export default function NewOrderPage() {
           </div>
         )}
       </div>
+      )}
 
       {isCatalogModalOpen && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-gray-900/50 backdrop-blur-sm p-4 animate-in fade-in duration-200">

@@ -25,7 +25,13 @@ date: 05 Agustus 2026
 *   **Manajemen Trip/Perjalanan (Modul Keuangan)**
     *   Penambahan kategori "Trip" untuk mencatat detail biaya operasional perjalanan (seperti: bensin, parkir, dan tol) agar perhitungan laba rugi perusahaan lebih akurat.
 *   **Pembaruan Sistem Diskon/Voucher**
-    *   Penambahan parameter minimum durasi hari sewa pada logika penggunaan voucher, sehingga kode promo tidak bisa disalahgunakan untuk durasi sewa yang tidak memenuhi syarat.
+    *   Penambahan parameter minimum durasi hari sewa pada logika penggunaan voucher, sehingga kode promo tidak bisa disalahgunakan untuk durasi sewa yang tidak memenuhi syarat. Selain itu, pengecekan kode kini mendukung tombol **Enter** di *keyboard* selain menekan tombol Terapkan.
+*   **Pembaruan Identitas Nota (Signature Branding)**
+    *   Perubahan nama otoritas sistem pada area tanda tangan *admin* di seluruh Invoice dan Nota Pengembalian menjadi spesifik atas nama "ANANDA ALDIANSYAH" sebagai representasi Skyrent Team.
+*   **Pembaruan Template WhatsApp Pengembalian**
+    *   Sistem sekarang mendeteksi secara spesifik pesanan yang sudah dikembalikan namun *Sisa Tagihannya* belum dilunasi. Template pesan otomatis ke pelanggan akan menegaskan bahwa barang "SUDAH DIKEMBALIKAN namun status pesanan BELUM LUNAS".
+*   **Paginasi Dinamis Pada Nota PDF (Dynamic PDF Pagination)**
+    *   Nota cetak digital telah dilengkapi *Algoritma Auto-Pagination*. Jika keranjang pesanan pelanggan memuat lebih dari 6 (*enam*) varian/item, sistem secara cerdas akan menambahkan halaman ekstra/lanjutan khusus untuk daftar barang sebelum menampilkan halaman Syarat & Ketentuan dan Data Diri.
 
 ## 2. PEMBETULAN SISTEM & OPTIMALISASI (BUG FIXES & OPTIMIZATIONS)
 
@@ -37,8 +43,18 @@ date: 05 Agustus 2026
     *   Mengatasi isu *CORS (Cross-Origin Resource Sharing)* pada *engine* pembuat PDF (*html-to-image*) yang sebelumnya menyebabkan sistem gagal *(blank / error tak terdeteksi)* saat akan mencetak atau mengirim nota WhatsApp yang memuat tanda tangan/logo.
 *   **Optimalisasi UI/UX (Notifikasi & Auto-Refresh)**
     *   Penambahan *Progress Indicator / Loading Blockers* (menggunakan *SweetAlert2*) saat sistem sedang memproses pesanan berat untuk mencegah admin melakukan klik ganda. Selain itu, sinkronisasi *realtime* telah dibetulkan, sehingga Dashboard otomatis memuat ulang (*auto-refresh*) data seketika setelah pesanan diselesaikan (baik Pickup maupun Return).
+*   **Optimalisasi Performa Render (Anti-Lag)**
+    *   Merombak sistem *render* Generator PDF di halaman *Buat Pesanan Baru*. Sistem sekarang tidak akan memproses *cache* HTML/DOM Nota di latar belakang secara *realtime* (yang sebelumnya menyebabkan *website* terasa sangat berat/lag saat mengetik atau menambah banyak barang). Rendering hanya dilakukan seketika saat tombol "Simpan" ditekan, membuat UI kembali sangat cepat dan enteng (ngebut).
+*   **Integrasi Tombol 'Enter' Global**
+    *   Sistem sekarang mendengarkan tombol **Enter** di *keyboard* untuk mengeksekusi aksi utama secara instan. Admin kini bisa menekan Enter untuk *Submit* Voucher, *Menyimpan Perubahan* di Edit Pesanan, dan *Menyelesaikan Pesanan* di *Action Modal* tanpa perlu menggunakan *mouse*.
+*   **Standarisasi Visual Rincian Pembayaran**
+    *   Tampilan rincian matematika pada Modal *Detail Pesanan / Riwayat Selesai* kini disesuaikan dengan standar *Rekap Keuangan*. Detail kini dengan tegas menampilkan `Total Sewa (Grand Total)`, `Sudah Dibayar`, dan `Sisa Tagihan` (membuang metrik membingungkan) untuk langsung menjawab pertanyaan finansial admin.
 *   **Koreksi Kalkulasi Akuntansi (Keuangan)**
     *   Membetulkan *bug* pada halaman Keuangan di mana hitungan total pendapatan sebelumnya mengalami anomali penambahan karena kesalahan algoritma dalam pengurangan saldo (pengeluaran). Sistem sekarang menghitung saldo akhir (Laba Bersih) dengan mutlak dan akurat.
+*   **Perbaikan Kalkulasi Tambahan Sewa (Add-Ons Balance Fixing)**
+    *   Membetulkan *bug* kritikal terkait fitur *Edit Pesanan* (Add-On) yang sebelumnya gagal menyimpan item tambahan ke dalam *database*. Sistem sekarang akan mendata item baru dengan sempurna sekaligus membetulkan logika kalkulasi saat pelunasan, sehingga pesanan dengan status Lunas yang mendapat Tambahan Sewa tidak lagi merusak *Rekap Keuangan* yang menyebabkan efek domino surplus nominal.
+*   **Perbaikan Kegagalan Render Tanda Tangan**
+    *   Membetulkan kendala pada modul serah terima di mana kanvas Tanda Tangan pelanggan tertimpa oleh *cache* tanda tangan sebelumnya dari perangkat yang sama.
 
 <br/><br/>
 <div align="right">

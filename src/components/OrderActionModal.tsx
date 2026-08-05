@@ -15,6 +15,10 @@ function OrderSummaryDetails({ order }: { order: any }) {
   const parsed = parseOrderItems(order);
   
   if (!parsed.hasParsedItems) {
+    const totalSewa = Number(order.total) + Number(order.discountAmount || 0);
+    const totalDibayar = (order.paymentStatus === 'Lunas' ? totalSewa : Number(order.dpNominal || 0)) + parsed.additionalPaid;
+    const sisaTagihan = Math.max(0, totalSewa - totalDibayar);
+
     return (
       <>
         <div className="bg-gray-50 p-4 rounded-lg border border-gray-100 mt-4">
@@ -30,40 +34,26 @@ function OrderSummaryDetails({ order }: { order: any }) {
 
         <div className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm space-y-2 mt-4">
           <h4 className="font-bold text-gray-800 border-b border-gray-100 pb-2 mb-3">Rincian Pembayaran</h4>
-          <div className="flex justify-between text-sm text-gray-600">
-            <span>Metode Pembayaran:</span>
-            <span className="font-bold">{order.paymentMethod || 'Cash'}</span>
+          <div className="flex justify-between text-sm text-gray-600 font-bold">
+            <span>Total Sewa (Grand Total):</span>
+            <span>Rp {totalSewa.toLocaleString('id-ID')}</span>
           </div>
-          <div className="flex justify-between text-sm text-gray-600">
-            <span>Subtotal:</span>
-            <span>Rp {(Number(order.total) + Number(order.discountAmount || 0)).toLocaleString('id-ID')}</span>
+          <div className="flex justify-between text-sm text-emerald-600 font-bold">
+            <span>Sudah Dibayar:</span>
+            <span>Rp {totalDibayar.toLocaleString('id-ID')}</span>
           </div>
-          {Number(order.discountAmount || 0) > 0 && (
-            <div className="flex justify-between text-sm text-emerald-600 font-medium">
-              <span>Diskon:</span>
-              <span>- Rp {Number(order.discountAmount).toLocaleString('id-ID')}</span>
-            </div>
-          )}
-          {Number(order.dpNominal || 0) > 0 && (
-            <div className="flex justify-between text-sm text-amber-600 font-medium">
-              <span>DP / Uang Muka:</span>
-              <span>- Rp {Number(order.dpNominal).toLocaleString('id-ID')}</span>
-            </div>
-          )}
-          {parsed.additionalPaid > 0 && (
-            <div className="flex justify-between text-sm text-amber-600 font-medium">
-              <span>Sudah Dibayar (Tambahan):</span>
-              <span>- Rp {parsed.additionalPaid.toLocaleString('id-ID')}</span>
-            </div>
-          )}
           <div className="flex justify-between font-black text-lg text-gray-900 pt-3 border-t border-gray-100 mt-2">
-            <span>Grand Total / Sisa Bayar:</span>
-            <span>Rp {parsed.sisaTagihan.toLocaleString('id-ID')}</span>
+            <span>Sisa Tagihan:</span>
+            <span className={sisaTagihan > 0 ? "text-amber-600" : "text-sky-700"}>Rp {sisaTagihan.toLocaleString('id-ID')}</span>
           </div>
         </div>
       </>
     );
   }
+
+  const totalSewa = parsed.subTotal;
+  const totalDibayar = parsed.originalPaid + parsed.additionalPaid;
+  const sisaTagihan = parsed.sisaTagihan;
 
   return (
     <>
@@ -93,29 +83,23 @@ function OrderSummaryDetails({ order }: { order: any }) {
 
       <div className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm space-y-2 mt-4">
         <h4 className="font-bold text-gray-800 border-b border-gray-100 pb-2 mb-3">Rincian Pembayaran Keseluruhan</h4>
-        <div className="flex justify-between text-sm text-gray-600">
-          <span>Subtotal:</span>
-          <span>Rp {parsed.subTotal.toLocaleString('id-ID')}</span>
+        <div className="flex justify-between text-sm text-gray-600 font-bold">
+          <span>Total Sewa (Grand Total):</span>
+          <span>Rp {totalSewa.toLocaleString('id-ID')}</span>
         </div>
         {parsed.discountAmount > 0 && (
-          <div className="flex justify-between text-sm text-emerald-600 font-medium">
-            <span>Diskon Merger:</span>
+          <div className="flex justify-between text-sm text-gray-500 font-medium">
+            <span>Diskon:</span>
             <span>- Rp {parsed.discountAmount.toLocaleString('id-ID')}</span>
           </div>
         )}
-        <div className="flex justify-between text-sm text-amber-600 font-medium border-b border-gray-100 pb-2 mb-2">
-          <span>Sudah Dibayar (Awal):</span>
-          <span>- Rp {parsed.originalPaid.toLocaleString('id-ID')}</span>
+        <div className="flex justify-between text-sm text-emerald-600 font-bold mt-1">
+          <span>Sudah Dibayar:</span>
+          <span>Rp {totalDibayar.toLocaleString('id-ID')}</span>
         </div>
-        {parsed.additionalPaid > 0 && (
-          <div className="flex justify-between text-sm text-amber-600 font-medium border-b border-gray-100 pb-2 mb-2">
-            <span>Sudah Dibayar (Tambahan):</span>
-            <span>- Rp {parsed.additionalPaid.toLocaleString('id-ID')}</span>
-          </div>
-        )}
-        <div className="flex justify-between font-black text-lg text-gray-900 pt-1">
-          <span>Sisa Tagihan / Grand Total:</span>
-          <span className="text-sky-700">Rp {parsed.sisaTagihan.toLocaleString('id-ID')}</span>
+        <div className="flex justify-between font-black text-lg text-gray-900 pt-3 border-t border-gray-100 mt-2">
+          <span>Sisa Tagihan:</span>
+          <span className={sisaTagihan > 0 ? "text-amber-600" : "text-sky-700"}>Rp {sisaTagihan.toLocaleString('id-ID')}</span>
         </div>
       </div>
     </>
@@ -688,7 +672,29 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
   if (!selectedOrder) return null;
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-gray-900/50 backdrop-blur-sm animate-in fade-in duration-200">
+    <div 
+      className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-gray-900/50 backdrop-blur-sm animate-in fade-in duration-200"
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          // If in step 0 and not completed, go to step 1
+          if (checkoutStep === 0 && selectedOrder.status === 'Booking') {
+            e.preventDefault();
+            setCheckoutMode('pickup');
+            setCheckoutStep(1);
+          } else if (checkoutStep === 0 && selectedOrder.status === 'Aktif') {
+            e.preventDefault();
+            setCheckoutMode('return');
+            setCheckoutStep(1);
+          } else if (checkoutStep === 1 && !isCompleting) {
+            // Selesaikan Pesanan
+            e.preventDefault();
+            if (checkoutPaymentMethod !== 'Transfer' && checkoutPaymentMethod !== 'QRIS') {
+              confirmCheckout(false);
+            }
+          }
+        }
+      }}
+    >
       <div className="bg-white rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200 max-h-[90vh] flex flex-col">
         <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50/50 shrink-0">
           <h3 className="text-xl font-bold text-gray-900">
