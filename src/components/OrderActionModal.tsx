@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Clock, CheckCircle, X, RefreshCcw, Camera, Image as ImageIcon, FileText, Send, AlertTriangle, PenTool } from 'lucide-react';
 import { playBeep, playShutter, playSuccess } from '@/utils/sound';
 import Webcam from 'react-webcam';
