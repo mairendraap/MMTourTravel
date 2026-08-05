@@ -62,10 +62,10 @@ const PickupInvoiceGenerator = forwardRef<PickupInvoiceRef, {}>((props, ref) => 
         const page3 = invoiceRef.current.querySelector('#invoice-page-3') as HTMLElement;
         const page4 = invoiceRef.current.querySelector('#invoice-page-4') as HTMLElement;
         
-        const imgData1 = await toJpeg(page1, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8 });
-        const imgData2 = await toJpeg(page2, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8 });
-        const imgData3 = page3 ? await toJpeg(page3, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8 }) : null;
-        const imgData4 = page4 ? await toJpeg(page4, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8 }) : null;
+        const imgData1 = await toJpeg(page1, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8, useCORS: true, allowTaint: true });
+        const imgData2 = await toJpeg(page2, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8, useCORS: true, allowTaint: true });
+        const imgData3 = page3 ? await toJpeg(page3, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8, useCORS: true, allowTaint: true }) : null;
+        const imgData4 = page4 ? await toJpeg(page4, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8, useCORS: true, allowTaint: true }) : null;
         
         // Create a temporary jsPDF instance to access getImageProperties safely
         const tempPdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
@@ -155,8 +155,19 @@ const PickupInvoiceGenerator = forwardRef<PickupInvoiceRef, {}>((props, ref) => 
   const getProxiedUrl = (url: string | null | undefined) => {
     if (!url) return undefined;
     if (url.startsWith('data:')) return url;
-    if (url.startsWith('/uploads/')) return `/api/uploads/${url.split('/').pop()}`;
-    if (url.startsWith('/')) return url;
+    
+    let finalUrl = url;
+    if (url.startsWith('/uploads/')) {
+       finalUrl = `/api/uploads/${url.split('/').pop()}`;
+    }
+    
+    if (finalUrl.startsWith('/')) {
+       if (typeof window !== 'undefined') {
+          return `${window.location.origin}${finalUrl}`;
+       }
+       return finalUrl;
+    }
+    
     return `/api/proxy-image?url=${encodeURIComponent(url)}`;
   };
 
@@ -444,7 +455,7 @@ const PickupInvoiceGenerator = forwardRef<PickupInvoiceRef, {}>((props, ref) => 
             <div style={{ textAlign: 'center', width: '250px' }}>
               <p style={{ marginBottom: '10px', color: '#4b5563', fontSize: '14px' }}>Yang Menerima, Penyewa</p>
               <div style={{ height: '70px', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '10px' }}>
-                {data.signatureUrl && <img src={getProxiedUrl(data.signatureUrl)} alt="Customer Signature" style={{ maxHeight: '70px', maxWidth: '150px', objectFit: 'contain' }} />}
+                {data.signatureUrl && <img src={getProxiedUrl(data.signatureUrl)} crossOrigin="anonymous" alt="Customer Signature" style={{ maxHeight: '70px', maxWidth: '150px', objectFit: 'contain' }} />}
               </div>
               <div style={{ borderBottom: '1px solid #9ca3af', width: '200px', margin: '0 auto' }}></div>
               <p style={{ marginTop: '8px', fontWeight: 'bold', color: '#111827', fontSize: '14px', marginBottom: '4px' }}>{data.customer}</p>
@@ -521,7 +532,7 @@ const PickupInvoiceGenerator = forwardRef<PickupInvoiceRef, {}>((props, ref) => 
           <div style={{ textAlign: 'center', width: '250px' }}>
             <p style={{ marginBottom: '10px', color: '#4b5563', fontSize: '14px' }}>Yang Menerima, Penyewa</p>
             <div style={{ height: '70px', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '10px' }}>
-              {data.signatureUrl && <img src={getProxiedUrl(data.signatureUrl)} alt="Customer Signature" style={{ maxHeight: '70px', maxWidth: '150px', objectFit: 'contain' }} />}
+              {data.signatureUrl && <img src={getProxiedUrl(data.signatureUrl)} crossOrigin="anonymous" alt="Customer Signature" style={{ maxHeight: '70px', maxWidth: '150px', objectFit: 'contain' }} />}
             </div>
             <div style={{ borderBottom: '1px solid #9ca3af', width: '200px', margin: '0 auto' }}></div>
             <p style={{ marginTop: '8px', fontWeight: 'bold', color: '#111827', fontSize: '14px', marginBottom: '4px' }}>{data.customer}</p>
@@ -547,19 +558,19 @@ const PickupInvoiceGenerator = forwardRef<PickupInvoiceRef, {}>((props, ref) => 
             {data.photoKtp && (
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
                 <p style={{ fontWeight: 'bold', color: '#374151', marginBottom: '16px', backgroundColor: '#f3f4f6', padding: '8px 24px', borderRadius: '9999px', margin: 0, paddingBottom: '8px' }}>Identitas KTP</p>
-                <img src={getProxiedUrl(data.photoKtp)} alt="KTP" style={{ width: '320px', height: 'auto', borderRadius: '12px', border: '1px solid #e5e7eb', marginTop: '16px' }} />
+                <img src={getProxiedUrl(data.photoKtp)} crossOrigin="anonymous" alt="KTP" style={{ width: '320px', height: 'auto', borderRadius: '12px', border: '1px solid #e5e7eb', marginTop: '16px' }} />
               </div>
             )}
             {data.photoCustomer && (
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
                 <p style={{ fontWeight: 'bold', color: '#374151', marginBottom: '16px', backgroundColor: '#f3f4f6', padding: '8px 24px', borderRadius: '9999px', margin: 0, paddingBottom: '8px' }}>Foto Wajah</p>
-                <img src={getProxiedUrl(data.photoCustomer)} alt="Wajah" style={{ width: '256px', height: 'auto', borderRadius: '12px', border: '1px solid #e5e7eb', marginTop: '16px' }} />
+                <img src={getProxiedUrl(data.photoCustomer)} crossOrigin="anonymous" alt="Wajah" style={{ width: '256px', height: 'auto', borderRadius: '12px', border: '1px solid #e5e7eb', marginTop: '16px' }} />
               </div>
             )}
             {data.signatureUrl && (
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
                 <p style={{ fontWeight: 'bold', color: '#374151', marginBottom: '16px', backgroundColor: '#f3f4f6', padding: '8px 24px', borderRadius: '9999px', margin: 0, paddingBottom: '8px' }}>Tanda Tangan</p>
-                <img src={getProxiedUrl(data.signatureUrl)} alt="Tanda Tangan" style={{ width: '256px', height: 'auto', borderRadius: '12px', border: '1px solid #e5e7eb', marginTop: '16px', backgroundColor: '#ffffff' }} />
+                <img src={getProxiedUrl(data.signatureUrl)} crossOrigin="anonymous" alt="Tanda Tangan" style={{ width: '256px', height: 'auto', borderRadius: '12px', border: '1px solid #e5e7eb', marginTop: '16px', backgroundColor: '#ffffff' }} />
               </div>
             )}
           </div>
@@ -603,7 +614,7 @@ const PickupInvoiceGenerator = forwardRef<PickupInvoiceRef, {}>((props, ref) => 
             <h2 style={{ fontSize: '30px', fontWeight: 'bold', color: '#0369a1', borderBottom: '2px solid #bae6fd', display: 'inline-block', paddingBottom: '8px', paddingLeft: '32px', paddingRight: '32px', margin: 0 }}>LAMPIRAN BUKTI TRANSFER</h2>
           </div>
           <div style={{ flex: 1, display: 'flex', justifyContent: 'center', alignItems: 'flex-start' }}>
-            <img src={getProxiedUrl(data.transferUrl)} alt="Bukti Transfer" style={{ maxWidth: '100%', maxHeight: '900px', objectFit: 'contain', borderRadius: '12px', border: '2px solid #e5e7eb' }} />
+            <img src={getProxiedUrl(data.transferUrl)} crossOrigin="anonymous" alt="Bukti Transfer" style={{ maxWidth: '100%', maxHeight: '900px', objectFit: 'contain', borderRadius: '12px', border: '2px solid #e5e7eb' }} />
           </div>
         </div>
       )}
