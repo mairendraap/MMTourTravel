@@ -4,12 +4,15 @@ skyrentdashboard.web.id, www.skyrentdashboard.web.id {
     }
 
     handle_errors {
-        @502 {
-            expression {err.status_code} == 502
+        root * /var/www/html
+        
+        @notStatic {
+            not file {
+                try_files {path}
+            }
         }
-        rewrite @502 /maintenance.html
-        file_server {
-            root /var/www/html
-        }
+        rewrite @notStatic /maintenance.html
+        
+        file_server
     }
 }
