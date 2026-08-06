@@ -64,6 +64,5 @@ date: 05 Agustus 2026
 
 <br/><br/>
 <div align="right">
-  <p>Dilaporkan oleh,<br/><br/><br/><strong>Tim Pengembang Sistem Skyrent</strong></p>
+  <p><strong>Credit Pengembang: Herdan Wahyu</strong></p>
 </div>
-
