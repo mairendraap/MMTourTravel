@@ -277,7 +277,7 @@ export async function POST(request: Request) {
     if (itemsToSchedule.length > 0) {
       const scheduleValues = itemsToSchedule.map((item: any) => [
         `BKG-${Math.floor(Math.random() * 10000)}`,
-        item.catalogId || 'CUSTOM',
+        item.catalogId || item.id || 'CUSTOM',
         orderId,
         item.startDate || startDate || new Date().toISOString().split('T')[0],
         item.endDate || endDate || new Date().toISOString().split('T')[0],
@@ -307,8 +307,9 @@ export async function POST(request: Request) {
       // In edit mode, only update catalog status for newly added items
       const itemsToUpdateCatalog = isEditMode ? items.filter((item: any) => item.isAdded) : items;
       itemsToUpdateCatalog.forEach((item: any) => {
-        if (!item.isCustom && item.catalogId) {
-          const catIdx = catalogRows.findIndex(row => row[0] === item.catalogId);
+        const catId = item.catalogId || item.id;
+        if (!item.isCustom && catId) {
+          const catIdx = catalogRows.findIndex(row => row[0] === catId);
           if (catIdx !== -1) {
             catalogUpdates.push({
               range: `Catalog!E${catIdx + 1}`,

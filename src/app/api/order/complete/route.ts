@@ -47,7 +47,7 @@ export async function POST(request: Request) {
 
     // Fetch Orders, Schedule, and Catalog to find rows to update
     const [ordersRes, scheduleRes, catalogRes] = await Promise.all([
-      sheets.spreadsheets.values.get({ spreadsheetId: SPREADSHEET_ID, range: 'Orders!A:J' }),
+      sheets.spreadsheets.values.get({ spreadsheetId: SPREADSHEET_ID, range: 'Orders!A:W' }),
       sheets.spreadsheets.values.get({ spreadsheetId: SPREADSHEET_ID, range: 'Schedule!A:F' }),
       sheets.spreadsheets.values.get({ spreadsheetId: SPREADSHEET_ID, range: 'Catalog!A:E' })
     ]);
@@ -78,6 +78,24 @@ export async function POST(request: Request) {
         }
       }
     });
+
+    // Fallback: If no items found in schedule (due to previous bug), extract from Orders JSON
+    if (catalogItemIdsToFree.length === 0) {
+      const itemsJsonStr = orderRows[orderIndex][21]; // Column V
+      if (itemsJsonStr) {
+        try {
+          const itemsArr = JSON.parse(itemsJsonStr);
+          itemsArr.forEach((item: any) => {
+            const catId = item.catalogId || item.id;
+            if (!item.isCustom && catId) {
+              catalogItemIdsToFree.push(catId);
+            }
+          });
+        } catch (e) {
+          console.error("Failed to parse items JSON from Orders sheet", e);
+        }
+      }
+    }
 
     // Find Catalog Rows to free
     const catalogRowUpdates: any[] = [];
