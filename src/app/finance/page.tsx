@@ -21,14 +21,20 @@ export default function FinancePage() {
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterMethod, setFilterMethod] = useState('Semua');
+  const [filterMonth, setFilterMonth] = useState('');
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [isPrinting, setIsPrinting] = useState(false);
   const reportRef = useRef<FinanceReportRef>(null);
 
+  const availableMonths = Array.from(new Set(
+    transactions.map(t => t.date ? t.date.substring(0, 7) : '').filter(Boolean)
+  )).sort((a, b) => b.localeCompare(a));
+
   const filteredData = transactions.filter(t => {
     const matchSearch = t.customerName.toLowerCase().includes(searchTerm.toLowerCase()) || t.orderId.toLowerCase().includes(searchTerm.toLowerCase());
     const matchMethod = filterMethod === 'Semua' || t.paymentMethod === filterMethod;
-    return matchSearch && matchMethod;
+    const matchMonth = filterMonth === '' || t.date.substring(0, 7) === filterMonth;
+    return matchSearch && matchMethod && matchMonth;
   });
 
   const totalIncome = filteredData.reduce((acc, curr) => acc + curr.amount, 0);
@@ -162,6 +168,22 @@ export default function FinancePage() {
                 <option value="QRIS">QRIS</option>
               </select>
             </div>
+            {availableMonths.length > 0 && (
+              <div className="relative">
+                <select 
+                  value={filterMonth} 
+                  onChange={e => setFilterMonth(e.target.value)} 
+                  className="px-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:border-sky-500 bg-white cursor-pointer"
+                >
+                  <option value="">Semua Bulan</option>
+                  {availableMonths.map((m: any) => {
+                    const [year, month] = m.split('-');
+                    const monthName = new Date(Number(year), Number(month) - 1).toLocaleString('id-ID', { month: 'long', year: 'numeric' });
+                    return <option key={m} value={m}>{monthName}</option>;
+                  })}
+                </select>
+              </div>
+            )}
           </div>
         </div>
 

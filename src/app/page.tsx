@@ -25,6 +25,7 @@ export default function Home() {
   const [historyTab, setHistoryTab] = useState<'active'|'completed'|'pickup'>('active');
   const [sortOrder, setSortOrder] = useState<'newest'|'oldest'|'due'>('newest');
   const [searchQuery, setSearchQuery] = useState('');
+  const [filterMonth, setFilterMonth] = useState('');
   const [showScanner, setShowScanner] = useState(false);
   const router = useRouter();
   
@@ -297,7 +298,16 @@ export default function Home() {
         (act.phone && act.phone.toLowerCase().includes(q)) ||
         (act.items && act.items.toLowerCase().includes(q))
       );
+    })
+    .filter((act: any) => {
+      if (historyTab !== 'completed' || !filterMonth) return true;
+      const actMonth = act.endDate ? act.endDate.substring(0, 7) : '';
+      return actMonth === filterMonth;
     });
+
+  const availableMonths = Array.from(new Set(
+    completedHistory.map((act: any) => act.endDate ? act.endDate.substring(0, 7) : '').filter(Boolean)
+  )).sort((a: any, b: any) => b.localeCompare(a));
 
   const currentDateStr = new Date().toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
 
@@ -399,6 +409,27 @@ export default function Home() {
                   <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg>
                 </div>
             </div>
+
+            {historyTab === 'completed' && availableMonths.length > 0 && (
+              <div className="relative w-full sm:w-auto shrink-0">
+                  <select
+                    value={filterMonth}
+                    onChange={(e) => setFilterMonth(e.target.value)}
+                    className="w-full sm:w-40 pl-4 pr-10 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 bg-gray-50/50 text-gray-700 font-medium cursor-pointer"
+                  >
+                    <option value="">Semua Bulan</option>
+                    {availableMonths.map((m: any) => {
+                      const [year, month] = m.split('-');
+                      const monthName = new Date(Number(year), Number(month) - 1).toLocaleString('id-ID', { month: 'long', year: 'numeric' });
+                      return <option key={m} value={m}>{monthName}</option>;
+                    })}
+                  </select>
+                  <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                  </div>
+              </div>
+            )}
+            
             <div className="flex bg-gray-100 p-1 rounded-lg w-full sm:w-auto overflow-x-auto whitespace-nowrap hide-scrollbar">
                 <button 
                   onClick={() => setHistoryTab('active')} 
