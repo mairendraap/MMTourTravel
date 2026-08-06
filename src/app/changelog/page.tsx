@@ -181,18 +181,43 @@ export default function ChangelogPage() {
                 Menyempurnakan pemuatan gambar pada generator PDF dengan mengalihkan aset foto lokal menggunakan Dynamic Router Next.js. Pembaruan ini menyapu bersih masalah gambar (seperti tanda tangan) yang sering nge-blank / gagal dimuat karena terblokir cache internal saat di-hosting menggunakan Docker.
               </p>
             </div>
+            <div>
+              <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2 mb-2">
+                <span className="w-2 h-2 bg-orange-500 rounded-full"></span>
+                Filter Bulan (Riwayat & Keuangan)
+              </h3>
+              <p className="text-gray-600 leading-relaxed text-sm">
+                Menambahkan fitur Dropdown Filter Bulan secara dinamis (otomatis mendeteksi bulan yang tersedia dari rekam jejak) di halaman Dashboard (Tab Riwayat Selesai) dan halaman Rekap Keuangan untuk mempermudah penyortiran laporan per bulan.
+              </p>
+            </div>
+
+            <div>
+              <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2 mb-2">
+                <span className="w-2 h-2 bg-orange-500 rounded-full"></span>
+                Perbaikan Sinkronisasi Status Katalog (Anti-Cache)
+              </h3>
+              <p className="text-gray-600 leading-relaxed text-sm">
+                Menonaktifkan fitur Static Caching bawaan Next.js secara paksa pada endpoint /api/catalog agar status barang (seperti "Disewa" atau "Book") selalu ditarik baru dari Google Sheets secara real-time, membetulkan keluhan terkait stok katalog yang membeku.
+              </p>
+            </div>
+
+            <div>
+              <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2 mb-2">
+                <span className="w-2 h-2 bg-orange-500 rounded-full"></span>
+                Pencegahan Duplikasi Order ID (Bug Multiple Orders)
+              </h3>
+              <p className="text-gray-600 leading-relaxed text-sm">
+                Menuntaskan bug di mana jika admin membuat pesanan kedua tanpa melakukan refresh halaman, sistem malah menimpa pesanan pertama dengan menggunakan ID (Resi) yang sama secara persis (duplikasi ID). Kini ID Pesanan selalu diacak ulang (regenerated) otomatis setiap kali sebuah pesanan diselesaikan.
+              </p>
+            </div>
           </div>
         </div>
 
         {/* FOOTER SIGNATURE */}
         <div className="mt-16 flex justify-end">
           <div className="text-center w-64">
-            <p className="text-gray-500 text-sm mb-2">Dilaporkan dan Disahkan oleh,</p>
-            <div className="h-20 flex items-center justify-center">
-              <img src="/admin-signature.png" className="max-h-16 opacity-80" alt="Signature" onError={(e) => e.currentTarget.style.display = 'none'} />
-            </div>
-            <div className="border-b border-gray-400 w-48 mx-auto mb-2"></div>
-            <p className="font-bold text-gray-800">Tim Pengembang Sistem Skyrent</p>
+            <p className="text-gray-500 text-sm mb-2">Credit Pengembang:</p>
+            <p className="font-bold text-gray-800 text-lg">Herdan Wahyu</p>
           </div>
         </div>
 
