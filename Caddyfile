@@ -1,3 +1,15 @@
 skyrentdashboard.web.id, www.skyrentdashboard.web.id {
-    reverse_proxy skyrent-dashboard:3000
+    handle {
+        reverse_proxy skyrent-dashboard:3000
+    }
+
+    handle_errors {
+        @502 {
+            expression {err.status_code} == 502
+        }
+        rewrite @502 /maintenance.html
+        file_server {
+            root /var/www/html
+        }
+    }
 }
