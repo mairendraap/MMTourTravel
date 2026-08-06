@@ -55,6 +55,12 @@ date: 05 Agustus 2026
     *   Membetulkan *bug* kritikal terkait fitur *Edit Pesanan* (Add-On) yang sebelumnya gagal menyimpan item tambahan ke dalam *database*. Sistem sekarang akan mendata item baru dengan sempurna sekaligus membetulkan logika kalkulasi saat pelunasan, sehingga pesanan dengan status Lunas yang mendapat Tambahan Sewa tidak lagi merusak *Rekap Keuangan* yang menyebabkan efek domino surplus nominal.
 *   **Perbaikan Kegagalan Render Tanda Tangan**
     *   Membetulkan kendala pada modul serah terima di mana kanvas Tanda Tangan pelanggan tertimpa oleh *cache* tanda tangan sebelumnya dari perangkat yang sama.
+*   **Filter Bulan (Riwayat & Keuangan)**
+    *   Menambahkan fitur *Dropdown* Filter Bulan secara dinamis (otomatis mendeteksi bulan yang tersedia dari rekam jejak) di halaman Dashboard (Tab Riwayat Selesai) dan halaman Rekap Keuangan untuk mempermudah penyortiran laporan per bulan.
+*   **Perbaikan Sinkronisasi Status Katalog (Anti-Cache)**
+    *   Menonaktifkan fitur *Static Caching* bawaan Next.js secara paksa pada *endpoint* `/api/catalog` agar status barang (seperti "Disewa" atau "Book") selalu ditarik baru dari Google Sheets secara *real-time*, membetulkan keluhan terkait stok katalog yang membeku.
+*   **Pencegahan Duplikasi Order ID (Bug Multiple Orders)**
+    *   Menuntaskan *bug* di mana jika admin membuat pesanan kedua tanpa melakukan *refresh* halaman, sistem malah menimpa pesanan pertama dengan menggunakan ID (Resi) yang sama secara persis (duplikasi ID). Kini ID Pesanan selalu diacak ulang (*regenerated*) otomatis setiap kali sebuah pesanan diselesaikan.
 
 <br/><br/>
 <div align="right">
