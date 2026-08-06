@@ -633,11 +633,14 @@ export default function NewOrderPage() {
       setPhotoKtp(null);
       setPhotoCustomer(null);
       setPhotoTransfer(null);
-      setPhotoTransfer(null);
       setQrisUrl(null);
       setSignatureUrl(null);
       setSignatureSessionId(null);
       setIsWaitingSignature(false);
+      
+      if (!isEditMode) {
+        setInvoiceId(`RNT-${Math.floor(Math.random() * 10000).toString().padStart(4, '0')}`);
+      }
       
     } catch (error: any) {
       console.error('Error processing order:', error);
