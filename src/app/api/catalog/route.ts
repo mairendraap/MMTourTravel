@@ -16,8 +16,8 @@ export async function GET() {
 
     const sheets = google.sheets({ version: 'v4', auth });
     
-    // Fetch Catalog, Order Dates, and Order Items in parallel
-    const [catalogRes, orderDatesRes, orderItemsRes] = await Promise.all([
+    // Fetch Catalog, Order Dates (start+end), and Order Items in parallel
+    const [catalogRes, orderStartRes, orderEndRes, orderItemsRes] = await Promise.all([
       sheets.spreadsheets.values.get({
         spreadsheetId: SPREADSHEET_ID,
         range: 'Catalog!A:E',
@@ -25,6 +25,10 @@ export async function GET() {
       sheets.spreadsheets.values.get({
         spreadsheetId: SPREADSHEET_ID,
         range: 'Orders!B:B', // Column B = Start Date
+      }),
+      sheets.spreadsheets.values.get({
+        spreadsheetId: SPREADSHEET_ID,
+        range: 'Orders!C:C', // Column C = End Date
       }),
       sheets.spreadsheets.values.get({
         spreadsheetId: SPREADSHEET_ID,
@@ -37,28 +41,43 @@ export async function GET() {
     // Remove header if first row looks like a header
     const dataRows = rows.length > 0 && (rows[0][0]?.toLowerCase().includes('id') || rows[0][1]?.toLowerCase().includes('kategori')) ? rows.slice(1) : rows;
 
-    // Count rentals per catalogId - total and per month
+    // Count rentals and revenue per catalogId - total and per month
     const rentalCounts: Record<string, number> = {};
     const rentalPerMonth: Record<string, Record<string, number>> = {}; // catalogId -> { "YYYY-MM": count }
+    const revenueTotal: Record<string, number> = {}; // catalogId -> total revenue
+    const revenuePerMonth: Record<string, Record<string, number>> = {}; // catalogId -> { "YYYY-MM": revenue }
     
-    const dateRows = orderDatesRes.data.values || [];
+    const startRows = orderStartRes.data.values || [];
+    const endRows = orderEndRes.data.values || [];
     const itemRows = orderItemsRes.data.values || [];
-    const maxLen = Math.max(dateRows.length, itemRows.length);
+    const maxLen = Math.max(startRows.length, itemRows.length);
     
     for (let i = 0; i < maxLen; i++) {
-      const dateVal = dateRows[i]?.[0] || '';
+      const startVal = startRows[i]?.[0] || '';
+      const endVal = endRows[i]?.[0] || '';
       const itemsJson = itemRows[i]?.[0] || '';
       
       // Skip header rows
-      if (!itemsJson || itemsJson.toLowerCase().includes('items') || dateVal.toLowerCase().includes('tanggal') || dateVal.toLowerCase().includes('date')) continue;
+      if (!itemsJson || itemsJson.toLowerCase().includes('items') || startVal.toLowerCase().includes('tanggal') || startVal.toLowerCase().includes('date')) continue;
       
-      // Parse month from date (formats: YYYY-MM-DD, DD/MM/YYYY, etc.)
+      // Parse month from start date
       let monthKey = '';
-      if (dateVal) {
+      let rentalDays = 1; // minimum 1 day
+      if (startVal) {
         try {
-          const d = new Date(dateVal);
-          if (!isNaN(d.getTime())) {
-            monthKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+          const dStart = new Date(startVal);
+          if (!isNaN(dStart.getTime())) {
+            monthKey = `${dStart.getFullYear()}-${String(dStart.getMonth() + 1).padStart(2, '0')}`;
+            
+            // Calculate rental days from start to end
+            if (endVal) {
+              const dEnd = new Date(endVal);
+              if (!isNaN(dEnd.getTime())) {
+                const diffMs = dEnd.getTime() - dStart.getTime();
+                const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+                rentalDays = Math.max(1, diffDays); // minimum 1 day
+              }
+            }
           }
         } catch {
           // skip invalid dates
@@ -72,11 +91,18 @@ export async function GET() {
             const catId = item.catalogId || item.id;
             if (catId) {
               const qty = item.qty || 1;
+              const price = item.pricePerDay || 0;
+              const itemRevenue = price * qty * rentalDays;
+              
               rentalCounts[catId] = (rentalCounts[catId] || 0) + qty;
+              revenueTotal[catId] = (revenueTotal[catId] || 0) + itemRevenue;
               
               if (monthKey) {
                 if (!rentalPerMonth[catId]) rentalPerMonth[catId] = {};
                 rentalPerMonth[catId][monthKey] = (rentalPerMonth[catId][monthKey] || 0) + qty;
+                
+                if (!revenuePerMonth[catId]) revenuePerMonth[catId] = {};
+                revenuePerMonth[catId][monthKey] = (revenuePerMonth[catId][monthKey] || 0) + itemRevenue;
               }
             }
           }
@@ -102,7 +128,9 @@ export async function GET() {
         pricePerDay: price,
         stock: stock.trim(),
         rentalCount: rentalCounts[id] || 0,
-        rentalPerMonth: rentalPerMonth[id] || {}
+        rentalPerMonth: rentalPerMonth[id] || {},
+        revenue: revenueTotal[id] || 0,
+        revenuePerMonth: revenuePerMonth[id] || {}
       };
     });
 

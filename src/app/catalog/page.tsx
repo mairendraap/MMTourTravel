@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Search, Plus, Edit2, Camera, Battery, Maximize, Activity, RefreshCcw, X, Save, Box, TrendingUp, CalendarDays, ChevronDown, ChevronUp } from 'lucide-react';
+import { Search, Plus, Edit2, Camera, Battery, Maximize, Activity, RefreshCcw, X, Save, Box, TrendingUp, CalendarDays, ChevronDown, ChevronUp, Banknote } from 'lucide-react';
 
 type CatalogItem = {
   id: string;
@@ -11,6 +11,8 @@ type CatalogItem = {
   stock: string;
   rentalCount: number;
   rentalPerMonth: Record<string, number>;
+  revenue: number;
+  revenuePerMonth: Record<string, number>;
 };
 
 export default function CatalogPage() {
@@ -164,6 +166,7 @@ export default function CatalogPage() {
                   <th className="px-6 py-4">Kategori</th>
                   <th className="px-6 py-4 text-right">Harga / Hari</th>
                   <th className="px-6 py-4 text-center">Total Keluar</th>
+                  <th className="px-6 py-4 text-right">Pendapatan</th>
                   <th className="px-6 py-4 text-center">Status</th>
                   <th className="px-6 py-4 text-center">Aksi</th>
                 </tr>
@@ -171,7 +174,7 @@ export default function CatalogPage() {
               <tbody className="divide-y divide-gray-100">
                 {filteredCatalog.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="px-6 py-10 text-center text-gray-400">
+                    <td colSpan={8} className="px-6 py-10 text-center text-gray-400">
                       Tidak ada alat yang ditemukan.
                     </td>
                   </tr>
@@ -215,7 +218,7 @@ export default function CatalogPage() {
                             )}
                           </button>
                           {expandedMonthly === item.id && Object.keys(item.rentalPerMonth).length > 0 && (
-                            <div className="absolute z-20 top-full mt-1 left-1/2 -translate-x-1/2 bg-white border border-gray-200 rounded-lg shadow-lg p-3 min-w-[180px] animate-in fade-in slide-in-from-top-2 duration-200">
+                            <div className="absolute z-20 top-full mt-1 left-1/2 -translate-x-1/2 bg-white border border-gray-200 rounded-lg shadow-lg p-3 min-w-[240px] animate-in fade-in slide-in-from-top-2 duration-200">
                               <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-600 mb-2 pb-2 border-b border-gray-100">
                                 <CalendarDays className="w-3.5 h-3.5" />
                                 Rekap Per Bulan
@@ -226,7 +229,10 @@ export default function CatalogPage() {
                                   .map(([monthKey, count]) => (
                                     <div key={monthKey} className="flex justify-between items-center text-xs">
                                       <span className="text-gray-600">{getMonthName(monthKey)}</span>
-                                      <span className="font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full">{count}x</span>
+                                      <div className="flex gap-2">
+                                        <span className="font-medium text-amber-700">{count}x</span>
+                                        <span className="font-semibold text-emerald-700">Rp {(item.revenuePerMonth[monthKey] || 0).toLocaleString('id-ID')}</span>
+                                      </div>
                                     </div>
                                   ))
                                 }
@@ -234,6 +240,9 @@ export default function CatalogPage() {
                             </div>
                           )}
                         </div>
+                      </td>
+                      <td className="px-6 py-4 text-right">
+                        <span className="text-sm font-bold text-emerald-600">Rp {item.revenue.toLocaleString('id-ID')}</span>
                       </td>
                       <td className="px-6 py-4 text-center">
                         <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium 
