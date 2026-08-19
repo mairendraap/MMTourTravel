@@ -16,16 +16,43 @@ export async function GET() {
 
     const sheets = google.sheets({ version: 'v4', auth });
     
-    // Format: Item_ID | Kategori | Nama_Barang | Harga_Per_Hari | Stok_Tersedia
-    const res = await sheets.spreadsheets.values.get({
-      spreadsheetId: SPREADSHEET_ID,
-      range: 'Catalog!A:E',
-    });
+    // Fetch Catalog and Orders in parallel
+    const [catalogRes, ordersRes] = await Promise.all([
+      sheets.spreadsheets.values.get({
+        spreadsheetId: SPREADSHEET_ID,
+        range: 'Catalog!A:E',
+      }),
+      sheets.spreadsheets.values.get({
+        spreadsheetId: SPREADSHEET_ID,
+        range: 'Orders!V:V', // Column V = Items JSON
+      })
+    ]);
 
-    const rows = res.data.values || [];
+    const rows = catalogRes.data.values || [];
     
     // Remove header if first row looks like a header
     const dataRows = rows.length > 0 && (rows[0][0]?.toLowerCase().includes('id') || rows[0][1]?.toLowerCase().includes('kategori')) ? rows.slice(1) : rows;
+
+    // Count rentals per catalogId from Orders items JSON
+    const rentalCounts: Record<string, number> = {};
+    const orderRows = ordersRes.data.values || [];
+    for (const row of orderRows) {
+      const itemsJson = row[0];
+      if (!itemsJson || itemsJson.toLowerCase().includes('items')) continue; // skip header
+      try {
+        const items = JSON.parse(itemsJson);
+        if (Array.isArray(items)) {
+          for (const item of items) {
+            const catId = item.catalogId || item.id;
+            if (catId) {
+              rentalCounts[catId] = (rentalCounts[catId] || 0) + (item.qty || 1);
+            }
+          }
+        }
+      } catch {
+        // Skip rows with invalid JSON
+      }
+    }
 
     const catalog = dataRows.map((row, index) => {
       let id = row[0] || `CAT-${index}`;
@@ -41,7 +68,8 @@ export async function GET() {
         category,
         name,
         pricePerDay: price,
-        stock: stock.trim()
+        stock: stock.trim(),
+        rentalCount: rentalCounts[id] || 0
       };
     });
 

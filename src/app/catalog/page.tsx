@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Search, Plus, Edit2, Camera, Battery, Maximize, Activity, RefreshCcw, X, Save, Box } from 'lucide-react';
+import { Search, Plus, Edit2, Camera, Battery, Maximize, Activity, RefreshCcw, X, Save, Box, TrendingUp } from 'lucide-react';
 
 type CatalogItem = {
   id: string;
@@ -9,6 +9,7 @@ type CatalogItem = {
   pricePerDay: number;
   category: string;
   stock: string;
+  rentalCount: number;
 };
 
 export default function CatalogPage() {
@@ -152,6 +153,7 @@ export default function CatalogPage() {
                   <th className="px-6 py-4">Nama Barang</th>
                   <th className="px-6 py-4">Kategori</th>
                   <th className="px-6 py-4 text-right">Harga / Hari</th>
+                  <th className="px-6 py-4 text-center">Total Keluar</th>
                   <th className="px-6 py-4 text-center">Status</th>
                   <th className="px-6 py-4 text-center">Aksi</th>
                 </tr>
@@ -159,7 +161,7 @@ export default function CatalogPage() {
               <tbody className="divide-y divide-gray-100">
                 {filteredCatalog.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-6 py-10 text-center text-gray-400">
+                    <td colSpan={7} className="px-6 py-10 text-center text-gray-400">
                       Tidak ada alat yang ditemukan.
                     </td>
                   </tr>
@@ -182,6 +184,12 @@ export default function CatalogPage() {
                       </td>
                       <td className="px-6 py-4 text-right">
                         <span className="text-sm font-semibold text-sky-700">Rp {item.pricePerDay.toLocaleString('id-ID')}</span>
+                      </td>
+                      <td className="px-6 py-4 text-center">
+                        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-50 text-amber-700">
+                          <TrendingUp className="w-3.5 h-3.5" />
+                          {item.rentalCount}x
+                        </div>
                       </td>
                       <td className="px-6 py-4 text-center">
                         <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium 
