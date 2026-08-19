@@ -16,11 +16,15 @@ export async function GET() {
 
     const sheets = google.sheets({ version: 'v4', auth });
     
-    // Fetch Catalog and Orders in parallel
-    const [catalogRes, ordersRes] = await Promise.all([
+    // Fetch Catalog, Order Dates, and Order Items in parallel
+    const [catalogRes, orderDatesRes, orderItemsRes] = await Promise.all([
       sheets.spreadsheets.values.get({
         spreadsheetId: SPREADSHEET_ID,
         range: 'Catalog!A:E',
+      }),
+      sheets.spreadsheets.values.get({
+        spreadsheetId: SPREADSHEET_ID,
+        range: 'Orders!B:B', // Column B = Start Date
       }),
       sheets.spreadsheets.values.get({
         spreadsheetId: SPREADSHEET_ID,
@@ -33,19 +37,47 @@ export async function GET() {
     // Remove header if first row looks like a header
     const dataRows = rows.length > 0 && (rows[0][0]?.toLowerCase().includes('id') || rows[0][1]?.toLowerCase().includes('kategori')) ? rows.slice(1) : rows;
 
-    // Count rentals per catalogId from Orders items JSON
+    // Count rentals per catalogId - total and per month
     const rentalCounts: Record<string, number> = {};
-    const orderRows = ordersRes.data.values || [];
-    for (const row of orderRows) {
-      const itemsJson = row[0];
-      if (!itemsJson || itemsJson.toLowerCase().includes('items')) continue; // skip header
+    const rentalPerMonth: Record<string, Record<string, number>> = {}; // catalogId -> { "YYYY-MM": count }
+    
+    const dateRows = orderDatesRes.data.values || [];
+    const itemRows = orderItemsRes.data.values || [];
+    const maxLen = Math.max(dateRows.length, itemRows.length);
+    
+    for (let i = 0; i < maxLen; i++) {
+      const dateVal = dateRows[i]?.[0] || '';
+      const itemsJson = itemRows[i]?.[0] || '';
+      
+      // Skip header rows
+      if (!itemsJson || itemsJson.toLowerCase().includes('items') || dateVal.toLowerCase().includes('tanggal') || dateVal.toLowerCase().includes('date')) continue;
+      
+      // Parse month from date (formats: YYYY-MM-DD, DD/MM/YYYY, etc.)
+      let monthKey = '';
+      if (dateVal) {
+        try {
+          const d = new Date(dateVal);
+          if (!isNaN(d.getTime())) {
+            monthKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+          }
+        } catch {
+          // skip invalid dates
+        }
+      }
+      
       try {
         const items = JSON.parse(itemsJson);
         if (Array.isArray(items)) {
           for (const item of items) {
             const catId = item.catalogId || item.id;
             if (catId) {
-              rentalCounts[catId] = (rentalCounts[catId] || 0) + (item.qty || 1);
+              const qty = item.qty || 1;
+              rentalCounts[catId] = (rentalCounts[catId] || 0) + qty;
+              
+              if (monthKey) {
+                if (!rentalPerMonth[catId]) rentalPerMonth[catId] = {};
+                rentalPerMonth[catId][monthKey] = (rentalPerMonth[catId][monthKey] || 0) + qty;
+              }
             }
           }
         }
@@ -69,7 +101,8 @@ export async function GET() {
         name,
         pricePerDay: price,
         stock: stock.trim(),
-        rentalCount: rentalCounts[id] || 0
+        rentalCount: rentalCounts[id] || 0,
+        rentalPerMonth: rentalPerMonth[id] || {}
       };
     });
 

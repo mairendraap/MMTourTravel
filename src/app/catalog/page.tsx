@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Search, Plus, Edit2, Camera, Battery, Maximize, Activity, RefreshCcw, X, Save, Box, TrendingUp } from 'lucide-react';
+import { Search, Plus, Edit2, Camera, Battery, Maximize, Activity, RefreshCcw, X, Save, Box, TrendingUp, CalendarDays, ChevronDown, ChevronUp } from 'lucide-react';
 
 type CatalogItem = {
   id: string;
@@ -10,6 +10,7 @@ type CatalogItem = {
   category: string;
   stock: string;
   rentalCount: number;
+  rentalPerMonth: Record<string, number>;
 };
 
 export default function CatalogPage() {
@@ -23,6 +24,15 @@ export default function CatalogPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [newItem, setNewItem] = useState({ name: '', pricePerDay: '', category: 'Kamera', stock: 'Tersedia' });
+  
+  // Monthly breakdown expand state
+  const [expandedMonthly, setExpandedMonthly] = useState<string | null>(null);
+
+  const getMonthName = (key: string) => {
+    const [year, month] = key.split('-');
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    return `${months[parseInt(month) - 1]} ${year}`;
+  };
 
   const fetchCatalog = async () => {
     setIsLoading(true);
@@ -186,9 +196,43 @@ export default function CatalogPage() {
                         <span className="text-sm font-semibold text-sky-700">Rp {item.pricePerDay.toLocaleString('id-ID')}</span>
                       </td>
                       <td className="px-6 py-4 text-center">
-                        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-50 text-amber-700">
-                          <TrendingUp className="w-3.5 h-3.5" />
-                          {item.rentalCount}x
+                        <div className="relative inline-block">
+                          <button 
+                            onClick={() => setExpandedMonthly(expandedMonthly === item.id ? null : item.id)}
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-colors ${
+                              item.rentalCount > 0 
+                                ? 'bg-amber-50 text-amber-700 hover:bg-amber-100 cursor-pointer' 
+                                : 'bg-gray-50 text-gray-400'
+                            }`}
+                            disabled={item.rentalCount === 0}
+                          >
+                            <TrendingUp className="w-3.5 h-3.5" />
+                            {item.rentalCount}x
+                            {item.rentalCount > 0 && (
+                              expandedMonthly === item.id 
+                                ? <ChevronUp className="w-3 h-3" /> 
+                                : <ChevronDown className="w-3 h-3" />
+                            )}
+                          </button>
+                          {expandedMonthly === item.id && Object.keys(item.rentalPerMonth).length > 0 && (
+                            <div className="absolute z-20 top-full mt-1 left-1/2 -translate-x-1/2 bg-white border border-gray-200 rounded-lg shadow-lg p-3 min-w-[180px] animate-in fade-in slide-in-from-top-2 duration-200">
+                              <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-600 mb-2 pb-2 border-b border-gray-100">
+                                <CalendarDays className="w-3.5 h-3.5" />
+                                Rekap Per Bulan
+                              </div>
+                              <div className="space-y-1.5">
+                                {Object.entries(item.rentalPerMonth)
+                                  .sort(([a], [b]) => b.localeCompare(a))
+                                  .map(([monthKey, count]) => (
+                                    <div key={monthKey} className="flex justify-between items-center text-xs">
+                                      <span className="text-gray-600">{getMonthName(monthKey)}</span>
+                                      <span className="font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full">{count}x</span>
+                                    </div>
+                                  ))
+                                }
+                              </div>
+                            </div>
+                          )}
                         </div>
                       </td>
                       <td className="px-6 py-4 text-center">
