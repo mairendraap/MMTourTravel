@@ -92,14 +92,15 @@ export async function GET() {
             if (catId) {
               const qty = item.qty || 1;
               const price = item.pricePerDay || 0;
-              const itemRevenue = price * qty * rentalDays;
+              const totalOut = qty * rentalDays;
+              const itemRevenue = price * totalOut;
               
-              rentalCounts[catId] = (rentalCounts[catId] || 0) + qty;
+              rentalCounts[catId] = (rentalCounts[catId] || 0) + totalOut;
               revenueTotal[catId] = (revenueTotal[catId] || 0) + itemRevenue;
               
               if (monthKey) {
                 if (!rentalPerMonth[catId]) rentalPerMonth[catId] = {};
-                rentalPerMonth[catId][monthKey] = (rentalPerMonth[catId][monthKey] || 0) + qty;
+                rentalPerMonth[catId][monthKey] = (rentalPerMonth[catId][monthKey] || 0) + totalOut;
                 
                 if (!revenuePerMonth[catId]) revenuePerMonth[catId] = {};
                 revenuePerMonth[catId][monthKey] = (revenuePerMonth[catId][monthKey] || 0) + itemRevenue;

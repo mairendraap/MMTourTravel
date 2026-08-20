@@ -165,7 +165,7 @@ export default function CatalogPage() {
                   <th className="px-6 py-4">Nama Barang</th>
                   <th className="px-6 py-4">Kategori</th>
                   <th className="px-6 py-4 text-right">Harga / Hari</th>
-                  <th className="px-6 py-4 text-center">Total Keluar</th>
+                  <th className="px-6 py-4 text-center" title="Akumulasi jumlah hari alat ini disewa">Total Hari Sewa</th>
                   <th className="px-6 py-4 text-right">Pendapatan</th>
                   <th className="px-6 py-4 text-center">Status</th>
                   <th className="px-6 py-4 text-center">Aksi</th>
