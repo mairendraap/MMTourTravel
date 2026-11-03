@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "concurrently \"next dev -H 0.0.0.0\" \"node wa-server.js\"",
+    "postinstall": "patch-package",
     "build": "next build",
     "start": "next start",
     "start:docker": "concurrently --restart-tries 100 --restart-after 3000 \"next start -H 0.0.0.0\" \"node wa-server.js\"",
@@ -28,7 +29,7 @@
     "react-signature-canvas": "^1.1.0-alpha.2",
     "react-webcam": "^7.2.0",
     "sweetalert2": "^11.26.25",
-    "whatsapp-web.js": "^1.34.7"
+    "whatsapp-web.js": "1.34.7"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
@@ -38,6 +39,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.2.12",
+    "patch-package": "^8.0.1",
     "tailwindcss": "^4",
     "typescript": "^5"
   },

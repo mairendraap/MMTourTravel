@@ -278,6 +278,17 @@ app.post('/send', async (req, res) => {
         return res.json({ success: true, detail: 'Pesan berhasil dikirim via WA Lokal!' });
     } catch (error) {
         console.error('WA-BOT Error Sending:', error);
+
+        // Bug kompatibilitas whatsapp-web.js: media (nota/tagihan) gagal
+        // dikirim karena field __x_id menimpa id pesan. Patch ada di
+        // patches/whatsapp-web.js+1.34.7.patch dan dipasang saat npm install.
+        if (/Data passed to getter must include an id property/i.test(error?.message || '')) {
+            return res.status(503).json({
+                success: false,
+                error: 'Pengiriman media WA gagal karena bug kompatibilitas WhatsApp Web. Jalankan ulang "npm install" / rebuild container agar patch whatsapp-web.js terpasang.'
+            });
+        }
+
         return res.status(error.statusCode || 500).json({ success: false, error: error.message || 'Terjadi kesalahan tak terduga saat mengirim WA.' });
     }
 });

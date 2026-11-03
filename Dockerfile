@@ -27,8 +27,11 @@ ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
 
 WORKDIR /app
 
-# Copy package files and install dependencies
+# Copy package files and patches, then install dependencies.
+# patches/ must be present during npm install so postinstall (patch-package)
+# can fix the whatsapp-web.js media-send bug that breaks invoice/tagihan WA.
 COPY package*.json ./
+COPY patches ./patches
 RUN npm install
 
 # Copy application source code
