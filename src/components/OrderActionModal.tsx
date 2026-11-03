@@ -478,10 +478,11 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
         const data = await res.json();
         if (data.success) {
           await Swal.fire('Berhasil!', 'Alat berhasil diambil! Status pesanan kini Sedang Disewa.', 'success');
+          let waResult: { waSent: boolean; waError?: string } | null = null;
           if (pickupInvoiceRef.current) {
             Swal.fire({ title: 'Memproses...', text: 'Membuat Invoice Update', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
             try {
-              await pickupInvoiceRef.current.generateAndSend({
+              waResult = await pickupInvoiceRef.current.generateAndSend({
                 id: selectedOrder.id,
                 customer: selectedOrder.customer,
                 phone: selectedOrder.phone || '',
@@ -506,6 +507,9 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
               console.error("Failed to generate/send invoice:", e);
             }
             Swal.close();
+          }
+          if (waResult && !waResult.waSent && waResult.waError && autoSendWa) {
+            await Swal.fire('Invoice Gagal Dikirim', 'Alat sudah diambil dan invoice sudah diunduh, namun gagal dikirim ke WhatsApp: ' + waResult.waError, 'warning');
           }
           onRefresh();
           onClose();
@@ -541,9 +545,10 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
 
       const result = await res.json();
       if (result.success) {
+        let waResult: { waSent: boolean; waError?: string } | null = null;
         if (receiptRef.current) {
           try {
-            await receiptRef.current.generateAndSend({
+            waResult = await receiptRef.current.generateAndSend({
               id: orderData.id,
               customer: orderData.customer,
               phone: orderData.phone || '',
@@ -570,7 +575,15 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
           Swal.close();
         }
         
-        await Swal.fire('Berhasil!', 'Pesanan berhasil diselesaikan. Nota sudah diunduh & dikirim ke WA pelanggan.', 'success');
+        if (waResult && !waResult.waSent && waResult.waError && autoSendWa) {
+          await Swal.fire(
+            'Pesanan Selesai',
+            'Pesanan berhasil diselesaikan dan nota sudah diunduh, namun gagal dikirim ke WhatsApp: ' + waResult.waError,
+            'warning'
+          );
+        } else {
+          await Swal.fire('Berhasil!', 'Pesanan berhasil diselesaikan. Nota sudah diunduh & dikirim ke WA pelanggan.', 'success');
+        }
         onRefresh();
         onClose();
       } else {
@@ -627,7 +640,8 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
       const dataUrl = await toJpeg(el, {
         pixelRatio: 2,
         backgroundColor: '#f0f9ff',
-        quality: 0.8
+        quality: 0.8,
+        cacheBust: true
       });
       const blob = await fetch(dataUrl).then(res => res.blob());
       
@@ -636,6 +650,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
       const formData = new FormData();
       let formattedPhone = (selectedOrder.phone || '').trim().replace(/\D/g, '');
       if (formattedPhone.startsWith('0')) formattedPhone = '62' + formattedPhone.substring(1);
+      else if (formattedPhone.startsWith('8')) formattedPhone = '62' + formattedPhone;
       
       const totalAmount = Number(selectedOrder.total);
       let nominal = 0;
@@ -647,22 +662,31 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
         nominal = Math.max(0, Number(selectedOrder.total) - Number(selectedOrder.dpNominal || 0));
       }
       
+      const safeOrderId = String(selectedOrder.id || 'order').replace(/[\\/:*?"<>|]/g, '_');
+      const filename = `Tagihan_${safeOrderId}.jpg`;
+
       const message = `Halo *${selectedOrder.customer}*, berikut rincian tagihan pesanan Anda (Order: *${selectedOrder.id}*).\n\nSilakan lakukan transfer sebesar *Rp ${nominal.toLocaleString('id-ID')}* ke:\n🏦 *BCA 1801390523*\n👤 a.n. *Ananda Aldiansyah*\n\nMohon kirimkan bukti transfer/pembayaran jika sudah selesai. Terima kasih!`;
       
       formData.append('phone', formattedPhone);
       formData.append('orderId', selectedOrder.id);
       formData.append('message', message);
-      formData.append('file', blob, `Tagihan_${selectedOrder.id}.jpg`);
-      formData.append('filename', `Tagihan_${selectedOrder.id}.jpg`);
+      formData.append('file', blob, filename);
+      formData.append('filename', filename);
       
       Swal.fire({ title: 'Mengirim WA...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
       const res = await fetch('/api/whatsapp', { method: 'POST', body: formData });
-      const data = await res.json();
+
+      let data: any = null;
+      try {
+        data = await res.json();
+      } catch {
+        data = { success: false, error: `Respons server tidak valid (HTTP ${res.status}).` };
+      }
       
-      if (data.success) {
+      if (data?.success) {
         Swal.fire('Terkirim!', 'Informasi tagihan & rekening berhasil dikirim ke WhatsApp pelanggan.', 'success');
       } else {
-        Swal.fire('Gagal', data.error || 'Gagal kirim WA', 'error');
+        Swal.fire('Gagal', data?.error || 'Gagal kirim WA', 'error');
       }
     } catch (e: any) {
       Swal.fire('Error', e.message, 'error');
@@ -780,7 +804,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
                   onClick={async () => {
                     if (receiptRef.current) {
                       Swal.fire({ title: 'Mengirim WA...', text: 'Membuat PDF Nota Pengembalian dan mengirim ke pelanggan', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
-                      await receiptRef.current.generateAndSend({
+                      const genResult = await receiptRef.current.generateAndSend({
                         id: selectedOrder.id,
                         customer: selectedOrder.customer,
                         phone: selectedOrder.phone || '',
@@ -801,7 +825,11 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
                         paymentMethod: selectedOrder.paymentMethod || 'Cash',
                         signatureUrl: signatureUrl || selectedOrder.signatureUrl
                       }, false); // skipWa = false
-                      Swal.fire('Berhasil', 'Nota PDF berhasil dikirim via WA!', 'success');
+                      if (genResult.waSent) {
+                        Swal.fire('Berhasil', 'Nota PDF berhasil dikirim via WA!', 'success');
+                      } else {
+                        Swal.fire('Gagal Kirim WA', genResult.waError || 'Nota PDF sudah diunduh, namun gagal dikirim ke WhatsApp.', 'warning');
+                      }
                     }
                   }}
                   className="w-full bg-[#25D366] hover:bg-[#128C7E] text-white font-bold py-3 rounded-lg shadow-sm transition-colors flex items-center justify-center gap-2 mb-3"
@@ -1123,7 +1151,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
                 onClick={async () => {
                   if (pickupInvoiceRef.current) {
                     Swal.fire({ title: 'Mengirim WA...', text: 'Membuat ulang PDF dan mengirim ke pelanggan', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
-                    await pickupInvoiceRef.current.generateAndSend({
+                    const genResult = await pickupInvoiceRef.current.generateAndSend({
                       id: selectedOrder.id,
                       customer: selectedOrder.customer,
                       phone: selectedOrder.phone || '',
@@ -1144,7 +1172,11 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
                       paymentMethod: selectedOrder.paymentMethod || 'Cash',
                       signatureUrl: signatureUrl || selectedOrder.signatureUrl
                     }, false); // don't skip wa
-                    Swal.fire('Berhasil', 'Invoice Update berhasil dikirim via WA', 'success');
+                    if (genResult.waSent) {
+                      Swal.fire('Berhasil', 'Invoice Update berhasil dikirim via WA', 'success');
+                    } else {
+                      Swal.fire('Gagal Kirim WA', genResult.waError || 'Invoice sudah diunduh, namun gagal dikirim ke WhatsApp.', 'warning');
+                    }
                   }
                 }}
                 className="bg-sky-100 hover:bg-sky-200 text-sky-700 font-bold py-2.5 rounded-lg transition-colors flex justify-center items-center gap-2 text-sm"

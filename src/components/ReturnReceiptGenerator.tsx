@@ -28,7 +28,7 @@ export type PickupInvoiceData = {
 };
 
 export interface ReturnReceiptRef {
-  generateAndSend: (data: PickupInvoiceData, skipWa?: boolean) => Promise<void>;
+  generateAndSend: (data: PickupInvoiceData, skipWa?: boolean) => Promise<{ waSent: boolean; waError?: string }>;
 }
 
 const ReturnReceiptGenerator = forwardRef<ReturnReceiptRef, {}>((props, ref) => {
@@ -54,7 +54,7 @@ const ReturnReceiptGenerator = forwardRef<ReturnReceiptRef, {}>((props, ref) => 
       // Wait for React to render the data and load images
       await new Promise(r => setTimeout(r, 1000));
 
-      if (!invoiceRef.current) return;
+      if (!invoiceRef.current) return { waSent: false, waError: 'Template nota belum siap.' };
       
       try {
         const page1 = invoiceRef.current.querySelector('#invoice-page-1') as HTMLElement;
@@ -62,10 +62,10 @@ const ReturnReceiptGenerator = forwardRef<ReturnReceiptRef, {}>((props, ref) => 
         const page3 = invoiceRef.current.querySelector('#invoice-page-3') as HTMLElement;
         const page4 = invoiceRef.current.querySelector('#invoice-page-4') as HTMLElement;
         
-        const imgData1 = await toJpeg(page1, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8, useCORS: true, allowTaint: true });
-        const imgData2 = await toJpeg(page2, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8, useCORS: true, allowTaint: true });
-        const imgData3 = page3 ? await toJpeg(page3, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8, useCORS: true, allowTaint: true }) : null;
-        const imgData4 = page4 ? await toJpeg(page4, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8, useCORS: true, allowTaint: true }) : null;
+        const imgData1 = await toJpeg(page1, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8, cacheBust: true });
+        const imgData2 = await toJpeg(page2, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8, cacheBust: true });
+        const imgData3 = page3 ? await toJpeg(page3, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8, cacheBust: true }) : null;
+        const imgData4 = page4 ? await toJpeg(page4, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8, cacheBust: true }) : null;
         
         // Create a temporary jsPDF instance to access getImageProperties safely
         const tempPdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
@@ -82,7 +82,7 @@ const ReturnReceiptGenerator = forwardRef<ReturnReceiptRef, {}>((props, ref) => 
         while (true) {
           const contPage = invoiceRef.current.querySelector(`#invoice-page-1-cont-${contIndex}`) as HTMLElement;
           if (!contPage) break;
-          const contImgData = await toJpeg(contPage, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8, useCORS: true, allowTaint: true });
+          const contImgData = await toJpeg(contPage, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8, cacheBust: true });
           const contImgProps = tempPdf.getImageProperties(contImgData);
           const contPdfHeight = (contImgProps.height * pdfWidth) / contImgProps.width;
           pdf.addPage([pdfWidth, Math.max(297, contPdfHeight)]);
@@ -113,10 +113,14 @@ const ReturnReceiptGenerator = forwardRef<ReturnReceiptRef, {}>((props, ref) => 
         const pdfBlob = pdf.output('blob');
         const filename = `${invoiceData.id}_Nota_Pengembalian_${invoiceData.customer.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`;
 
+        let waSent = false;
+        let waError: string | undefined;
+
         if (!skipWa) {
           // Format Phone Number to WhatsApp format
           let formattedPhone = (invoiceData.phone || '').trim().replace(/\D/g, '');
           if (formattedPhone.startsWith('0')) formattedPhone = '62' + formattedPhone.substring(1);
+          else if (formattedPhone.startsWith('8')) formattedPhone = '62' + formattedPhone;
           
           const statusText = invoiceData.paymentStatus !== 'Lunas' ? `SUDAH DIKEMBALIKAN namun status pesanan BELUM LUNAS` : `SELESAI dan LUNAS`;
           const message = `Halo ${invoiceData.customer}, terima kasih telah mengembalikan alat yang disewa di Skyrent (Order: *${invoiceData.id}*). Alat ${statusText}.\n\nBerikut lampiran nota pengembalian alat Anda.`;
@@ -128,18 +132,35 @@ const ReturnReceiptGenerator = forwardRef<ReturnReceiptRef, {}>((props, ref) => 
           formData.append('file', pdfBlob, filename);
           formData.append('filename', filename);
 
-          const waRes = await fetch('/api/whatsapp', {
-            method: 'POST',
-            body: formData,
-          });
+          try {
+            const waRes = await fetch('/api/whatsapp', {
+              method: 'POST',
+              body: formData,
+            });
 
-          const waData = await waRes.json();
-          if (!waData.success) {
-            console.error('WA Error:', waData.error);
+            let waData: any = null;
+            try {
+              waData = await waRes.json();
+            } catch {
+              waData = { success: false, error: `Respons server tidak valid (HTTP ${waRes.status}).` };
+            }
+
+            if (!waData?.success) {
+              waError = waData?.error || 'Gagal mengirim WhatsApp.';
+              console.error('WA Error:', waError);
+            } else {
+              waSent = true;
+            }
+          } catch (waFetchError: any) {
+            waError = waFetchError?.message || 'Gagal menghubungi server WhatsApp.';
+            console.error('WA Error:', waError);
           }
         }
-      } catch (error) {
+
+        return { waSent, waError };
+      } catch (error: any) {
         console.error('Error generating or sending PDF:', error);
+        return { waSent: false, waError: error?.message || 'Gagal membuat PDF nota.' };
       }
     }
   }));

@@ -6,7 +6,7 @@
     "dev": "concurrently \"next dev -H 0.0.0.0\" \"node wa-server.js\"",
     "build": "next build",
     "start": "next start",
-    "start:docker": "concurrently \"next start -H 0.0.0.0\" \"node wa-server.js\"",
+    "start:docker": "concurrently --restart-tries 100 --restart-after 3000 \"next start -H 0.0.0.0\" \"node wa-server.js\"",
     "lint": "eslint"
   },
   "dependencies": {

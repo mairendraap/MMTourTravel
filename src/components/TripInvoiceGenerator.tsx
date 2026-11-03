@@ -15,7 +15,7 @@ export type TripInvoiceData = {
 };
 
 export interface TripInvoiceRef {
-  generateAndSend: (data: TripInvoiceData, skipWa?: boolean) => Promise<void>;
+  generateAndSend: (data: TripInvoiceData, skipWa?: boolean) => Promise<{ waSent: boolean; waError?: string }>;
 }
 
 const TripInvoiceGenerator = forwardRef<TripInvoiceRef, {}>((props, ref) => {
@@ -28,11 +28,11 @@ const TripInvoiceGenerator = forwardRef<TripInvoiceRef, {}>((props, ref) => {
       // Wait for React to render the data
       await new Promise(r => setTimeout(r, 300));
 
-      if (!invoiceRef.current) return;
+      if (!invoiceRef.current) return { waSent: false, waError: 'Template invoice belum siap.' };
       
       try {
         const page1 = invoiceRef.current.querySelector('#trip-invoice-page') as HTMLElement;
-        const imgData = await toJpeg(page1, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8 });
+        const imgData = await toJpeg(page1, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8, cacheBust: true });
         
         const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
         
@@ -46,10 +46,14 @@ const TripInvoiceGenerator = forwardRef<TripInvoiceRef, {}>((props, ref) => {
         
         const pdfBlob = pdf.output('blob');
 
+        let waSent = false;
+        let waError: string | undefined;
+
         if (!skipWa && invoiceData.phone) {
           // Format Phone Number to WhatsApp format
           let formattedPhone = (invoiceData.phone || '').trim().replace(/\D/g, '');
           if (formattedPhone.startsWith('0')) formattedPhone = '62' + formattedPhone.substring(1);
+          else if (formattedPhone.startsWith('8')) formattedPhone = '62' + formattedPhone;
           
           const message = `Halo ${invoiceData.agen}, berikut kami lampirkan Invoice untuk kegiatan Trip:\n\n*Keterangan:* ${invoiceData.keterangan}\n*Periode:* ${invoiceData.mulai} s/d ${invoiceData.selesai}\n*Total Tagihan:* Rp ${invoiceData.nominal.toLocaleString('id-ID')}\n\nTerima kasih atas kerjasamanya!`;
           
@@ -60,18 +64,34 @@ const TripInvoiceGenerator = forwardRef<TripInvoiceRef, {}>((props, ref) => {
           formData.append('file', pdfBlob, filename);
           formData.append('filename', filename);
 
-          const waRes = await fetch('/api/whatsapp', {
-            method: 'POST',
-            body: formData
-          });
-          const waData = await waRes.json();
-          
-          if (!waData.success) {
-            console.error("WhatsApp Bot WA failed:", waData.error);
+          try {
+            const waRes = await fetch('/api/whatsapp', {
+              method: 'POST',
+              body: formData
+            });
+            let waData: any = null;
+            try {
+              waData = await waRes.json();
+            } catch {
+              waData = { success: false, error: `Respons server tidak valid (HTTP ${waRes.status}).` };
+            }
+            
+            if (!waData?.success) {
+              waError = waData?.error || 'Gagal mengirim WhatsApp.';
+              console.error("WhatsApp Bot WA failed:", waError);
+            } else {
+              waSent = true;
+            }
+          } catch (waFetchError: any) {
+            waError = waFetchError?.message || 'Gagal menghubungi server WhatsApp.';
+            console.error('WA Error:', waError);
           }
         }
-      } catch (error) {
+
+        return { waSent, waError };
+      } catch (error: any) {
         console.error("Failed to generate PDF", error);
+        return { waSent: false, waError: error?.message || 'Gagal membuat PDF invoice.' };
       }
     }
   }));

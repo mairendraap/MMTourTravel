@@ -280,7 +280,8 @@ export default function NewOrderPage() {
       const dataUrl = await toJpeg(el, {
         pixelRatio: 2,
         backgroundColor: '#f0f9ff',
-        quality: 0.8
+        quality: 0.8,
+        cacheBust: true
       });
       const blob = await fetch(dataUrl).then(res => res.blob());
       
@@ -528,98 +529,144 @@ export default function NewOrderPage() {
       const generatedOrderId = data.orderId;
       setInvoiceId(generatedOrderId);
 
-      await new Promise(r => setTimeout(r, 100)); 
-      
-      await new Promise(r => setTimeout(r, 100)); 
-      
-      const page1 = document.getElementById('invoice-page-1') as HTMLElement;
-      const page2 = document.getElementById('invoice-page-2') as HTMLElement;
-      const page3 = document.getElementById('invoice-page-3') as HTMLElement;
-      const page4 = document.getElementById('invoice-page-4') as HTMLElement;
-      
-      const imgData1 = await toJpeg(page1, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8 });
-      const imgData2 = await toJpeg(page2, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8 });
-      const imgData3 = await toJpeg(page3, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8 });
-      const imgData4 = page4 ? await toJpeg(page4, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8 }) : null;
+      // Tunggu hingga template invoice benar-benar ter-render di DOM.
+      const waitForElement = async (id: string, timeoutMs = 5000): Promise<HTMLElement | null> => {
+        const started = Date.now();
+        while (Date.now() - started < timeoutMs) {
+          const el = document.getElementById(id);
+          if (el) return el;
+          await new Promise(r => setTimeout(r, 100));
+        }
+        return null;
+      };
 
-      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-      const pdfWidth = pdf.internal.pageSize.getWidth();
-      
-      // Page 1
-      const imgProps1 = pdf.getImageProperties(imgData1);
-      const pdfHeight1 = (imgProps1.height * pdfWidth) / imgProps1.width;
-      pdf.addImage(imgData1, 'JPEG', 0, 0, pdfWidth, pdfHeight1);
-      
-      // Page 1 Continuations (Dynamic)
-      let contIndex = 0;
-      while (true) {
-        const contPage = document.getElementById(`invoice-page-1-cont-${contIndex}`);
-        if (!contPage) break;
-        const contImgData = await toJpeg(contPage, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8 });
-        pdf.addPage();
-        const contImgProps = pdf.getImageProperties(contImgData);
-        const contPdfHeight = (contImgProps.height * pdfWidth) / contImgProps.width;
-        pdf.addImage(contImgData, 'JPEG', 0, 0, pdfWidth, contPdfHeight);
-        contIndex++;
-      }
-      
-      // Page 2
-      pdf.addPage();
-      const imgProps2 = pdf.getImageProperties(imgData2);
-      const pdfHeight2 = (imgProps2.height * pdfWidth) / imgProps2.width;
-      pdf.addImage(imgData2, 'JPEG', 0, 0, pdfWidth, pdfHeight2);
-      
-      // Page 3 (S&K)
-      pdf.addPage();
-      const imgProps3 = pdf.getImageProperties(imgData3);
-      const pdfHeight3 = (imgProps3.height * pdfWidth) / imgProps3.width;
-      pdf.addImage(imgData3, 'JPEG', 0, 0, pdfWidth, pdfHeight3);
+      const page1 = await waitForElement('invoice-page-1');
+      await new Promise(r => setTimeout(r, 300)); // beri waktu gambar/QR termuat
 
-      // Page 4 (Transfer Proof)
-      if (imgData4) {
-        pdf.addPage();
-        const imgProps4 = pdf.getImageProperties(imgData4);
-        const pdfHeight4 = (imgProps4.height * pdfWidth) / imgProps4.width;
-        pdf.addImage(imgData4, 'JPEG', 0, 0, pdfWidth, pdfHeight4);
+      const safeName = (currentCustomerInfo.name || 'Customer').replace(/[\\/:*?"<>|]/g, '_');
+
+      let waBlob: Blob | null = null;
+      let waFilename = `${generatedOrderId}_Invoice_Skyrent_${safeName}.pdf`;
+
+      // --- Generate PDF (error di sini TIDAK boleh menghapus/menggagalkan order) ---
+      try {
+        const page2 = document.getElementById('invoice-page-2') as HTMLElement;
+        const page3 = document.getElementById('invoice-page-3') as HTMLElement;
+        const page4 = document.getElementById('invoice-page-4') as HTMLElement;
+
+        if (!page1) throw new Error('Template invoice tidak ditemukan.');
+
+        const imgData1 = await toJpeg(page1, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8, cacheBust: true });
+        const imgData2 = page2 ? await toJpeg(page2, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8, cacheBust: true }) : null;
+        const imgData3 = page3 ? await toJpeg(page3, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8, cacheBust: true }) : null;
+        const imgData4 = page4 ? await toJpeg(page4, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8, cacheBust: true }) : null;
+
+        const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+        const pdfWidth = pdf.internal.pageSize.getWidth();
+
+        // Page 1
+        const imgProps1 = pdf.getImageProperties(imgData1);
+        const pdfHeight1 = (imgProps1.height * pdfWidth) / imgProps1.width;
+        pdf.addImage(imgData1, 'JPEG', 0, 0, pdfWidth, pdfHeight1);
+
+        // Page 1 Continuations (Dynamic)
+        let contIndex = 0;
+        while (true) {
+          const contPage = document.getElementById(`invoice-page-1-cont-${contIndex}`);
+          if (!contPage) break;
+          const contImgData = await toJpeg(contPage, { pixelRatio: 2, backgroundColor: '#ffffff', quality: 0.8, cacheBust: true });
+          pdf.addPage();
+          const contImgProps = pdf.getImageProperties(contImgData);
+          const contPdfHeight = (contImgProps.height * pdfWidth) / contImgProps.width;
+          pdf.addImage(contImgData, 'JPEG', 0, 0, pdfWidth, contPdfHeight);
+          contIndex++;
+        }
+
+        // Page 2
+        if (imgData2) {
+          pdf.addPage();
+          const imgProps2 = pdf.getImageProperties(imgData2);
+          const pdfHeight2 = (imgProps2.height * pdfWidth) / imgProps2.width;
+          pdf.addImage(imgData2, 'JPEG', 0, 0, pdfWidth, pdfHeight2);
+        }
+
+        // Page 3 (S&K)
+        if (imgData3) {
+          pdf.addPage();
+          const imgProps3 = pdf.getImageProperties(imgData3);
+          const pdfHeight3 = (imgProps3.height * pdfWidth) / imgProps3.width;
+          pdf.addImage(imgData3, 'JPEG', 0, 0, pdfWidth, pdfHeight3);
+        }
+
+        // Page 4 (Transfer Proof)
+        if (imgData4) {
+          pdf.addPage();
+          const imgProps4 = pdf.getImageProperties(imgData4);
+          const pdfHeight4 = (imgProps4.height * pdfWidth) / imgProps4.width;
+          pdf.addImage(imgData4, 'JPEG', 0, 0, pdfWidth, pdfHeight4);
+        }
+
+        pdf.save(waFilename);
+        waBlob = pdf.output('blob');
+      } catch (pdfError: any) {
+        console.error('Gagal membuat PDF invoice:', pdfError);
+        await Swal.fire(
+          'Pesanan Tersimpan',
+          'Pesanan berhasil disimpan, namun nota PDF gagal dibuat: ' +
+            (pdfError?.message || 'kesalahan tidak diketahui') +
+            '. Anda tetap bisa mengunduh/mengirim nota dari halaman Riwayat.',
+          'warning'
+        );
+        waBlob = null;
       }
-      
-      pdf.save(`${generatedOrderId}_Invoice_Skyrent_${currentCustomerInfo.name || 'Customer'}.pdf`);
-      const pdfBlob = pdf.output('blob');
-      const filename = `${generatedOrderId}_Invoice_Skyrent_${currentCustomerInfo.name || 'Customer'}.pdf`;
-      
-      // Format Phone Number to WhatsApp format (replace leading 0 with 62, remove non-numeric)
-      let formattedPhone = currentCustomerInfo.phone.trim().replace(/\D/g, '');
-      if (formattedPhone.startsWith('0')) {
-        formattedPhone = '62' + formattedPhone.substring(1);
-      }
-      
+
       const isBooking = currentCustomerInfo.paymentStatus === 'Booking' || currentCustomerInfo.paymentStatus === 'DP';
-      const orderMessage = isBooking 
+      const orderMessage = isBooking
         ? `Pesanan Booking (Tgl Ambil: ${currentCustomerInfo.startDate ? currentCustomerInfo.startDate.replace('T', ' ') : '-'})`
         : `Pesanan Langsung Ambil`;
 
       const message = `Halo ${currentCustomerInfo.name}, terima kasih telah menyewa alat di Skyrent (Order: *${generatedOrderId}*).\n\nStatus: *${currentCustomerInfo.paymentStatus}*\nTipe Pesanan: *${orderMessage}*\n\nBerikut kami lampirkan Invoice Pesanan Anda.`;
 
-      // Upload and Send via WhatsApp Bot
-      if (autoSendWa && currentCustomerInfo.phone.trim()) {
-        const formData = new FormData();
-        formData.append('phone', formattedPhone);
-        formData.append('orderId', generatedOrderId);
-        formData.append('message', message);
-        formData.append('file', pdfBlob, filename);
-        formData.append('filename', filename);
-
-        const waRes = await fetch('/api/whatsapp', {
-          method: 'POST',
-          body: formData
-        });
-        const waData = await waRes.json();
-        
-        if (!waData.success) {
-          Swal.fire('Berhasil Menambahkan Pesanan', 'Pesanan dibuat, namun gagal otomatis kirim WA WhatsApp Bot: ' + waData.error, 'warning');
-        } else {
-          await Swal.fire('Berhasil!', 'Berhasil mengirim nota dan menambahkan pesanan', 'success');
+      // --- Kirim WhatsApp (error dikirim sebagai warning, order tetap sukses) ---
+      if (waBlob && autoSendWa && currentCustomerInfo.phone.trim()) {
+        let formattedPhone = currentCustomerInfo.phone.trim().replace(/\D/g, '');
+        if (formattedPhone.startsWith('0')) {
+          formattedPhone = '62' + formattedPhone.substring(1);
+        } else if (formattedPhone.startsWith('8')) {
+          formattedPhone = '62' + formattedPhone;
         }
+
+        try {
+          const formData = new FormData();
+          formData.append('phone', formattedPhone);
+          formData.append('orderId', generatedOrderId);
+          formData.append('message', message);
+          formData.append('file', waBlob, waFilename);
+          formData.append('filename', waFilename);
+
+          const waRes = await fetch('/api/whatsapp', {
+            method: 'POST',
+            body: formData
+          });
+
+          let waData: any = null;
+          try {
+            waData = await waRes.json();
+          } catch {
+            waData = { success: false, error: `Respons server tidak valid (HTTP ${waRes.status}).` };
+          }
+
+          if (!waData?.success) {
+            await Swal.fire('Pesanan Tersimpan', 'Pesanan berhasil dibuat, namun nota gagal dikirim ke WhatsApp: ' + (waData?.error || 'kesalahan tidak diketahui') + '\n\nAnda bisa mengirim ulang nota dari halaman Riwayat / Detail Pesanan.', 'warning');
+          } else {
+            await Swal.fire('Berhasil!', 'Berhasil mengirim nota dan menambahkan pesanan', 'success');
+          }
+        } catch (waError: any) {
+          console.error('Gagal kirim WA:', waError);
+          await Swal.fire('Pesanan Tersimpan', 'Pesanan berhasil dibuat, namun nota gagal dikirim ke WhatsApp: ' + (waError?.message || 'jaringan bermasalah') + '\n\nAnda bisa mengirim ulang nota dari halaman Riwayat / Detail Pesanan.', 'warning');
+        }
+      } else if (!waBlob) {
+        // Sudah ditampilkan warning PDF di atas.
       } else {
         await Swal.fire('Berhasil!', 'Pesanan berhasil ditambahkan', 'success');
       }

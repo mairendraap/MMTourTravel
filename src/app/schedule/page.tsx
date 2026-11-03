@@ -263,8 +263,13 @@ export default function SchedulePage() {
           nominal: Number(nominal),
           phone: selectedTrip.whatsapp
         };
-        await invoiceRef.current?.generateAndSend(invData, false);
-        Swal.fire('Berhasil', 'Invoice telah dikirim ke WhatsApp agen', 'success');
+        await invoiceRef.current?.generateAndSend(invData, false).then((result) => {
+          if (result && !result.waSent) {
+            Swal.fire('Gagal Kirim WA', (result.waError || 'Invoice sudah diunduh, namun gagal dikirim ke WhatsApp.') + '\n\nAnda bisa mengirim ulang dari menu Jadwal.', 'warning');
+          } else {
+            Swal.fire('Berhasil', 'Invoice telah dikirim ke WhatsApp agen', 'success');
+          }
+        });
       } catch (e: any) {
         Swal.fire('Error', e.message, 'error');
       } finally {
