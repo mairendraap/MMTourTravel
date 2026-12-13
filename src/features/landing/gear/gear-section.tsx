@@ -1,0 +1,94 @@
+"use client";
+
+import { ButtonLink } from "@/components/ui/button";
+import { QuantityStepper } from "@/components/ui/quantity-stepper";
+import { gearBundles, gearItems } from "@/content/gear";
+import { useLang } from "@/hooks/use-lang";
+import { formatDays } from "@/lib/format";
+import { loc } from "@/lib/localized";
+import { whatsappLink } from "@/lib/whatsapp";
+import { useBookingStore } from "@/stores/booking-store";
+import type { GearItemId } from "@/types";
+import { BundleCard } from "./bundle-card";
+import { GearCard } from "./gear-card";
+import { GearDock } from "./gear-dock";
+
+const text = {
+  title: loc("Sewa alat hiking", "Rent hiking gear"),
+  intro: loc(
+    "Pilih alatnya, tentukan lamanya, lalu pesan. Harga dan stok di bawah masih contoh.",
+    "Pick your gear, set the days, then book. Prices and stock below are samples.",
+  ),
+  rentalTime: loc("Lama sewa", "Rental time"),
+  otherTitle: loc("Cari alat lain?", "Need something else?"),
+  otherBody: loc(
+    "Sebutkan barangnya, kami kabari kalau tersedia.",
+    "Name the item and we will tell you if it is in stock.",
+  ),
+  otherAsk: loc("Tanya di WhatsApp", "Ask on WhatsApp"),
+  otherMessage: loc(
+    "Halo MM Tour Banyuwangi, apakah ada sewa alat ini? ",
+    "Hello MM Tour Banyuwangi, do you rent this item? ",
+  ),
+};
+
+/** Urutan kartu supaya kartu lebar dan sempit pas di tiap baris. */
+const cardOrder: GearItemId[] = [
+  "tent",
+  "backpack",
+  "jacket",
+  "trekking-pole",
+  "stove",
+  "sleeping-bag",
+  "headlamp",
+  "gas-mask",
+];
+
+export function GearSection() {
+  const { lang, t } = useLang();
+  const days = useBookingStore((state) => state.days);
+  const changeDays = useBookingStore((state) => state.changeDays);
+
+  return (
+    <section id="sewa" className="px-gutter bg-white py-[clamp(64px,8vw,120px)]">
+      <h2 className="-ml-[.05em] text-[min(12.9vw,192px)]/[.92] font-extrabold tracking-[-.06em] whitespace-nowrap text-forest">
+        {t(text.title)}
+      </h2>
+      <div className="mt-[clamp(16px,2.4vw,36px)] mb-[clamp(24px,3vw,44px)] flex flex-wrap items-center justify-between gap-x-12 gap-y-5">
+        <p className="max-w-[32em] text-slate">{t(text.intro)}</p>
+        <div className="flex items-center gap-4 font-semibold">
+          {t(text.rentalTime)}
+          <QuantityStepper
+            value={formatDays(days, lang)}
+            label={t(text.rentalTime)}
+            onChange={changeDays}
+            className="w-47.5"
+          />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2.5 md:auto-rows-[clamp(430px,33vw,500px)] md:grid-cols-4 md:gap-4">
+        {cardOrder.map((id) => {
+          const item = gearItems.find((gear) => gear.id === id);
+          return item && <GearCard key={id} item={item} />;
+        })}
+
+        <article className="flex min-h-92.5 flex-col rounded-2xl bg-sand p-4 md:min-h-0 md:p-5">
+          <h3 className="text-[min(6.4vw,26px)]/[.96] font-extrabold tracking-[-.045em] md:text-[clamp(27px,2.9vw,42px)]/[.96]">
+            {t(text.otherTitle)}
+          </h3>
+          <p className="mt-3.5 leading-normal">{t(text.otherBody)}</p>
+          <ButtonLink href={whatsappLink(t(text.otherMessage))} variant="whatsapp" className="mt-auto min-h-12 px-2">
+            {t(text.otherAsk)}
+          </ButtonLink>
+        </article>
+
+        {gearBundles.map((bundle) => (
+          <BundleCard key={bundle.id} bundle={bundle} />
+        ))}
+      </div>
+
+      <GearDock />
+    </section>
+  );
+}

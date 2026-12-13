@@ -1,0 +1,198 @@
+@import "tailwindcss";
+
+/* ---------- Token desain MM Tour Banyuwangi ---------- */
+@theme {
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-display: var(--font-jakarta), system-ui, sans-serif;
+
+  /* Warna merek */
+  --color-ocean: #0b4f6c;
+  --color-ijen: #1aa6b7;
+  --color-sunrise: #f29a2e;
+  --color-forest: #1f5c42;
+  --color-whatsapp: #0e7c3a;
+  --color-danger: #b3261e;
+
+  /* Netral */
+  --color-ink: #0f1f2a;
+  --color-slate: #4b5b66;
+  --color-moss: #33483f;
+  --color-field: #7c8890;
+  --color-line: #e3ded2;
+  --color-sand: #f6f3ec;
+
+  /* Warna muda untuk latar */
+  --color-cream: #ffe3b0;
+  --color-sky: #bfe3e8;
+  --color-leaf: #cfe3d2;
+  --color-mist: #e8f4f6;
+  --color-mint: #e3efe5;
+
+  /* Titik ubah tata letak */
+  --breakpoint-*: initial;
+  --breakpoint-xs: 401px;
+  --breakpoint-sm: 601px;
+  --breakpoint-md: 861px;
+  --breakpoint-lg: 1181px;
+  --breakpoint-xl: 1401px;
+
+  --ease-glide: cubic-bezier(0.3, 0, 0.1, 1);
+  --ease-spring: cubic-bezier(0.2, 1.4, 0.4, 1);
+
+  --animate-word-rise: word-rise 1.3s cubic-bezier(0.15, 0.8, 0.2, 1) both;
+  --animate-scene-rise: scene-rise 1s cubic-bezier(0.15, 0.8, 0.2, 1) both;
+  --animate-swap-in: swap-in 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  --animate-pop: pop 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+  --animate-ticket-slide: ticket-slide 1s cubic-bezier(0.15, 0.9, 0.2, 1) 0.15s both;
+
+  @keyframes word-rise {
+    from { transform: translateY(90%); }
+  }
+  @keyframes scene-rise {
+    from { transform: translateY(14%); opacity: 0; }
+  }
+  @keyframes swap-in {
+    from { transform: translateY(16px); opacity: 0; }
+  }
+  @keyframes pop {
+    from { transform: scale(0); }
+  }
+  @keyframes ticket-slide {
+    from { transform: translateX(-60vw) rotate(-7deg); }
+  }
+}
+
+@layer base {
+  :root {
+    /* Jarak tepi halaman. Isi paling lebar 1360px. */
+    --gutter: max(clamp(20px, 5vw, 80px), calc(50vw - 680px));
+    /* Ruang untuk menu melayang di bawah layar ponsel */
+    --mobile-nav: calc(82px + env(safe-area-inset-bottom, 0px));
+  }
+
+  html {
+    scroll-behavior: smooth;
+    /* Supaya judul section tidak tertutup navbar melayang */
+    scroll-padding-top: 20px;
+  }
+
+  body {
+    @apply overflow-x-clip bg-sand font-sans text-base/[1.625] text-ink antialiased;
+  }
+
+  h1,
+  h2,
+  h3,
+  button {
+    @apply font-display;
+  }
+
+  h2 {
+    text-wrap: balance;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    @apply outline-3 outline-offset-3 outline-ijen;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    ::before,
+    ::after {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}
+
+/* ---------- Utility khusus ---------- */
+
+/* Padding kiri-kanan standar untuk semua section */
+@utility px-gutter {
+  padding-inline: var(--gutter);
+}
+
+/* Teks tautan bergaris bawah */
+@utility link {
+  text-decoration-line: underline;
+  text-underline-offset: 4px;
+  &:hover {
+    text-decoration-thickness: 2px;
+  }
+}
+
+/* Garis sobekan tiket. `--notch` adalah warna di belakang tiket. */
+@utility perforation {
+  height: 26px;
+  background:
+    radial-gradient(circle at 0 50%, var(--notch) 12px, transparent 13px),
+    radial-gradient(circle at 100% 50%, var(--notch) 12px, transparent 13px),
+    linear-gradient(90deg, #8c9aa0 50%, transparent 50%) 0 50% / 12px 2px repeat-x;
+}
+
+/* Letak batang menu melayang di atas layar */
+@utility floating-top {
+  --bar: 54px;
+  --stub: 124px;
+  position: fixed;
+  inset: 12px 12px auto;
+  z-index: 30;
+  view-transition-name: floating-nav;
+  @variant md {
+    --bar: 64px;
+    inset: 16px var(--gutter) auto;
+  }
+}
+
+/* Lubang setengah lingkaran di garis sobek tiket mendatar.
+   `--stub` lebar sobekan, `--notch-size` jari-jari lubang. */
+@utility ticket-notches {
+  mask:
+    radial-gradient(circle var(--notch-size, 15px) at calc(100% - var(--stub)) 0, #0000 97%, #000) 0 0 / 100% 51% no-repeat,
+    radial-gradient(circle var(--notch-size, 15px) at calc(100% - var(--stub)) 100%, #0000 97%, #000) 0 100% / 100% 51% no-repeat;
+}
+
+/* ---------- Pindah halaman ---------- */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(floating-nav) {
+  z-index: 100;
+  animation-duration: 0.4s;
+}
+::view-transition-old(.nav-forward),
+::view-transition-new(.nav-back) {
+  --from: -70px;
+}
+::view-transition-new(.nav-forward),
+::view-transition-old(.nav-back) {
+  --from: 70px;
+}
+::view-transition-old(.nav-forward),
+::view-transition-old(.nav-back) {
+  animation: page-slide 0.22s ease-in both reverse;
+}
+::view-transition-new(.nav-forward),
+::view-transition-new(.nav-back) {
+  animation: page-slide 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) 0.16s both;
+}
+@keyframes page-slide {
+  from {
+    translate: var(--from);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
