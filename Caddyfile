@@ -1,4 +1,4 @@
-mmtourandtravel.web.id, www.mmtourandtravel.web.id {
+mmbeaujourney.com, www.mmbeaujourney.com {
     handle {
         reverse_proxy mmtourandtravel-dashboard:3000
     }

@@ -50,7 +50,7 @@ export default function Sidebar() {
           </div>
           <div>
             <p className="text-sm font-medium text-white">Admin</p>
-            <p className="text-xs text-slate-400">admin@mmtourandtravel.com</p>
+            <p className="text-xs text-slate-400">admin@mmbeaujourney.com</p>
           </div>
         </div>
       </div>
