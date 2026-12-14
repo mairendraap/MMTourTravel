@@ -1,6 +1,6 @@
-skyrentdashboard.web.id, www.skyrentdashboard.web.id {
+mmtourandtravel.web.id, www.mmtourandtravel.web.id {
     handle {
-        reverse_proxy skyrent-dashboard:3000
+        reverse_proxy mmtourandtravel-dashboard:3000
     }
 
     handle_errors {

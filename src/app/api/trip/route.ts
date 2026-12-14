@@ -5,7 +5,7 @@ import path from 'path';
 export const dynamic = 'force-dynamic';
 
 const SPREADSHEET_ID = '1fOiFNf62ujrr34y0uftMa-V69QvntSSh_lAtntUyTs4';
-const CREDENTIALS_PATH = path.join(process.cwd(), 'skyrent-dashboard-22f942009b59.json');
+const CREDENTIALS_PATH = path.join(process.cwd(), 'mmtourandtravel-dashboard-22f942009b59.json');
 
 async function getAuth() {
   return new google.auth.GoogleAuth({

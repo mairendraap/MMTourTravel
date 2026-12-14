@@ -33,7 +33,7 @@ export default function Navbar() {
   const [syncQrUrl, setSyncQrUrl] = useState<string | null>(null);
 
   useEffect(() => {
-    const saved = localStorage.getItem('skyrent_sync_session');
+    const saved = localStorage.getItem('mmtourandtravel_sync_session');
     if (saved) setSyncSession(saved);
   }, []);
 
@@ -42,7 +42,7 @@ export default function Navbar() {
     let session = syncSession;
     if (!session) {
       session = 'sync-' + Math.random().toString(36).substring(2, 12);
-      localStorage.setItem('skyrent_sync_session', session);
+      localStorage.setItem('mmtourandtravel_sync_session', session);
       setSyncSession(session);
     }
     
@@ -59,14 +59,14 @@ export default function Navbar() {
   };
 
   const disconnectSync = () => {
-    localStorage.removeItem('skyrent_sync_session');
+    localStorage.removeItem('mmtourandtravel_sync_session');
     setSyncSession(null);
     setSyncQrUrl(null);
   };
 
   // Device Sync Polling (Global actions like SCAN_INVOICE)
   useEffect(() => {
-    const syncSession = localStorage.getItem('skyrent_sync_session');
+    const syncSession = localStorage.getItem('mmtourandtravel_sync_session');
     if (!syncSession) return;
 
     const interval = setInterval(async () => {
@@ -88,11 +88,11 @@ export default function Navbar() {
             // Dispatch event or redirect
             if (window.location.pathname !== '/') {
               // Save to localStorage for page load pickup
-              localStorage.setItem('skyrent_pending_scan', payload);
+              localStorage.setItem('mmtourandtravel_pending_scan', payload);
               window.location.href = '/';
             } else {
               // Dispatch event for active page immediately
-              window.dispatchEvent(new CustomEvent('SKYRENT_OPEN_ORDER', { detail: payload }));
+              window.dispatchEvent(new CustomEvent('MMTOURANDTRAVEL_OPEN_ORDER', { detail: payload }));
             }
           }
         }
@@ -133,11 +133,11 @@ export default function Navbar() {
           <div className="flex items-center">
             {/* Logo placeholder - using image tag for user's logo */}
             <Link href="/" className="flex-shrink-0 flex items-center gap-2">
-              <img src="/logo.png" alt="Skyrent Logo" className="h-14 w-auto object-contain fallback-text" onError={(e) => {
+              <img src="/logo.png" alt="MM Tour and Travel Logo" className="h-14 w-auto object-contain fallback-text" onError={(e) => {
                 e.currentTarget.style.display = 'none';
                 e.currentTarget.nextElementSibling?.classList.remove('hidden');
               }} />
-              <span className="hidden font-bold text-xl text-sky-600 tracking-tight">SKYRENT</span>
+              <span className="hidden font-bold text-xl text-sky-600 tracking-tight">MM TOUR AND TRAVEL</span>
             </Link>
             
             {/* Desktop Menu */}
@@ -283,7 +283,7 @@ export default function Navbar() {
                     <CheckCircle className="w-10 h-10 text-green-600" />
                   </div>
                   <h4 className="text-lg font-bold text-gray-900 mb-2">WhatsApp Terhubung!</h4>
-                  <p className="text-sm text-gray-500 mb-6">Sistem bot WA lokal Skyrent berjalan dengan lancar. PDF Nota dan Pesan akan otomatis terkirim.</p>
+                  <p className="text-sm text-gray-500 mb-6">Sistem bot WA lokal MM Tour and Travel berjalan dengan lancar. PDF Nota dan Pesan akan otomatis terkirim.</p>
                   
                   <button 
                     onClick={async () => {
@@ -323,7 +323,7 @@ export default function Navbar() {
             <div className="p-4 border-b flex justify-between items-center bg-gray-50">
               <h3 className="font-bold text-gray-900 flex items-center gap-2">
                 <Smartphone className="w-5 h-5 text-sky-600" />
-                Skyrent Remote
+                MM Tour and Travel Remote
               </h3>
               <button onClick={() => setShowSyncModal(false)} className="text-gray-400 hover:text-gray-600 transition-colors p-1 hover:bg-gray-200 rounded-lg">
                 <X className="w-5 h-5" />

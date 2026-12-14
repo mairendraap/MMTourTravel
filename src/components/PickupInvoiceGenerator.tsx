@@ -261,9 +261,9 @@ const PickupInvoiceGenerator = forwardRef<PickupInvoiceRef, {}>((props, ref) => 
         
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '2px solid #0284c7', paddingBottom: '24px', marginBottom: '32px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <img src="/logo.png" alt="Skyrent Logo" style={{ height: '80px', objectFit: 'contain' }} onError={(e) => e.currentTarget.style.display = 'none'} />
+            <img src="/logo.png" alt="MM Tour and Travel Logo" style={{ height: '80px', objectFit: 'contain' }} onError={(e) => e.currentTarget.style.display = 'none'} />
             <div>
-              <h1 style={{ fontSize: '36px', fontWeight: '800', color: '#0284c7', margin: 0 }}>SKYRENT</h1>
+              <h1 style={{ fontSize: '36px', fontWeight: '800', color: '#0284c7', margin: 0 }}>MM TOUR AND TRAVEL</h1>
               <p style={{ color: '#191919', marginTop: '4px', margin: 0, fontWeight: '600', fontSize: '14px' }}>Camera Rental & Accessories</p>
               <p style={{ color: '#666666', marginTop: '4px', margin: 0, fontSize: '11px', maxWidth: '350px', lineHeight: '1.4' }}>
                 Jl. Kemuning Perumahan Villa Ijen No.Blok B7, Watubuncul, Boyolangu, Kec. Glagah, Kabupaten Banyuwangi, Jawa Timur 68424<br/>
@@ -458,7 +458,7 @@ const PickupInvoiceGenerator = forwardRef<PickupInvoiceRef, {}>((props, ref) => 
         </div>
 
         <div style={{ borderTop: '1px solid #e5e7eb', marginTop: '40px', paddingTop: '24px', display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: '#9ca3af' }}>
-          <p>Invoice ini dibuat secara otomatis oleh sistem Skyrent.</p>
+          <p>Invoice ini dibuat secara otomatis oleh sistem MM Tour and Travel.</p>
           <p>Halaman 1/3</p>
         </div>
       </div>
@@ -557,7 +557,7 @@ const PickupInvoiceGenerator = forwardRef<PickupInvoiceRef, {}>((props, ref) => 
           <div style={{ marginBottom: '16px' }}>
             <h4 style={{ fontWeight: 'bold', color: '#111827', marginBottom: '4px', fontSize: '14px' }}>4. Larangan</h4>
             <ul style={{ paddingLeft: '16px', margin: 0 }}>
-              <li>Dilarang membongkar, memodifikasi, atau memperbaiki alat sendiri tanpa izin Skyrent.</li>
+              <li>Dilarang membongkar, memodifikasi, atau memperbaiki alat sendiri tanpa izin MM Tour and Travel.</li>
               <li>Dilarang menyewakan kembali (sub-rental) alat kepada pihak ketiga.</li>
               <li>Dilarang membawa alat ke area ekstrem (air laut, hujan lebat) tanpa pelindung memadai (underwater case/rain cover).</li>
             </ul>
@@ -567,20 +567,20 @@ const PickupInvoiceGenerator = forwardRef<PickupInvoiceRef, {}>((props, ref) => 
             <h4 style={{ fontWeight: 'bold', color: '#111827', marginBottom: '4px', fontSize: '14px' }}>5. Tanggung Jawab Data</h4>
             <ul style={{ paddingLeft: '16px', margin: 0 }}>
               <li>Penyewa wajib mem-backup mandiri seluruh file/data sebelum memori dikembalikan.</li>
-              <li>Skyrent akan melakukan format memori seketika saat alat dikembalikan. Skyrent TIDAK bertanggung jawab atas hilangnya data yang belum dipindahkan.</li>
+              <li>MM Tour and Travel akan melakukan format memori seketika saat alat dikembalikan. MM Tour and Travel TIDAK bertanggung jawab atas hilangnya data yang belum dipindahkan.</li>
             </ul>
           </div>
         </div>
         
         <div style={{ marginTop: 'auto', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
           <div style={{ textAlign: 'center', width: '250px', position: 'relative' }}>
-            <p style={{ marginBottom: '10px', color: '#4b5563', fontSize: '14px' }}>Hormat Kami, Pihak Skyrent</p>
+            <p style={{ marginBottom: '10px', color: '#4b5563', fontSize: '14px' }}>Hormat Kami, Pihak MM Tour and Travel</p>
             <div style={{ height: '70px', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '10px' }}>
               <img src="/admin-signature.png" alt="Admin Signature" style={{ maxHeight: '70px', maxWidth: '150px', objectFit: 'contain' }} onError={(e) => { e.currentTarget.style.display = 'none'; }} />
             </div>
             <div style={{ borderBottom: '1px solid #9ca3af', width: '200px', margin: '0 auto' }}></div>
             <p style={{ marginTop: '8px', fontWeight: 'bold', color: '#111827', fontSize: '14px', marginBottom: '2px' }}>ANANDA ALDIANSYAH</p>
-            <p style={{ margin: 0, color: '#4b5563', fontSize: '12px' }}>Skyrent Team</p>
+            <p style={{ margin: 0, color: '#4b5563', fontSize: '12px' }}>MM Tour and Travel Team</p>
           </div>
           <div style={{ textAlign: 'center', width: '250px' }}>
             <p style={{ marginBottom: '10px', color: '#4b5563', fontSize: '14px' }}>Yang Menerima, Penyewa</p>
@@ -655,7 +655,7 @@ const PickupInvoiceGenerator = forwardRef<PickupInvoiceRef, {}>((props, ref) => 
           </div>
           
           <div style={{ marginTop: '32px', textAlign: 'center', color: '#9ca3af', fontSize: '14px' }}>
-            <p style={{ margin: 0 }}>Dokumen ini adalah bukti resmi penyewaan di Skyrent.</p>
+            <p style={{ margin: 0 }}>Dokumen ini adalah bukti resmi penyewaan di MM Tour and Travel.</p>
           </div>
         </div>
       )}

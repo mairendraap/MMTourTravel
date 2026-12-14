@@ -6,7 +6,7 @@ import Navbar from '@/components/Navbar';
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
 
 export const metadata: Metadata = {
-  title: 'Skyrent Dashboard',
+  title: 'MM Tour and Travel Dashboard',
   description: 'Camera Rental Management System',
 };
 

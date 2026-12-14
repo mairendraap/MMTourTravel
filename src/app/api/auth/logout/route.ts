@@ -4,7 +4,7 @@ import { cookies } from 'next/headers';
 export async function POST() {
   try {
     const cookieStore = await cookies();
-    cookieStore.delete('skyrent_auth');
+    cookieStore.delete('mmtourandtravel_auth');
     
     return NextResponse.json({ success: true });
   } catch (error) {

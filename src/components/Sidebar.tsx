@@ -19,7 +19,7 @@ export default function Sidebar() {
     <aside className="w-64 glass border-r border-slate-800/50 flex flex-col h-screen fixed left-0 top-0">
       <div className="p-6">
         <h1 className="text-2xl font-bold bg-gradient-to-r from-blue-400 to-indigo-500 bg-clip-text text-transparent tracking-wider">
-          SKYRENT
+          MM TOUR AND TRAVEL
         </h1>
         <p className="text-xs text-slate-400 mt-1 uppercase tracking-widest">Management</p>
       </div>
@@ -50,7 +50,7 @@ export default function Sidebar() {
           </div>
           <div>
             <p className="text-sm font-medium text-white">Admin</p>
-            <p className="text-xs text-slate-400">admin@skyrent.com</p>
+            <p className="text-xs text-slate-400">admin@mmtourandtravel.com</p>
           </div>
         </div>
       </div>

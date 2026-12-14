@@ -1,6 +1,6 @@
 @echo off
 echo ===========================================
-echo       SKYRENT DASHBOARD - INSTALLER
+echo       MM TOUR AND TRAVEL DASHBOARD - INSTALLER
 echo ===========================================
 echo.
 echo Mengunduh dan menginstal komponen yang diperlukan...
@@ -13,6 +13,6 @@ echo.
 echo ===========================================
 echo Instalasi Selesai!
 echo Anda kini bisa menutup jendela ini dan mengklik ganda
-echo pada file 'Start_Skyrent.bat' untuk menjalankan aplikasi.
+echo pada file 'Start_MMTourandTravel.bat' untuk menjalankan aplikasi.
 echo ===========================================
 pause

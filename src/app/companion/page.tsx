@@ -222,7 +222,7 @@ function CompanionContent() {
 
       <div className="bg-sky-600 p-6 text-white text-center shadow-md rounded-b-3xl">
         <Smartphone className="w-12 h-12 mx-auto mb-3 opacity-90" />
-        <h1 className="text-2xl font-bold tracking-tight">Skyrent Remote</h1>
+        <h1 className="text-2xl font-bold tracking-tight">MM Tour and Travel Remote</h1>
         <p className="text-sky-100 text-sm mt-1 opacity-80">Terhubung ke PC Kasir</p>
       </div>
 
@@ -285,7 +285,7 @@ function CompanionContent() {
       </div>
       
       <div className="p-4 text-center text-xs text-gray-400">
-        &copy; {new Date().getFullYear()} Skyrent Dashboard<br/>
+        &copy; {new Date().getFullYear()} MM Tour and Travel Dashboard<br/>
         ID: {session?.substring(0,8)}...
       </div>
     </div>

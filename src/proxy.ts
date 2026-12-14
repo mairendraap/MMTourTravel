@@ -9,7 +9,7 @@ export function proxy(request: NextRequest) {
   const isPublicPath = path === '/login' || path === '/sign' || path.startsWith('/api/') || path.startsWith('/_next/') || path === '/favicon.ico' || path.includes('.png');
 
   // Check if the auth cookie exists
-  const token = request.cookies.get('skyrent_auth')?.value;
+  const token = request.cookies.get('mmtourandtravel_auth')?.value;
 
   // If the path is not public and there's no token, redirect to login
   if (!isPublicPath && !token) {

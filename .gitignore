@@ -44,4 +44,4 @@ next-env.d.ts
 .wwebjs_auth
 
 # Google Service Account Credentials
-skyrent-dashboard-*.json
+mmtourandtravel-dashboard-*.json

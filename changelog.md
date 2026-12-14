@@ -1,15 +1,15 @@
 
 ---
-title: SKYRENT DASHBOARD - SYSTEM UPDATE LOG
-author: Skyrent Development Team
+title: MM TOUR AND TRAVEL DASHBOARD - SYSTEM UPDATE LOG
+author: MM Tour and Travel Development Team
 date: 05 Agustus 2026
 ---
 
 <div align="center">
-    <img src="public/logo.png" width="150" alt="Skyrent Logo" />
+    <img src="public/logo.png" width="150" alt="MM Tour and Travel Logo" />
     <br/>
     <h1><strong>OFFICIAL UPDATE & CHANGELOG REPORT</strong></h1>
-    <p>Skyrent Dashboard System V1.2.0</p>
+    <p>MM Tour and Travel Dashboard System V1.2.0</p>
 </div>
 
 <hr/>
@@ -27,7 +27,7 @@ date: 05 Agustus 2026
 *   **Pembaruan Sistem Diskon/Voucher**
     *   Penambahan parameter minimum durasi hari sewa pada logika penggunaan voucher, sehingga kode promo tidak bisa disalahgunakan untuk durasi sewa yang tidak memenuhi syarat. Selain itu, pengecekan kode kini mendukung tombol **Enter** di *keyboard* selain menekan tombol Terapkan.
 *   **Pembaruan Identitas Nota (Signature Branding)**
-    *   Perubahan nama otoritas sistem pada area tanda tangan *admin* di seluruh Invoice dan Nota Pengembalian menjadi spesifik atas nama "ANANDA ALDIANSYAH" sebagai representasi Skyrent Team.
+    *   Perubahan nama otoritas sistem pada area tanda tangan *admin* di seluruh Invoice dan Nota Pengembalian menjadi spesifik atas nama "ANANDA ALDIANSYAH" sebagai representasi MM Tour and Travel Team.
 *   **Pembaruan Template WhatsApp Pengembalian**
     *   Sistem sekarang mendeteksi secara spesifik pesanan yang sudah dikembalikan namun *Sisa Tagihannya* belum dilunasi. Template pesan otomatis ke pelanggan akan menegaskan bahwa barang "SUDAH DIKEMBALIKAN namun status pesanan BELUM LUNAS".
 *   **Paginasi Dinamis Pada Nota PDF (Dynamic PDF Pagination)**

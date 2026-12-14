@@ -1,9 +1,9 @@
 version: '3.8'
 
 services:
-  skyrent-dashboard:
+  mmtourandtravel-dashboard:
     build: .
-    container_name: skyrent-dashboard
+    container_name: mmtourandtravel-dashboard
     restart: unless-stopped
     ports:
       - "3000:3000"
@@ -14,7 +14,7 @@ services:
       - wwebjs_auth:/app/.wwebjs_auth
       - wwebjs_cache:/app/.wwebjs_cache
       - uploads_data:/app/public/uploads
-      - ./skyrent-dashboard-22f942009b59.json:/app/skyrent-dashboard-22f942009b59.json
+      - ./mmtourandtravel-dashboard-22f942009b59.json:/app/mmtourandtravel-dashboard-22f942009b59.json
     environment:
       - NODE_ENV=production
 
@@ -31,7 +31,7 @@ services:
       - caddy_data:/data
       - caddy_config:/config
     depends_on:
-      - skyrent-dashboard
+      - mmtourandtravel-dashboard
 
 volumes:
   wwebjs_auth:

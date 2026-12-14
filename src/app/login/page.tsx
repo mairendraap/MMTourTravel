@@ -39,7 +39,7 @@ export default function LoginPage() {
       const data = await res.json();
       
       if (data.success) {
-        document.cookie = "skyrent_auth=authenticated_admin; path=/; max-age=2592000; SameSite=Lax";
+        document.cookie = "mmtourandtravel_auth=authenticated_admin; path=/; max-age=2592000; SameSite=Lax";
         window.location.href = '/';
       } else {
         setError(data.error || 'PIN salah.');
@@ -70,13 +70,13 @@ export default function LoginPage() {
           <div className="mb-6 relative w-40 h-20">
             <Image 
               src="/logo.png" 
-              alt="Skyrent Logo" 
+              alt="MM Tour and Travel Logo"
               fill
               className="object-contain drop-shadow-md"
               priority
             />
           </div>
-          <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Admin Skyrent</h1>
+          <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Admin MM Tour and Travel</h1>
           <p className="text-sm text-gray-500 mt-2 font-medium">Masukkan 5-digit PIN</p>
         </div>
 
@@ -127,7 +127,7 @@ export default function LoginPage() {
         </form>
         
         <div className="mt-8 text-center text-xs text-gray-400 font-medium">
-          Protected System &copy; {new Date().getFullYear()} Skyrent
+          Protected System &copy; {new Date().getFullYear()} MM Tour and Travel
         </div>
       </div>
     </div>

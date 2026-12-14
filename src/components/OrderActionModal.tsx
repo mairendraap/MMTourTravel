@@ -181,7 +181,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
 
   // Device Sync Polling
   useEffect(() => {
-    const syncSession = localStorage.getItem('skyrent_sync_session');
+    const syncSession = localStorage.getItem('mmtourandtravel_sync_session');
     if (!syncSession) return;
 
     const interval = setInterval(async () => {
@@ -1192,8 +1192,8 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
               <div id="billing-capture-area" style={{ width: '384px', backgroundColor: '#f0f9ff' }} className="p-4">
                 <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-sm w-full relative">
                   <div className="bg-sky-600 p-5 relative overflow-hidden text-center flex flex-col items-center justify-center">
-                    <img src="/logo.png" alt="Skyrent Logo" className="h-12 relative z-10 brightness-0 invert opacity-90 object-contain drop-shadow-md" onError={(e) => e.currentTarget.style.display = 'none'} />
-                    <h3 className="text-white font-black text-2xl tracking-wider mt-2 relative z-10 drop-shadow-md">SKYRENT</h3>
+                    <img src="/logo.png" alt="MM Tour and Travel Logo" className="h-12 relative z-10 brightness-0 invert opacity-90 object-contain drop-shadow-md" onError={(e) => e.currentTarget.style.display = 'none'} />
+                    <h3 className="text-white font-black text-2xl tracking-wider mt-2 relative z-10 drop-shadow-md">MM TOUR AND TRAVEL</h3>
                     <p className="text-sky-100 text-[10px] uppercase font-bold tracking-widest relative z-10 mt-1 bg-sky-700/50 px-2 py-0.5 rounded">INVOICE TAGIHAN</p>
                   </div>
                   

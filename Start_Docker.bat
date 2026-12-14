@@ -1,7 +1,7 @@
 @echo off
-title Memulai Skyrent di Docker...
+title Memulai MM Tour and Travel di Docker...
 echo ====================================================
-echo Menyiapkan Lingkungan Docker untuk Skyrent Dashboard
+echo Menyiapkan Lingkungan Docker untuk MM Tour and Travel Dashboard
 echo ====================================================
 echo.
 echo Pastikan aplikasi Docker Desktop sudah terbuka dan berjalan!
@@ -11,7 +11,7 @@ docker-compose up --build -d
 echo.
 echo ====================================================
 echo SELESAI! 
-echo Skyrent Dashboard dan Bot WhatsApp sudah berjalan di background.
+echo MM Tour and Travel Dashboard dan Bot WhatsApp sudah berjalan di background.
 echo Anda bisa menutup jendela hitam ini sekarang.
 echo.
 echo Akses Dashboard di PC ini: http://localhost:3000

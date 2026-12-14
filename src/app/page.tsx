@@ -71,7 +71,7 @@ export default function Home() {
         Swal.fire('Data Tidak Ditemukan', `Pesanan dengan ID ${targetId} tidak ditemukan.`, 'error');
       }
     } else {
-      Swal.fire('QR Code Tidak Valid', 'Pastikan Anda men-scan QR code dari nota Skyrent.', 'error');
+      Swal.fire('QR Code Tidak Valid', 'Pastikan Anda men-scan QR code dari nota MM Tour and Travel.', 'error');
     }
   };
 
@@ -181,14 +181,14 @@ export default function Home() {
     };
     
     // Check pending scans on load
-    const pendingScan = localStorage.getItem('skyrent_pending_scan');
+    const pendingScan = localStorage.getItem('mmtourandtravel_pending_scan');
     if (pendingScan && data.recentActivity.length > 0) {
-      localStorage.removeItem('skyrent_pending_scan');
+      localStorage.removeItem('mmtourandtravel_pending_scan');
       setTimeout(() => processQrText(pendingScan), 500); // Slight delay for UI to settle
     }
 
-    window.addEventListener('SKYRENT_OPEN_ORDER', handleOpenOrder);
-    return () => window.removeEventListener('SKYRENT_OPEN_ORDER', handleOpenOrder);
+    window.addEventListener('MMTOURANDTRAVEL_OPEN_ORDER', handleOpenOrder);
+    return () => window.removeEventListener('MMTOURANDTRAVEL_OPEN_ORDER', handleOpenOrder);
   }, [data.recentActivity]);
 
   const openWhatsApp = (phone: string, orderId: string, name: string) => {
@@ -196,7 +196,7 @@ export default function Home() {
     if (formattedPhone.startsWith('0')) {
       formattedPhone = '62' + formattedPhone.substring(1);
     }
-    const msg = `Halo ${name}, kami dari Skyrent menghubungi terkait pesanan ${orderId}.`;
+    const msg = `Halo ${name}, kami dari MM Tour and Travel menghubungi terkait pesanan ${orderId}.`;
     window.open(`https://wa.me/${formattedPhone}?text=${encodeURIComponent(msg)}`, '_blank');
   };
 

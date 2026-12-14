@@ -105,9 +105,9 @@ const TripInvoiceGenerator = forwardRef<TripInvoiceRef, {}>((props, ref) => {
       <div id="trip-invoice-page" style={{ padding: '48px', minHeight: '1131px', display: 'flex', flexDirection: 'column', backgroundColor: '#ffffff', position: 'relative' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '2px solid #0284c7', paddingBottom: '24px', marginBottom: '32px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <img src="/logo.png" alt="Skyrent Logo" style={{ height: '80px', objectFit: 'contain' }} onError={(e) => e.currentTarget.style.display = 'none'} />
+            <img src="/logo.png" alt="MM Tour and Travel Logo" style={{ height: '80px', objectFit: 'contain' }} onError={(e) => e.currentTarget.style.display = 'none'} />
             <div>
-              <h1 style={{ fontSize: '36px', fontWeight: '800', color: '#0284c7', margin: 0 }}>SKYRENT</h1>
+              <h1 style={{ fontSize: '36px', fontWeight: '800', color: '#0284c7', margin: 0 }}>MM TOUR AND TRAVEL</h1>
               <p style={{ color: '#191919', marginTop: '4px', margin: 0, fontWeight: '600', fontSize: '14px' }}>Camera Rental & Accessories</p>
               <p style={{ color: '#666666', marginTop: '4px', margin: 0, fontSize: '11px', maxWidth: '350px', lineHeight: '1.4' }}>
                 Jl. Kemuning Perumahan Villa Ijen No.Blok B7, Watubuncul, Boyolangu, Kec. Glagah, Kabupaten Banyuwangi, Jawa Timur 68424<br/>
@@ -165,7 +165,7 @@ const TripInvoiceGenerator = forwardRef<TripInvoiceRef, {}>((props, ref) => {
         <div style={{ marginTop: 'auto', paddingTop: '40px', borderTop: '1px solid #e5e7eb', display: 'flex', justifyContent: 'center' }}>
           <p style={{ textAlign: 'center', color: '#64748b', fontSize: '12px' }}>
             Dokumen ini dibuat secara komputerisasi dan sah meskipun tanpa tanda tangan.
-            <br/>Terima kasih atas kepercayaan Anda bersama Skyrent.
+            <br/>Terima kasih atas kepercayaan Anda bersama MM Tour and Travel.
           </p>
         </div>
       </div>

@@ -18,9 +18,9 @@ export default function ChangelogPage() {
         
         {/* HEADER */}
         <div className="text-center mb-10 border-b-2 border-sky-600 pb-8">
-          <img src="/logo.png" alt="Skyrent" className="h-20 mx-auto mb-4 object-contain" onError={(e) => e.currentTarget.style.display = 'none'} />
+          <img src="/logo.png" alt="MM Tour and Travel" className="h-20 mx-auto mb-4 object-contain" onError={(e) => e.currentTarget.style.display = 'none'} />
           <h1 className="text-3xl font-black text-gray-900 mb-2 uppercase tracking-wide">Official Update & Changelog Report</h1>
-          <p className="text-sky-700 font-semibold text-lg">Skyrent Dashboard System V1.2.0</p>
+          <p className="text-sky-700 font-semibold text-lg">MM Tour and Travel Dashboard System V1.2.0</p>
           <p className="text-gray-500 mt-2 text-sm">Tanggal Rilis: 05 Agustus 2026</p>
         </div>
 

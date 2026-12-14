@@ -81,9 +81,9 @@ const FinanceReportGenerator = forwardRef<FinanceReportRef, {}>((props, ref) => 
             <>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '2px solid #0284c7', paddingBottom: '24px', marginBottom: '32px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-                  <img src="/logo.png" alt="Skyrent Logo" style={{ height: '80px', objectFit: 'contain' }} onError={(e) => e.currentTarget.style.display = 'none'} />
+                  <img src="/logo.png" alt="MM Tour and Travel Logo" style={{ height: '80px', objectFit: 'contain' }} onError={(e) => e.currentTarget.style.display = 'none'} />
                   <div>
-                    <h1 style={{ fontSize: '36px', fontWeight: '800', color: '#0284c7', margin: 0 }}>SKYRENT</h1>
+                    <h1 style={{ fontSize: '36px', fontWeight: '800', color: '#0284c7', margin: 0 }}>MM TOUR AND TRAVEL</h1>
                     <p style={{ color: '#191919', marginTop: '4px', margin: 0, fontWeight: '600', fontSize: '14px' }}>Camera Rental & Accessories</p>
                     <p style={{ color: '#666666', marginTop: '4px', margin: 0, fontSize: '11px', maxWidth: '350px', lineHeight: '1.4' }}>
                       Jl. Kemuning Perumahan Villa Ijen No.Blok B7, Watubuncul, Boyolangu, Kec. Glagah, Kabupaten Banyuwangi, Jawa Timur 68424<br/>
@@ -151,7 +151,7 @@ const FinanceReportGenerator = forwardRef<FinanceReportRef, {}>((props, ref) => 
           </div>
 
           <div style={{ marginTop: 'auto', paddingTop: '20px', display: 'flex', justifyContent: 'space-between', borderTop: '1px solid #e5e7eb', fontSize: '10px', color: '#9ca3af' }}>
-            <span>Dicetak oleh Sistem Skyrent</span>
+            <span>Dicetak oleh Sistem MM Tour and Travel</span>
             <span>Halaman {pageIndex + 1} dari {pagesData.length}</span>
           </div>
         </div>
