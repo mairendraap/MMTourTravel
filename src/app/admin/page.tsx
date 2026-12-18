@@ -334,7 +334,7 @@ export default function Home() {
           >
             <Camera className="w-4 h-4" /> <span className="hidden sm:inline">Scan Invoice</span>
           </button>
-          <Link href="/new-order" className="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-lg font-medium transition-colors shadow-sm flex items-center justify-center">
+          <Link href="/admin/new-order" className="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-lg font-medium transition-colors shadow-sm flex items-center justify-center">
             + Pesanan Baru
           </Link>
         </div>
@@ -349,7 +349,7 @@ export default function Home() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {[
           { label: 'Pesanan Aktif', value: isLoading ? '...' : data.activeOrders, color: 'text-sky-600', bg: 'bg-sky-50', href: null },
-          { label: 'Menunggu Diambil', value: isLoading ? '...' : data.pendingPickups, color: 'text-sky-600', bg: 'bg-sky-50', href: '/active-rentals' },
+          { label: 'Menunggu Diambil', value: isLoading ? '...' : data.pendingPickups, color: 'text-sky-600', bg: 'bg-sky-50', href: '/admin/active-rentals' },
           { label: 'Menunggu Pengembalian', value: isLoading ? '...' : data.pendingReturns, color: 'text-amber-600', bg: 'bg-amber-50', href: null },
         ].map((stat) => {
           const CardContent = (

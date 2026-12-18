@@ -1,40 +1,29 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
+// Halaman dashboard admin yang boleh dibuka tanpa login.
+// /admin/sign dibuka pelanggan di HP-nya sendiri untuk tanda tangan.
+const PUBLIC_ADMIN_PATHS = ['/admin/login', '/admin/sign'];
+
 export function proxy(request: NextRequest) {
-  // Extract path
   const path = request.nextUrl.pathname;
-
-  // Define public paths that don't require authentication
-  const isPublicPath = path === '/login' || path === '/sign' || path.startsWith('/api/') || path.startsWith('/_next/') || path === '/favicon.ico' || path.includes('.png');
-
-  // Check if the auth cookie exists
   const token = request.cookies.get('mmtourandtravel_auth')?.value;
+  const isPublic = PUBLIC_ADMIN_PATHS.includes(path);
 
-  // If the path is not public and there's no token, redirect to login
-  if (!isPublicPath && !token) {
-    return NextResponse.redirect(new URL('/login', request.url));
+  // Dashboard butuh login. Landing (di luar /admin) tetap terbuka untuk umum.
+  if (!isPublic && !token) {
+    return NextResponse.redirect(new URL('/admin/login', request.url));
   }
 
-  // If trying to access login page while already authenticated, redirect to dashboard
-  if (path === '/login' && token) {
-    return NextResponse.redirect(new URL('/', request.url));
+  // Sudah login tapi membuka halaman login: langsung ke dashboard.
+  if (path === '/admin/login' && token) {
+    return NextResponse.redirect(new URL('/admin', request.url));
   }
 
   return NextResponse.next();
 }
 
-// Apply middleware to all routes except API, static files, and images
+// Proxy hanya berjalan untuk dashboard. API, landing, dan file statis tidak lewat sini.
 export const config = {
-  matcher: [
-    /*
-     * Match all request paths except for the ones starting with:
-     * - api (API routes)
-     * - _next/static (static files)
-     * - _next/image (image optimization files)
-     * - favicon.ico (favicon file)
-     * - logo.png, logo.svg, etc.
-     */
-    '/((?!api|_next/static|_next/image|favicon.ico|.*\\.png$).*)',
-  ],
+  matcher: ['/admin', '/admin/:path*'],
 };

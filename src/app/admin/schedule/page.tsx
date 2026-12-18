@@ -470,7 +470,7 @@ export default function SchedulePage() {
                       return (
                         <div 
                           key={`${booking.id}-${bookingIdx}`}
-                          onClick={() => router.push(`/active-rentals?orderId=${booking.id}`)}
+                          onClick={() => router.push(`/admin/active-rentals?orderId=${booking.id}`)}
                           className={`absolute top-1/2 -translate-y-1/2 h-8 ${bgClass} rounded border flex items-center px-2 text-xs shadow-sm cursor-pointer transition-colors overflow-hidden z-10`}
                           style={{
                             left: `${leftPercent}%`,

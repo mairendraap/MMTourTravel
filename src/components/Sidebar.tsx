@@ -4,12 +4,12 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
 const navItems = [
-  { name: 'Dashboard', href: '/' },
-  { name: 'Pesanan Baru', href: '/new-order' },
-  { name: 'Katalog', href: '/catalog' },
-  { name: 'Alat Keluar', href: '/active-rentals' },
-  { name: 'Jadwal Sewa', href: '/schedule' },
-  { name: 'Rekap Keuangan', href: '/finance' },
+  { name: 'Dashboard', href: '/admin' },
+  { name: 'Pesanan Baru', href: '/admin/new-order' },
+  { name: 'Katalog', href: '/admin/catalog' },
+  { name: 'Alat Keluar', href: '/admin/active-rentals' },
+  { name: 'Jadwal Sewa', href: '/admin/schedule' },
+  { name: 'Rekap Keuangan', href: '/admin/finance' },
 ];
 
 export default function Sidebar() {

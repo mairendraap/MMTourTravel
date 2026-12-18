@@ -600,7 +600,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
     const sId = selectedOrder.id ? `${selectedOrder.id}_${Date.now()}` : `TEMP_${Date.now()}`;
     setSignatureSessionId(sId);
     setIsWaitingSignature(true);
-    const signUrl = `${window.location.origin}/sign?sessionId=${sId}`;
+    const signUrl = `${window.location.origin}/admin/sign?sessionId=${sId}`;
     
     try {
       const QRCode = (await import('qrcode')).default;

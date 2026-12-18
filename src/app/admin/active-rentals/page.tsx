@@ -181,7 +181,7 @@ export default function ActiveRentalsPage() {
       <header className="flex flex-col md:flex-row flex-wrap justify-between md:items-center bg-white p-6 rounded-xl border border-gray-200 shadow-sm gap-4">
         <div>
           <div className="flex items-center gap-3">
-             <Link href="/" className="text-sm font-medium text-gray-500 hover:text-gray-900 bg-gray-100 hover:bg-gray-200 px-3 py-1.5 rounded-lg transition-colors">
+             <Link href="/admin" className="text-sm font-medium text-gray-500 hover:text-gray-900 bg-gray-100 hover:bg-gray-200 px-3 py-1.5 rounded-lg transition-colors">
               &larr; Kembali
             </Link>
             <h1 className="text-2xl font-bold text-gray-900">Logs (Alat Keluar)</h1>

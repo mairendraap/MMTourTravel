@@ -39,7 +39,7 @@ const ReturnReceiptGenerator = forwardRef<ReturnReceiptRef, {}>((props, ref) => 
   useEffect(() => {
     if (data?.id) {
       import('qrcode').then(QRCode => {
-        const url = typeof window !== 'undefined' ? `${window.location.origin}/active-rentals?orderId=${data.id}` : data.id;
+        const url = typeof window !== 'undefined' ? `${window.location.origin}/admin/active-rentals?orderId=${data.id}` : data.id;
         QRCode.default.toDataURL(url, { width: 120, margin: 1, color: { dark: '#000000', light: '#ffffff' } })
           .then(setQrCodeUrl)
           .catch(console.error);

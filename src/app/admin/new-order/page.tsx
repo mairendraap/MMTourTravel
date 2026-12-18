@@ -118,7 +118,7 @@ export default function NewOrderPage() {
   useEffect(() => {
     if (invoiceId) {
       import('qrcode').then(QRCode => {
-        const url = typeof window !== 'undefined' ? `${window.location.origin}/active-rentals?orderId=${invoiceId}` : invoiceId;
+        const url = typeof window !== 'undefined' ? `${window.location.origin}/admin/active-rentals?orderId=${invoiceId}` : invoiceId;
         QRCode.default.toDataURL(url, { width: 120, margin: 1, color: { dark: '#000000', light: '#ffffff' } })
           .then(setInvoiceQrCode)
           .catch(console.error);
@@ -711,7 +711,7 @@ export default function NewOrderPage() {
     const sId = invoiceId || `TEMP_${Date.now()}`;
     setSignatureSessionId(sId);
     setIsWaitingSignature(true);
-    const signUrl = `${window.location.origin}/sign?sessionId=${sId}`;
+    const signUrl = `${window.location.origin}/admin/sign?sessionId=${sId}`;
     
     try {
       const QRCode = (await import('qrcode')).default;

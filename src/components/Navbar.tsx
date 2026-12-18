@@ -7,12 +7,12 @@ import { useState, useEffect } from 'react';
 import Image from 'next/image';
 
 const navItems = [
-  { name: 'Dashboard', href: '/', icon: <Home className="w-5 h-5" /> },
-  { name: 'Pesanan Baru', href: '/new-order', icon: <PlusSquare className="w-5 h-5" /> },
-  { name: 'Katalog', href: '/catalog', icon: <Box className="w-5 h-5" /> },
-  { name: 'Logs', href: '/active-rentals', icon: <List className="w-5 h-5" /> },
-  { name: 'Jadwal', href: '/schedule', icon: <Calendar className="w-5 h-5" /> },
-  { name: 'Rekap Keuangan', href: '/finance', icon: <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg> },
+  { name: 'Dashboard', href: '/admin', icon: <Home className="w-5 h-5" /> },
+  { name: 'Pesanan Baru', href: '/admin/new-order', icon: <PlusSquare className="w-5 h-5" /> },
+  { name: 'Katalog', href: '/admin/catalog', icon: <Box className="w-5 h-5" /> },
+  { name: 'Logs', href: '/admin/active-rentals', icon: <List className="w-5 h-5" /> },
+  { name: 'Jadwal', href: '/admin/schedule', icon: <Calendar className="w-5 h-5" /> },
+  { name: 'Rekap Keuangan', href: '/admin/finance', icon: <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg> },
 ];
 
 export default function Navbar() {
@@ -20,7 +20,7 @@ export default function Navbar() {
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  if (pathname === '/login' || pathname === '/sign') return null;
+  if (pathname === '/admin/login' || pathname === '/admin/sign') return null;
 
   // Global Actions State
   const [waStatus, setWaStatus] = useState<'DISCONNECTED'|'QR'|'CONNECTED'|'ERROR'>('ERROR');
@@ -48,13 +48,13 @@ export default function Navbar() {
     
     try {
       const QRCode = (await import('qrcode')).default;
-      const url = `${window.location.origin}/companion?s=${session}`;
+      const url = `${window.location.origin}/admin/companion?s=${session}`;
       const qrDataUrl = await QRCode.toDataURL(url, { width: 250, margin: 1, color: { dark: '#0284c7', light: '#ffffff' } });
       setSyncQrUrl(qrDataUrl);
     } catch (e) {
       console.error('Failed to generate QR', e);
       // Fallback
-      setSyncQrUrl(`https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(`${window.location.origin}/companion?s=${session}`)}`);
+      setSyncQrUrl(`https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(`${window.location.origin}/admin/companion?s=${session}`)}`);
     }
   };
 
@@ -86,10 +86,10 @@ export default function Navbar() {
             });
             
             // Dispatch event or redirect
-            if (window.location.pathname !== '/') {
+            if (window.location.pathname !== '/admin') {
               // Save to localStorage for page load pickup
               localStorage.setItem('mmtourandtravel_pending_scan', payload);
-              window.location.href = '/';
+              window.location.href = '/admin';
             } else {
               // Dispatch event for active page immediately
               window.dispatchEvent(new CustomEvent('MMTOURANDTRAVEL_OPEN_ORDER', { detail: payload }));
@@ -123,7 +123,7 @@ export default function Navbar() {
     return () => clearInterval(interval);
   }, []);
 
-  if (pathname === '/login') return null;
+  if (pathname === '/admin/login') return null;
 
   return (
     <>
@@ -132,7 +132,7 @@ export default function Navbar() {
         <div className="flex justify-between h-16">
           <div className="flex items-center">
             {/* Logo placeholder - using image tag for user's logo */}
-            <Link href="/" className="flex-shrink-0 flex items-center gap-2">
+            <Link href="/admin" className="flex-shrink-0 flex items-center gap-2">
               <img src="/logo.png" alt="MM Tour and Travel Logo" className="h-14 w-auto object-contain fallback-text" onError={(e) => {
                 e.currentTarget.style.display = 'none';
                 e.currentTarget.nextElementSibling?.classList.remove('hidden');
@@ -199,7 +199,7 @@ export default function Navbar() {
               <button 
                 onClick={async () => {
                   await fetch('/api/auth/logout', { method: 'POST' });
-                  window.location.href = '/login';
+                  window.location.href = '/admin/login';
                 }}
                 className="text-xs font-medium px-2.5 py-1.5 bg-gray-100 hover:bg-red-50 text-gray-600 hover:text-red-600 border border-gray-200 hover:border-red-200 rounded-md transition-colors"
                 title="Keluar"
@@ -248,7 +248,7 @@ export default function Navbar() {
             <button
               onClick={async () => {
                 await fetch('/api/auth/logout', { method: 'POST' });
-                window.location.href = '/login';
+                window.location.href = '/admin/login';
               }}
               className="w-full text-left block pl-3 pr-4 py-2 border-l-4 border-transparent text-base font-medium text-red-500 hover:bg-red-50 hover:border-red-500"
             >
