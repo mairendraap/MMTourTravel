@@ -15,6 +15,7 @@ const OLD_ADMIN_PATHS = [
 ];
 
 const nextConfig: NextConfig = {
+  // Lencana Next menutupi menu bawah di ponsel. Pesan galat tetap muncul.
   devIndicators: false,
   typescript: {
     ignoreBuildErrors: true,
@@ -22,6 +23,16 @@ const nextConfig: NextConfig = {
   experimental: {
     cpus: 1,
     workerThreads: false,
+    // Landing dan dashboard punya root layout sendiri-sendiri, jadi 404 untuk alamat yang tidak dikenal dibuat terpisah.
+    globalNotFound: true,
+  },
+  turbopack: {
+    rules: {
+      "*.css": {
+        loaders: ["@tailwindcss/turbopack"],
+        as: "*.css",
+      },
+    },
   },
   async rewrites() {
     return [

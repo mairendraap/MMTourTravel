@@ -1,0 +1,110 @@
+"use client";
+
+import type { CSSProperties } from "react";
+import { packages } from "@/content/packages";
+import { PosterArt, posterFocus, posterWordClass } from "@/features/booking/shared/poster-art";
+import { useLang } from "@/hooks/use-lang";
+import { cn } from "@/lib/cn";
+import { formatRupiah } from "@/lib/format";
+import { useBookingStore } from "@/stores/booking-store";
+import type { TourPackage } from "@/types";
+
+/** Empat poster paket. Di layar lebar, poster yang dipilih melebar. */
+export function PackageOptions() {
+  const packageId = useBookingStore((state) => state.packageId);
+  const setPackage = useBookingStore((state) => state.setPackage);
+
+  return (
+    <div className="grid grid-cols-2 gap-2.5 md:gap-3 lg:flex lg:h-105">
+      {packages.map((tour) => (
+        <PosterOption
+          key={tour.id}
+          tour={tour}
+          selected={tour.id === packageId}
+          onSelect={() => setPackage(tour.id)}
+        />
+      ))}
+    </div>
+  );
+}
+
+interface OptionProps {
+  tour: TourPackage;
+  selected: boolean;
+  onSelect: () => void;
+}
+
+function PosterOption({ tour, selected, onSelect }: OptionProps) {
+  const { t } = useLang();
+
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      aria-pressed={selected}
+      className={cn(
+        "group relative isolate flex h-[min(74vw,330px)] min-w-0 flex-col justify-end overflow-hidden rounded-2xl text-left font-sans transition-[flex-grow] duration-700 ease-glide lg:h-full lg:flex-[1_1_0]",
+        selected && "lg:flex-[2.15_1_0]",
+      )}
+      style={{ backgroundColor: tour.colors.background, color: tour.colors.posterWord } as CSSProperties}
+    >
+      {/* Lebar gambar tetap di layar lebar, jadi tidak ikut tertarik saat poster melebar. */}
+      <span
+        className="@container absolute inset-y-0 left-0 w-full transition-[left,translate,scale] duration-700 ease-glide group-hover:scale-103 lg:left-(--at) lg:w-65 lg:-translate-x-(--focus) xl:w-85"
+        style={
+          { "--at": "50%", "--focus": `${(selected ? 0.5 : posterFocus[tour.id]) * 100}%` } as CSSProperties
+        }
+      >
+        <PosterArt
+          tour={tour}
+          decorative
+          sizes="(max-width: 1180px) 50vw, 340px"
+          imageClassName={{
+            single: "inset-0 size-full object-cover object-[50%_30%] lg:object-bottom",
+            layered: "top-[26%] -left-[32%] w-[150%] -rotate-8",
+          }}
+          wordClassName={cn(
+            posterWordClass[tour.id],
+            "transition-[opacity,translate] duration-700",
+            selected ? "lg:delay-150" : "lg:translate-y-[40%] lg:opacity-0 lg:duration-250",
+          )}
+        />
+      </span>
+
+      <span
+        aria-hidden="true"
+        className={cn(
+          "absolute top-2.5 right-2.5 z-4 grid size-8 place-items-center rounded-full bg-ocean text-white transition-[scale,opacity] duration-400 ease-spring",
+          !selected && "scale-0 opacity-0",
+        )}
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" className="size-4">
+          <path d="M5 12.5l4.5 4.5L19 7.5" />
+        </svg>
+      </span>
+
+      <span className="relative z-3 m-1.5 flex flex-col gap-1 rounded-[10px] bg-white p-2.5 text-ink md:p-3">
+        <span className="font-display text-base/[1.15] font-extrabold tracking-[-.03em] text-balance text-ocean lg:min-h-[2.3em] xl:text-lg/[1.15]">
+          {t(tour.name)}
+        </span>
+        <span
+          className={cn(
+            "text-sm/[1.35] text-slate transition-[max-height,opacity] duration-500 lg:overflow-hidden lg:whitespace-nowrap",
+            selected ? "lg:max-h-5 lg:delay-200" : "lg:max-h-0 lg:opacity-0 lg:duration-200",
+          )}
+        >
+          {t(tour.duration)}
+        </span>
+        <span className="text-[15px] font-semibold">{formatRupiah(tour.pricePerPerson)}</span>
+      </span>
+
+      <span
+        aria-hidden="true"
+        className={cn(
+          "absolute inset-0 z-5 rounded-2xl inset-ring-3 inset-ring-ocean transition-opacity duration-300",
+          !selected && "opacity-0",
+        )}
+      />
+    </button>
+  );
+}

@@ -1,0 +1,166 @@
+import baluranPoster from "@/assets/images/packages/baluran-poster.webp";
+import pulauMerahPhoto from "@/assets/images/packages/pulau-merah-photo.jpg";
+import ijenPhoto from "@/assets/images/packages/ijen-photo.jpg";
+import ijenPoster from "@/assets/images/packages/ijen-poster.webp";
+import pulauMerahPoster from "@/assets/images/packages/pulau-merah-poster.webp";
+import tabuhanIsland from "@/assets/images/packages/tabuhan-island.webp";
+import tabuhanPhoto from "@/assets/images/packages/tabuhan-photo.jpg";
+import tabuhanSea from "@/assets/images/packages/tabuhan-sea.webp";
+import savannaPhoto from "@/assets/images/hero/savanna.jpg";
+import { loc } from "@/lib/localized";
+import type { PackageId, TourPackage } from "@/types";
+
+/** TODO: harga dan jadwal masih contoh, tunggu data asli dari klien. */
+export const packages: TourPackage[] = [
+  {
+    id: "ijen",
+    name: loc("Open Trip Ijen", "Ijen Open Trip"),
+    destination: loc("Ijen", "Ijen"),
+    farewell: loc("Ijen", "Ijen"),
+    posterWord: loc("Ijen", "Ijen"),
+    highlights: loc(
+      "Blue fire dan sunrise di kawah",
+      "Blue fire and crater sunrise",
+    ),
+    duration: loc("Semalam, pulang pagi", "Overnight, back by morning"),
+    days: 1,
+    pricePerPerson: 350_000,
+    itinerary: [
+      { time: "00.30", activity: loc("Dijemput di penginapan", "Pick-up at your stay") },
+      { time: "02.00", activity: loc("Mulai mendaki dari Paltuding", "Start the climb from Paltuding") },
+      { time: "03.30", activity: loc("Melihat blue fire, jika kondisi aman", "See the blue fire, if conditions are safe") },
+      { time: "05.15", activity: loc("Sunrise di bibir kawah", "Sunrise on the crater rim") },
+      { time: "09.00", activity: loc("Tiba kembali di penginapan", "Back at your stay") },
+    ],
+    included: loc(
+      "antar-jemput, pemandu lokal, tiket masuk, masker gas, headlamp.",
+      "transport, local guide, entrance ticket, gas mask, headlamp.",
+    ),
+    includedGear: ["headlamp", "gas-mask"],
+    images: {
+      poster: [ijenPoster],
+      photo: ijenPhoto,
+      alt: loc("Pendaki berdiri di bibir kawah Ijen", "A hiker on the Ijen crater rim"),
+    },
+    colors: {
+      background: "var(--color-sunrise)",
+      text: "var(--color-ink)",
+      heading: "var(--color-ocean)",
+      posterWord: "var(--color-ocean)",
+    },
+  },
+  {
+    id: "baluran",
+    name: loc("Savana Baluran", "Baluran Savanna"),
+    destination: loc("Baluran", "Baluran"),
+    farewell: loc("Baluran", "Baluran"),
+    posterWord: loc("Baluran", "Baluran"),
+    highlights: loc("Savana Bekol dan Pantai Bama", "Bekol savanna and Bama beach"),
+    duration: loc("Satu hari", "One day"),
+    days: 1,
+    pricePerPerson: 300_000,
+    itinerary: [
+      { time: "07.00", activity: loc("Dijemput di penginapan", "Pick-up at your stay") },
+      { time: "09.00", activity: loc("Savana Bekol", "Bekol savanna") },
+      { time: "12.00", activity: loc("Makan siang, biaya sendiri", "Lunch, at your own cost") },
+      { time: "13.00", activity: loc("Pantai Bama dan hutan mangrove", "Bama beach and mangroves") },
+      { time: "16.30", activity: loc("Tiba kembali di penginapan", "Back at your stay") },
+    ],
+    included: loc(
+      "antar-jemput, driver, tiket masuk, air minum.",
+      "transport, driver, entrance ticket, drinking water.",
+    ),
+    includedGear: [],
+    images: {
+      poster: [baluranPoster],
+      photo: savannaPhoto,
+      alt: loc("Pohon tunggal di savana Baluran", "A lone tree on the Baluran savanna"),
+    },
+    colors: {
+      background: "var(--color-sky)",
+      text: "var(--color-ink)",
+      heading: "var(--color-ocean)",
+      posterWord: "var(--color-ocean)",
+    },
+  },
+  {
+    id: "pulau-merah",
+    name: loc("Djawatan & Pulau Merah", "Djawatan & Red Island"),
+    destination: loc("Pulau Merah", "Red Island"),
+    farewell: loc("Pulau Merah", "Red Island"),
+    posterWord: loc("Pulau\nMerah", "Red\nIsland"),
+    highlights: loc(
+      "Hutan trembesi lalu pantai senja",
+      "Giant rain trees, then a sunset beach",
+    ),
+    duration: loc("Satu hari", "One day"),
+    days: 1,
+    pricePerPerson: 325_000,
+    itinerary: [
+      { time: "09.00", activity: loc("Dijemput di penginapan", "Pick-up at your stay") },
+      { time: "10.30", activity: loc("Hutan trembesi Djawatan", "Djawatan rain-tree forest") },
+      { time: "12.30", activity: loc("Makan siang, biaya sendiri", "Lunch, at your own cost") },
+      { time: "15.00", activity: loc("Main di Pantai Pulau Merah", "Beach time at Red Island") },
+      { time: "17.15", activity: loc("Senja, lalu pulang", "Sunset, then home") },
+    ],
+    included: loc(
+      "antar-jemput, driver, tiket masuk, air minum.",
+      "transport, driver, entrance tickets, drinking water.",
+    ),
+    includedGear: [],
+    images: {
+      poster: [pulauMerahPoster],
+      photo: pulauMerahPhoto,
+      alt: loc("Bukit Pulau Merah di tepi pantai", "Red Island hill by the beach"),
+    },
+    colors: {
+      background: "var(--color-cream)",
+      text: "var(--color-ink)",
+      heading: "var(--color-ocean)",
+      posterWord: "var(--color-danger)",
+    },
+  },
+  {
+    id: "dua-hari",
+    name: loc("Dua Hari Lengkap", "The Full Two Days"),
+    destination: loc("tiga tempat", "three places"),
+    farewell: loc("Banyuwangi", "Banyuwangi"),
+    posterWord: loc("2 Hari", "2 Days"),
+    highlights: loc(
+      "Pulau Tabuhan, Ijen, Baluran",
+      "Tabuhan island, Ijen, Baluran",
+    ),
+    duration: loc("2 hari 1 malam", "2 days 1 night"),
+    days: 2,
+    pricePerPerson: 950_000,
+    itinerary: [
+      { time: "08.00", activity: loc("Hari 1: snorkeling di Pulau Tabuhan", "Day 1: snorkelling at Tabuhan island") },
+      { time: "15.00", activity: loc("Istirahat di penginapan", "Rest at your stay") },
+      { time: "00.30", activity: loc("Hari 2: berangkat ke Ijen", "Day 2: leave for Ijen") },
+      { time: "11.00", activity: loc("Savana Baluran", "Baluran savanna") },
+      { time: "16.30", activity: loc("Selesai, diantar ke stasiun", "Finish, drop-off at the station") },
+    ],
+    included: loc(
+      "antar-jemput, satu malam penginapan, perahu, pemandu, semua tiket.",
+      "transport, one night stay, boat, guide, all tickets.",
+    ),
+    includedGear: [],
+    images: {
+      poster: [tabuhanSea, tabuhanIsland],
+      photo: tabuhanPhoto,
+      alt: loc("Pulau berpasir putih dilihat dari udara", "A white-sand island seen from above"),
+    },
+    colors: {
+      background: "var(--color-ocean)",
+      text: "#ffffff",
+      heading: "#ffffff",
+      posterWord: "var(--color-sand)",
+    },
+  },
+];
+
+export const getPackage = (id: PackageId) =>
+  packages.find((item) => item.id === id) ?? packages[0];
+
+export const isPackageId = (id: unknown): id is PackageId =>
+  packages.some((item) => item.id === id);
