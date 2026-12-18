@@ -21,7 +21,7 @@ const text = {
 export function CarSection() {
   const { t } = useLang();
   const [hire, setHire] = useState<CarHire>("day");
-  const [stops, setStops] = useState<CarDestinationId[]>(["djawatan"]);
+  const [stops, setStops] = useState<CarDestinationId[]>(["ijen"]);
 
   const changeHire = (next: CarHire) => {
     setHire(next);

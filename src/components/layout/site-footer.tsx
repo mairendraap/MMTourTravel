@@ -1,5 +1,6 @@
 "use client";
 
+import { Logo } from "@/components/ui/logo";
 import { site } from "@/content/site";
 import { useLang } from "@/hooks/use-lang";
 import { loc } from "@/lib/localized";
@@ -47,6 +48,7 @@ export function SiteFooter() {
     <footer className="bg-ocean text-white">
       <OlingPattern />
       <div className="px-gutter pt-14 pb-32 md:pb-16">
+        <Logo variant="white" className="mb-10 h-28 md:h-36" />
         <p className="mb-12 max-w-[12em] font-display text-[clamp(40px,6.4vw,100px)] leading-none font-extrabold tracking-[-.045em]">
           {t(text.closing)}
         </p>

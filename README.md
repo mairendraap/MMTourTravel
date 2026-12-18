@@ -62,7 +62,8 @@ Komponen yang dipakai di satu fitur ditaruh di folder fitur itu. Kalau mulai dip
 | Menu navbar | `src/content/navigation.ts` |
 | Tanya jawab | `src/content/faq.ts` |
 | Warna, font, titik ubah tata letak | `src/app/globals.css` bagian `@theme` |
-| Logo | `src/components/ui/logo-slot.tsx` |
+| Logo | `src/assets/images/brand/` (gambar) dan `src/components/ui/logo.tsx` |
+| Ikon tab browser | `src/app/icon.png` dan `src/app/apple-icon.png` |
 | Rumus harga, isi pesan WhatsApp | `src/lib/booking.ts` |
 
 Teks ditulis berpasangan, `loc("Indonesia", "Inggris")`, dan ditampilkan dengan `t(...)` dari `useLang()`.
@@ -88,4 +89,6 @@ Cari `TODO` di folder `src` untuk daftar lengkapnya.
 
 ## Sumber foto
 
-Foto dari Unsplash: Rowan Heuvel, Zongnan Bao, Rahul Bhosale, Yulia Agnis, Andiko Baskoro, Ace Lang, Aang Irawan, Axel Bimashanda, Rewardy Fahmi, Satryatama, Jimmy Liu, said alamri, Jesse Gardner, Felix M. Dorn, Ali Kazal, Bulbul Ahmed, HEAD Accessories, iuliu illes, Daniel Lincoln, Alireza Shojaei, Jay Kasana.
+Foto dari Unsplash: Rowan Heuvel, Zongnan Bao, Rahul Bhosale, Yulia Agnis, Andiko Baskoro, Ace Lang, Aang Irawan, Axel Bimashanda, Rewardy Fahmi, Satryatama, Jimmy Liu, said alamri, Jesse Gardner, Felix M. Dorn, Ali Kazal, Bulbul Ahmed, HEAD Accessories, iuliu illes, Daniel Lincoln, Alireza Shojaei, Clay Banks (jeep).
+
+Foto Pajero Sport dari Wikimedia Commons (CC0), oleh Retired electrician: "Moscow, Mitsubishi Pajero Sport, Aug 2025 02.jpg". Fotonya dibalik supaya mobil menghadap kanan.

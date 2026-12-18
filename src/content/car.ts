@@ -15,4 +15,18 @@ export const carDestinations = [
 
 export type CarDestinationId = (typeof carDestinations)[number]["id"];
 
+export type CarVehicle = "pajero" | "jeep";
+
+/** Tujuan yang memakai jeep. Rute lain memakai Pajero Sport. */
+export const JEEP_STOP: CarDestinationId = "djawatan";
+
+/** Aturannya satu: kalau Djawatan ada di rute, kendaraannya jeep. */
+export const carVehicle = (stops: readonly CarDestinationId[]): CarVehicle =>
+  stops.includes(JEEP_STOP) ? "jeep" : "pajero";
+
+export const carVehicleNames: Record<CarVehicle, Localized> = {
+  pajero: loc("Pajero Sport", "Pajero Sport"),
+  jeep: loc("Jeep", "Jeep"),
+};
+
 export const CAR_LIMITS = { stops: 4, people: { min: 1, max: 14 } };

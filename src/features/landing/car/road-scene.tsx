@@ -2,8 +2,9 @@
 
 import Image from "next/image";
 import { useEffect, useRef } from "react";
-import car from "@/assets/images/sections/car-driver.webp";
-import { carDestinations, type CarDestinationId } from "@/content/car";
+import jeep from "@/assets/images/sections/car-jeep.webp";
+import pajero from "@/assets/images/sections/car-pajero.webp";
+import { carDestinations, carVehicle, type CarDestinationId } from "@/content/car";
 import { useLang } from "@/hooks/use-lang";
 import { cn } from "@/lib/cn";
 
@@ -11,12 +12,19 @@ import { cn } from "@/lib/cn";
 const signPosition = (index: number, count: number) =>
   count === 1 ? 46 : 13 + (index / (count - 1)) * 68;
 
-/** Jalan, papan tujuan, dan mobil yang berhenti di tujuan terakhir. */
+/** Kendaraan di jalan. Lebarnya dibanding --car, supaya tingginya kira-kira sama. */
+const vehicles = {
+  pajero: { src: pajero, width: 1 },
+  jeep: { src: jeep, width: 0.97 },
+};
+
+/** Jalan, papan tujuan, dan mobil yang berhenti di tujuan terakhir. Rute lewat Djawatan memakai jeep. */
 export function RoadScene({ stops }: { stops: CarDestinationId[] }) {
   const { t } = useLang();
   const carRef = useRef<HTMLDivElement>(null);
   const route = stops.join(",");
   const carAt = stops.length > 0 ? signPosition(stops.length - 1, stops.length) : 24;
+  const vehicle = carVehicle(stops);
 
   // Badan mobil sedikit mengayun tiap kali rutenya berubah.
   const firstRoute = useRef(route);
@@ -65,18 +73,35 @@ export function RoadScene({ stops }: { stops: CarDestinationId[] }) {
               <span className="tabular-nums opacity-75 max-md:hidden">{shown ? index + 1 : ""}</span>
               {t(name)}
             </span>
-            <span className="h-[calc(var(--car)*.34)] w-1 bg-white md:w-1.5" />
+            <span className="h-[calc(var(--car)*.4)] w-1 bg-white md:w-1.5" />
           </div>
         );
       })}
 
       <div
-        className="absolute bottom-[calc(var(--road)*.3)] w-(--car) -translate-x-1/2 transition-[left] duration-1100 ease-glide"
-        style={{ left: `min(${carAt}%, calc(100% - var(--car) / 2 - 8px))` }}
+        className="absolute bottom-[calc(var(--road)*.3)] -translate-x-1/2 transition-[left,width] duration-1100 ease-glide"
+        style={{
+          width: `calc(var(--car) * ${vehicles[vehicle].width})`,
+          left: `min(${carAt}%, calc(100% - var(--car) / 2 - 8px))`,
+        }}
       >
-        <div className="absolute inset-x-[3%] -bottom-[4%] h-[14%] rounded-full bg-black/55 blur-md" />
+        <div className="absolute inset-x-[6%] -bottom-[3%] h-[12%] rounded-full bg-black/55 blur-md" />
         <div ref={carRef} className="relative">
-          <Image src={car} alt="" sizes="(max-width: 860px) 240px, 410px" className="h-auto w-full" />
+          {/* Dua kendaraan ditumpuk: yang aktif muncul memantul, yang lain mengecil lalu hilang. */}
+          {(Object.keys(vehicles) as (keyof typeof vehicles)[]).map((key) => (
+            <Image
+              key={key}
+              src={vehicles[key].src}
+              alt=""
+              sizes="(max-width: 860px) 210px, 350px"
+              className={cn(
+                "h-auto w-full origin-bottom transition-[opacity,scale,translate] ease-[cubic-bezier(.34,1.56,.64,1)]",
+                key === vehicle
+                  ? "relative scale-100 opacity-100 delay-300 duration-600"
+                  : "absolute inset-x-0 bottom-0 translate-y-[6%] scale-75 opacity-0 duration-300",
+              )}
+            />
+          ))}
         </div>
       </div>
     </div>

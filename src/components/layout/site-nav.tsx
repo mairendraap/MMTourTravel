@@ -4,7 +4,7 @@ import Link from "next/link";
 import { SectionLink } from "@/components/layout/section-link";
 import { TicketBar } from "@/components/layout/ticket-bar";
 import { LanguageSwitch } from "@/components/ui/language-switch";
-import { LogoSlot } from "@/components/ui/logo-slot";
+import { Logo } from "@/components/ui/logo";
 import { navigation } from "@/content/navigation";
 import { useActiveSection } from "@/hooks/use-active-section";
 import { useLang } from "@/hooks/use-lang";
@@ -35,7 +35,7 @@ export function SiteNav() {
           key={item.href}
           href={item.href}
           active={`#${active}` === item.href}
-          className={place === "top" ? "px-4 lg:px-5.5" : "flex-1 px-1 text-[15px]"}
+          className={place === "top" ? "px-2.5 lg:px-4 xl:px-5.5" : "flex-1 px-1 text-[15px]"}
         >
           {t(place === "bottom" ? item.shortLabel! : item.label)}
         </SectionLink>
@@ -60,12 +60,21 @@ export function SiteNav() {
     <>
       <div className="floating-top">
         <TicketBar label={t(text.top)} stub={book} className="max-md:hidden">
-          <LogoSlot className="mx-3 w-28 lg:mr-6 lg:w-33" />
-          {links("top")}
-          <LanguageSwitch className="mr-5 ml-auto bg-mist" />
+          {/* Kiri dan kanan sama lebar, supaya menu tepat di tengah. */}
+          <div className="flex flex-1 basis-0">
+            <Link href="/" aria-label="Beranda" className="ml-4 flex-none rounded-lg">
+              <Logo priority className="h-8 lg:h-9" />
+            </Link>
+          </div>
+          <div className="flex h-full flex-none">{links("top")}</div>
+          <div className="flex flex-1 basis-0 justify-end">
+            <LanguageSwitch className="mr-5 bg-mist" />
+          </div>
         </TicketBar>
         <TicketBar label={t(text.top)} className="md:hidden">
-          <LogoSlot className="ml-2" />
+          <Link href="/" aria-label="Beranda" className="ml-3 flex-none rounded-lg">
+            <Logo priority className="h-8" />
+          </Link>
           <LanguageSwitch className="mr-2 ml-auto bg-mist" />
         </TicketBar>
       </div>

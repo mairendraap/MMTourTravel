@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { TicketBar } from "@/components/layout/ticket-bar";
 import { LanguageSwitch } from "@/components/ui/language-switch";
-import { LogoSlot } from "@/components/ui/logo-slot";
+import { Logo } from "@/components/ui/logo";
 import { useLang } from "@/hooks/use-lang";
 import { loc } from "@/lib/localized";
 import { whatsappLink } from "@/lib/whatsapp";
@@ -29,7 +29,8 @@ export function BookingNav({ back = "home" }: { back?: "home" | "edit" }) {
     <>
       <div className="floating-top">
         <TicketBar label={t(text.nav)}>
-          <LogoSlot className="ml-2 w-18 xs:w-24 md:mx-3 md:w-33" />
+          <Logo variant="mark" priority className="ml-3 h-8 sm:hidden" />
+          <Logo priority className="mx-4 h-8 max-sm:hidden lg:h-9" />
           <Link href={back === "edit" ? "/pesan" : "/"} transitionTypes={["nav-back"]} className={item}>
             <span aria-hidden="true" className="transition-transform duration-300 group-hover:-translate-x-1">
               ←

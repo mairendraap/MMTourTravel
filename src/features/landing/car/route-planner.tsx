@@ -6,7 +6,15 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { QuantityStepper } from "@/components/ui/quantity-stepper";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { SmoothSwap } from "@/components/ui/smooth-swap";
-import { CAR_LIMITS, carDestinations, type CarDestinationId, type CarHire } from "@/content/car";
+import {
+  CAR_LIMITS,
+  JEEP_STOP,
+  carDestinations,
+  carVehicle,
+  carVehicleNames,
+  type CarDestinationId,
+  type CarHire,
+} from "@/content/car";
 import { useLang } from "@/hooks/use-lang";
 import { cn } from "@/lib/cn";
 import { formatDate, formatDayMonthShort } from "@/lib/date";
@@ -36,6 +44,10 @@ const text = {
   then: loc(", lalu ", ", then "),
   undecided: loc("belum tentu", "not decided yet"),
   pickup: loc("Dijemput di", "Pick-up at"),
+  vehicle: loc("Kendaraan", "Vehicle"),
+  jeepTag: loc("Jeep", "Jeep"),
+  jeepWhy: loc("Karena ada Djawatan di rute.", "Because Djawatan is on the route."),
+  pajeroWhy: loc("Pilih Djawatan kalau mau naik jeep.", "Pick Djawatan to ride a jeep."),
 };
 
 interface Props {
@@ -60,11 +72,13 @@ export function RoutePlanner({ hire, stops, onHireChange, onToggleStop, classNam
   };
 
   const full = hire === "day" && stops.length >= CAR_LIMITS.stops;
+  const vehicle = carVehicle(stops);
   const stopNames = stops.map((id) => t(carDestinations.find((place) => place.id === id)!.name));
 
   const message = [
     t(text.hello),
     `${t(text.hire)}: ${t(text[hire])}`,
+    `${t(text.vehicle)}: ${t(carVehicleNames[vehicle])}`,
     `${t(text.to)}: ${stopNames.join(t(text.then)) || t(text.undecided)}`,
     `${t(text.date)}: ${date ? formatDate(date, lang) : ""}`,
     `${t(text.people)}: ${formatPeople(people, lang)}`,
@@ -119,6 +133,16 @@ export function RoutePlanner({ hire, stops, onHireChange, onToggleStop, classNam
                           {order || ""}
                         </span>
                         {t(name)}
+                        {id === JEEP_STOP && (
+                          <span
+                            className={cn(
+                              "ml-2 rounded-full px-2 py-0.5 text-[11px]/none font-extrabold tracking-wide uppercase transition-colors duration-300",
+                              selected ? "bg-sunrise text-ink" : "bg-white text-forest",
+                            )}
+                          >
+                            {t(text.jeepTag)}
+                          </span>
+                        )}
                       </button>
                     );
                   })}
@@ -130,6 +154,17 @@ export function RoutePlanner({ hire, stops, onHireChange, onToggleStop, classNam
             )
           }
         </SmoothSwap>
+      </div>
+
+      {/* Kendaraan yang dipakai, ikut berubah bersama mobil di jalan. */}
+      <div className="mt-4 flex items-center gap-3 rounded-xl bg-sand px-3.5 py-2.5" aria-live="polite">
+        <span className="text-sm text-slate">{t(text.vehicle)}</span>
+        <span key={vehicle} className="flex min-w-0 animate-swap-in flex-col">
+          <strong className="font-display text-[17px]/[1.2] font-extrabold tracking-[-.02em] text-ink">
+            {t(carVehicleNames[vehicle])}
+          </strong>
+          <span className="text-[13px]/[1.35] text-slate">{t(vehicle === "jeep" ? text.jeepWhy : text.pajeroWhy)}</span>
+        </span>
       </div>
 
       <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,132px),1fr))] items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
