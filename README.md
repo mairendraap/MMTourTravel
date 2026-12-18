@@ -20,12 +20,20 @@ npm run dev
 
 Buka http://localhost:3000 untuk landing dan http://localhost:3000/admin untuk dashboard.
 
-Dashboard dan API butuh dua file rahasia di akar proyek. Keduanya tidak ikut masuk git, jadi minta ke pemilik backend:
+Dashboard dan API butuh file `.env.local` di akar proyek. File ini tidak ikut masuk git, jadi minta ke pemilik backend. Isinya:
 
-- `.env.local`: kunci Midtrans.
-- `mmtourandtravel-dashboard-*.json`: kunci akun layanan Google untuk Sheets.
+| Variabel | Guna |
+| --- | --- |
+| `SPREADSHEET_ID` | ID Google Sheets yang jadi database (bagian URL di antara `/d/` dan `/edit`) |
+| `GOOGLE_CLIENT_EMAIL`, `GOOGLE_PRIVATE_KEY` | Akun layanan Google. Spreadsheet harus dibagikan ke email ini sebagai Editor |
+| `MIDTRANS_SERVER_KEY`, `NEXT_PUBLIC_MIDTRANS_CLIENT_KEY`, `MIDTRANS_IS_PRODUCTION` | Pembayaran QRIS |
+| `NEXT_PUBLIC_BANK_*` | Rekening bank untuk transfer |
 
-Tanpa kedua file itu landing tetap jalan, tapi login admin dan `/api/*` akan gagal.
+Pengaturan Google ada di `src/lib/google-sheets.ts`. Kalau `GOOGLE_CLIENT_EMAIL` dan `GOOGLE_PRIVATE_KEY` kosong, backend memakai file kunci lama `mmtourandtravel-dashboard-*.json`.
+
+Spreadsheet butuh tab Orders, Catalog, Schedule, Cashflow, Vouchers, Trips, dan Credentials. PIN login admin ada di Credentials!A2.
+
+Tanpa `.env.local` landing tetap jalan, tapi login admin dan `/api/*` akan gagal.
 
 | Perintah | Guna |
 | --- | --- |
@@ -93,7 +101,8 @@ Komponen yang dipakai di satu fitur ditaruh di folder fitur itu. Kalau mulai dip
 | Mau mengubah | Buka |
 | --- | --- |
 | Harga, jadwal, nama paket | `src/content/packages.ts` |
-| Harga dan stok alat | `src/content/gear.ts` |
+| Daftar, harga, dan stok alat | Tab **Catalog** di Google Sheets (atau `/admin/catalog`). Landing ikut berubah paling lambat 60 detik |
+| Gambar alat dan paket bundel | `src/content/gear.ts` |
 | Nomor WhatsApp, email, alamat | `src/content/site.ts` |
 | Tujuan mobil + driver | `src/content/car.ts` |
 | Menu navbar | `src/content/navigation.ts` |
@@ -115,14 +124,26 @@ Teks ditulis berpasangan, `loc("Indonesia", "Inggris")`, dan ditampilkan dengan 
 
 Semua animasi mati otomatis kalau pengunjung memilih "kurangi gerakan" di perangkatnya.
 
+## Sewa alat: dari katalog sampai bayar
+
+Bagian sewa alat di landing sudah memakai backend dashboard.
+
+1. **Katalog.** Landing membaca tab Catalog (`src/lib/catalog/sheet-catalog.ts`). Satu baris = satu unit. Baris dengan nama sama digabung, dan stok = jumlah baris berstatus Tersedia (atau angka di kolom E). Gambar dipilih dari nama alat. Alat baru dengan nama yang tidak dikenali tampil tanpa gambar.
+2. **Pesanan.** Di halaman bayar, tombol "Pesan" memanggil `POST /api/booking/gear`. Harga dihitung ulang di server dari katalog, lalu pesanan dicatat lewat logika kasir dashboard (`/api/order`): baris Orders berstatus Book, jadwal di Schedule, dan unit di Catalog jadi Book. Kodenya `RNT-...`, sama dengan dashboard, jadi QR di nota tetap terbaca.
+3. **Bayar.** `POST /api/booking/pay` menyiapkan QRIS Midtrans atau rekening transfer. Nominal selalu diambil dari sheet.
+4. **Status.** `GET /api/booking/status` membaca kolom M (Lunas). Untuk QRIS juga dicek langsung ke Midtrans setiap 6 detik. Webhook `/api/webhook/midtrans` tetap jalan, dan keduanya tidak mencatat dua kali.
+
+QRIS baru aktif setelah `MIDTRANS_SERVER_KEY` dan `NEXT_PUBLIC_MIDTRANS_CLIENT_KEY` diisi. Selama masih `isi_...`, landing menyarankan transfer. Transfer dikonfirmasi admin: begitu kolom M diubah jadi Lunas, tombol "Cek status" membawa pembeli ke tiket.
+
 ## Belum tersambung
 
-Landing belum memakai backend dashboard. Cari `TODO` di folder `src` untuk daftar lengkapnya.
+Cari `TODO` di folder `src` untuk daftar lengkapnya.
 
-- **Pembayaran** masih simulasi dan selalu berhasil. Titik sambung ke Doku atau Midtrans ada di `src/lib/payment.ts`.
-- **Kode booking** masih contoh (`MMT-0004`), nanti dibuat oleh server.
-- **Pesanan** hanya tersimpan di tab browser pengunjung (sessionStorage), belum di database.
-- **Harga, jadwal, stok, dan nomor WhatsApp** menunggu data asli dari klien.
+- **Paket wisata** masih simulasi: pembayaran selalu berhasil dan kode booking masih contoh (`MMT-0004`).
+- **Paket bundel alat** (`gearBundles`) masih data tetap di kode. Saat dipesan, bundel dicatat sebagai item khusus tanpa unit katalog.
+- **Ketersediaan** dihitung dari status unit saat ini, belum per tanggal.
+- **Nomor rekening** dan **kunci Midtrans** di `.env.local` masih contoh.
+- **Jadwal, harga paket wisata, dan nomor WhatsApp** menunggu data asli dari klien.
 
 ## Sumber foto
 

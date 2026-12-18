@@ -1,7 +1,6 @@
 "use client";
 
 import type { CSSProperties } from "react";
-import { SAMPLE_BOOKING_CODE } from "@/content/site";
 import { TicketPoster } from "@/features/booking/shared/ticket-poster";
 import { useBooking } from "@/hooks/use-booking";
 import { useLang } from "@/hooks/use-lang";
@@ -23,7 +22,7 @@ const text = {
 /** Tiket dengan sobekan berisi kode booking dan status. */
 export function TicketPass() {
   const { lang, t } = useLang();
-  const { booking, summary } = useBooking();
+  const { booking, summary, code } = useBooking();
   const { contact, date } = booking;
   const pickup = [summary.tour.itinerary[0].time, contact.pickup.trim()].filter(Boolean).join(", ");
 
@@ -56,12 +55,20 @@ export function TicketPass() {
       </div>
       <div className="flex flex-wrap items-center justify-between gap-6 border-t-2 border-dashed border-[#8c9aa0] p-5.5 sm:col-span-full sm:px-6 sm:py-7.5 lg:col-span-1 lg:flex-col lg:items-stretch lg:border-t-0 lg:border-l-2">
         <StatusBadge />
-        <div>
-          <span className="text-sm text-slate">{t(text.code)}</span>
-          <strong className="block w-min font-display text-[40px]/[.95] font-extrabold tracking-[-.05em] text-ocean">
-            {SAMPLE_BOOKING_CODE.replace("-", " ")}
-          </strong>
-        </div>
+        {code && (
+          <div>
+            <span className="text-sm text-slate">{t(text.code)}</span>
+            {/* Kode dari server lebih panjang (RNT-1234567-2612), jadi dipecah per bagian. */}
+            <strong className="block font-display text-[clamp(28px,3vw,40px)]/[.95] font-extrabold tracking-[-.05em] text-ocean">
+              {code.split("-").map((part, index, parts) => (
+                <span key={index} className="block">
+                  {part}
+                  {index < parts.length - 1 && <span className="sr-only">-</span>}
+                </span>
+              ))}
+            </strong>
+          </div>
+        )}
         <div>
           <span className="text-sm text-slate">Total</span>
           <strong className="block font-display text-[22px] font-extrabold tracking-[-.03em] whitespace-nowrap">

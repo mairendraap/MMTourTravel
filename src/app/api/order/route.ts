@@ -1,5 +1,8 @@
 import { NextResponse } from 'next/server';
 import { google } from 'googleapis';
+import { getSpreadsheetId, googleCredentials } from '@/lib/google-sheets';
+import { revalidateTag } from 'next/cache';
+import { CATALOG_TAG } from '@/lib/catalog/sheet-catalog';
 import path from 'path';
 import { Readable } from 'stream';
 
@@ -42,12 +45,11 @@ export async function POST(request: Request) {
       additionalPayment, signatureUrl
     } = body;
 
-    const SPREADSHEET_ID = '1fOiFNf62ujrr34y0uftMa-V69QvntSSh_lAtntUyTs4';
+    const SPREADSHEET_ID = getSpreadsheetId();
     const MAIN_DRIVE_FOLDER_ID = '1mmmI7u2yUXpx7wShnzqDLJikkgxLsQD4';
-    const CREDENTIALS_PATH = path.join(process.cwd(), 'mmtourandtravel-dashboard-22f942009b59.json');
 
     const auth = new google.auth.GoogleAuth({
-      keyFile: CREDENTIALS_PATH,
+      ...googleCredentials(),
       scopes: [
         'https://www.googleapis.com/auth/spreadsheets'
       ],
@@ -331,6 +333,9 @@ export async function POST(request: Request) {
     } catch (catError) {
       console.warn("Gagal update status katalog, diabaikan:", catError);
     }
+
+    // Stok atau isi katalog berubah: landing membaca ulang katalog di kunjungan berikutnya.
+    revalidateTag(CATALOG_TAG, { expire: 0 });
 
     return NextResponse.json({ success: true, orderId });
   } catch (error: any) {

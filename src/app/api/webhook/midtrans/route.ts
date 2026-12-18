@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
-import { google } from 'googleapis';
-import path from 'path';
+import { markOrderPaid } from '@/lib/orders/payment';
 import crypto from 'crypto';
 
 export async function POST(request: Request) {
@@ -27,7 +26,8 @@ export async function POST(request: Request) {
         // Handle challenge if needed
       } else {
         // Payment is completely successful
-        await processPaymentSuccess(orderId, nominalPaid, payload);
+        // Lewati kalau sudah Lunas, karena halaman bayar di landing juga bisa mencatatnya lebih dulu.
+        await markOrderPaid(orderId, nominalPaid);
       }
     }
 
@@ -36,60 +36,4 @@ export async function POST(request: Request) {
     console.error('Midtrans Webhook Error:', error);
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
-}
-
-async function processPaymentSuccess(orderId: string, nominalPaid: number, payload: any) {
-  const SPREADSHEET_ID = '1fOiFNf62ujrr34y0uftMa-V69QvntSSh_lAtntUyTs4';
-  const CREDENTIALS_PATH = path.join(process.cwd(), 'mmtourandtravel-dashboard-22f942009b59.json');
-
-  const auth = new google.auth.GoogleAuth({
-    keyFile: CREDENTIALS_PATH,
-    scopes: ['https://www.googleapis.com/auth/spreadsheets'],
-  });
-
-  const sheets = google.sheets({ version: 'v4', auth });
-
-  // 1. Fetch Orders to find row
-  const ordersRes = await sheets.spreadsheets.values.get({ spreadsheetId: SPREADSHEET_ID, range: 'Orders!A:M' });
-  const orderRows = ordersRes.data.values || [];
-  
-  const orderIndex = orderRows.findIndex(row => row[0] === orderId);
-  if (orderIndex === -1) return;
-  const orderRowNumber = orderIndex + 1;
-  const customerName = orderRows[orderIndex][3]; // Customer name column
-
-  // We don't automatically complete the order (Status -> Selesai), 
-  // we ONLY update Payment Status -> 'Lunas'
-  await sheets.spreadsheets.values.update({
-    spreadsheetId: SPREADSHEET_ID,
-    range: `Orders!M${orderRowNumber}`, // Column M is Payment Status
-    valueInputOption: 'USER_ENTERED',
-    requestBody: { values: [['Lunas']] }
-  });
-
-  // 2. Log to Cashflow
-  const now = new Date(new Date().toLocaleString("en-US", {timeZone: "Asia/Jakarta"}));
-  const dateStr = now.toISOString().split('T')[0];
-  const timeStr = now.toTimeString().split(' ')[0];
-
-  await sheets.spreadsheets.values.append({
-    spreadsheetId: SPREADSHEET_ID,
-    range: 'Cashflow!A:A',
-    valueInputOption: 'USER_ENTERED',
-    insertDataOption: 'INSERT_ROWS',
-    requestBody: {
-      values: [
-        [
-          dateStr,
-          timeStr,
-          orderId,
-          customerName || 'Customer',
-          'Pelunasan / QRIS',
-          'QRIS Midtrans',
-          nominalPaid,
-          'Midtrans Auto-Verified'
-        ]
-      ]
-    }
-  });
 }

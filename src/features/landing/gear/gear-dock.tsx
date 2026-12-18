@@ -1,13 +1,13 @@
 "use client";
 
-import Image from "next/image";
 import { ButtonLink } from "@/components/ui/button";
-import { getGear, getGearImage } from "@/content/gear";
+import { getGear } from "@/content/gear";
 import { useLang } from "@/hooks/use-lang";
 import { formatDays, formatItems, formatRupiah } from "@/lib/format";
 import { loc } from "@/lib/localized";
 import { useBookingStore } from "@/stores/booking-store";
 import type { GearId } from "@/types";
+import { GearThumb } from "./gear-thumb";
 
 const text = { next: loc("Lanjut pesan", "Continue") };
 
@@ -34,7 +34,13 @@ export function GearDock() {
             key={id}
             className="-mr-2.5 grid size-14 animate-pop place-items-center overflow-hidden rounded-full border-3 border-ink bg-cream last:mr-0"
           >
-            <Image src={getGearImage(id)} alt="" sizes="42px" className="size-10.5 object-contain" />
+            <GearThumb
+              id={id}
+              name={t(getGear(id).name)}
+              sizes="42px"
+              className="size-10.5 object-contain"
+              fallbackClassName="size-10.5 text-xl"
+            />
           </span>
         ))}
       </div>

@@ -2,13 +2,13 @@
 
 import { ButtonLink } from "@/components/ui/button";
 import { QuantityStepper } from "@/components/ui/quantity-stepper";
-import { gearBundles, gearItems } from "@/content/gear";
+import { gearBundles, useGearItems } from "@/content/gear";
 import { useLang } from "@/hooks/use-lang";
 import { formatDays } from "@/lib/format";
 import { loc } from "@/lib/localized";
 import { whatsappLink } from "@/lib/whatsapp";
 import { useBookingStore } from "@/stores/booking-store";
-import type { GearItemId } from "@/types";
+import type { GearItem, GearKind } from "@/types";
 import { BundleCard } from "./bundle-card";
 import { GearCard } from "./gear-card";
 import { GearDock } from "./gear-dock";
@@ -16,8 +16,12 @@ import { GearDock } from "./gear-dock";
 const text = {
   title: loc("Sewa alat hiking", "Rent hiking gear"),
   intro: loc(
-    "Pilih alatnya, tentukan lamanya, lalu pesan. Harga dan stok di bawah masih contoh.",
-    "Pick your gear, set the days, then book. Prices and stock below are samples.",
+    "Pilih alatnya, tentukan lamanya, lalu pesan.",
+    "Pick your gear, set the days, then book.",
+  ),
+  empty: loc(
+    "Daftar alat sedang diperbarui. Tanya stoknya langsung di WhatsApp.",
+    "Our gear list is being updated. Ask us about stock on WhatsApp.",
   ),
   rentalTime: loc("Lama sewa", "Rental time"),
   otherTitle: loc("Cari alat lain?", "Need something else?"),
@@ -32,8 +36,8 @@ const text = {
   ),
 };
 
-/** Urutan kartu supaya kartu lebar dan sempit pas di tiap baris. */
-const cardOrder: GearItemId[] = [
+/** Urutan kartu per jenis alat, supaya kartu lebar dan sempit pas di tiap baris. Alat lain di belakang. */
+const kindOrder: GearKind[] = [
   "tent",
   "backpack",
   "jacket",
@@ -44,8 +48,14 @@ const cardOrder: GearItemId[] = [
   "gas-mask",
 ];
 
+const orderOf = (item: GearItem) => {
+  const index = item.kind ? kindOrder.indexOf(item.kind) : -1;
+  return index === -1 ? kindOrder.length : index;
+};
+
 export function GearSection() {
   const { lang, t } = useLang();
+  const items = useGearItems().toSorted((a, b) => orderOf(a) - orderOf(b));
   const days = useBookingStore((state) => state.days);
   const changeDays = useBookingStore((state) => state.changeDays);
 
@@ -55,7 +65,7 @@ export function GearSection() {
         {t(text.title)}
       </h2>
       <div className="mt-[clamp(16px,2.4vw,36px)] mb-[clamp(24px,3vw,44px)] flex flex-wrap items-center justify-between gap-x-12 gap-y-5">
-        <p className="max-w-[32em] text-slate">{t(text.intro)}</p>
+        <p className="max-w-[32em] text-slate">{t(items.length > 0 ? text.intro : text.empty)}</p>
         <div className="flex items-center gap-4 font-semibold">
           {t(text.rentalTime)}
           <QuantityStepper
@@ -67,11 +77,11 @@ export function GearSection() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-2.5 md:auto-rows-[clamp(430px,33vw,500px)] md:grid-cols-4 md:gap-4">
-        {cardOrder.map((id) => {
-          const item = gearItems.find((gear) => gear.id === id);
-          return item && <GearCard key={id} item={item} />;
-        })}
+      {/* grid-flow-dense mengisi celah kalau jumlah kartu lebar dan sempit dari katalog tidak pas. */}
+      <div className="grid grid-flow-dense grid-cols-2 gap-2.5 md:auto-rows-[clamp(430px,33vw,500px)] md:grid-cols-4 md:gap-4">
+        {items.map((item) => (
+          <GearCard key={item.id} item={item} />
+        ))}
 
         <article className="flex min-h-92.5 flex-col rounded-2xl bg-sand p-4 md:min-h-0 md:p-5">
           <h3 className="text-[min(6.4vw,26px)]/[.96] font-extrabold tracking-[-.045em] md:text-[clamp(27px,2.9vw,42px)]/[.96]">

@@ -16,17 +16,22 @@ interface BoxProps {
   action: string;
   onConfirm: () => void;
   children?: ReactNode;
+  /** Tombol mati dan berteks lain selama permintaan ke server berjalan */
+  busy?: string | false;
+  /** Tombol atau tautan tambahan di bawah tombol utama */
+  extra?: ReactNode;
 }
 
-export function PaymentBox({ title, description, action, onConfirm, children }: BoxProps) {
+export function PaymentBox({ title, description, action, onConfirm, children, busy, extra }: BoxProps) {
   return (
     <section className="flex min-h-130 flex-col rounded-2xl bg-white p-7 text-ink">
       <h2 className="mb-2 text-[28px]/[1.1] font-extrabold tracking-[-.035em] text-ocean">{title}</h2>
       <p className="text-slate">{description}</p>
       {children}
-      <Button onClick={onConfirm} className="mt-auto">
-        {action}
+      <Button onClick={onConfirm} disabled={!!busy} aria-busy={!!busy} className="mt-auto">
+        {busy || action}
       </Button>
+      {extra}
     </section>
   );
 }

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { google } from 'googleapis';
-import path from 'path';
+import { getSpreadsheetId, googleCredentials } from '@/lib/google-sheets';
 import { cookies } from 'next/headers';
 
 export async function POST(request: Request) {
@@ -11,11 +11,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: 'PIN tidak boleh kosong.' }, { status: 400 });
     }
 
-    const SPREADSHEET_ID = '1fOiFNf62ujrr34y0uftMa-V69QvntSSh_lAtntUyTs4';
-    const CREDENTIALS_PATH = path.join(process.cwd(), 'mmtourandtravel-dashboard-22f942009b59.json');
+    const SPREADSHEET_ID = getSpreadsheetId();
 
     const auth = new google.auth.GoogleAuth({
-      keyFile: CREDENTIALS_PATH,
+      ...googleCredentials(),
       scopes: ['https://www.googleapis.com/auth/spreadsheets.readonly'],
     });
 

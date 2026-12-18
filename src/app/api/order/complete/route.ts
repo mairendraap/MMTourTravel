@@ -1,5 +1,8 @@
 import { NextResponse } from 'next/server';
 import { google } from 'googleapis';
+import { getSpreadsheetId, googleCredentials } from '@/lib/google-sheets';
+import { revalidateTag } from 'next/cache';
+import { CATALOG_TAG } from '@/lib/catalog/sheet-catalog';
 import path from 'path';
 
 export async function POST(request: Request) {
@@ -35,11 +38,10 @@ export async function POST(request: Request) {
       photoProofUrl = await saveImageLocally(photoProofUrl, `TRANSFER_COMPLETE_${orderId}.jpg`) || 'Gagal Upload';
     }
 
-    const SPREADSHEET_ID = '1fOiFNf62ujrr34y0uftMa-V69QvntSSh_lAtntUyTs4';
-    const CREDENTIALS_PATH = path.join(process.cwd(), 'mmtourandtravel-dashboard-22f942009b59.json');
+    const SPREADSHEET_ID = getSpreadsheetId();
 
     const auth = new google.auth.GoogleAuth({
-      keyFile: CREDENTIALS_PATH,
+      ...googleCredentials(),
       scopes: ['https://www.googleapis.com/auth/spreadsheets'],
     });
 
@@ -169,6 +171,9 @@ export async function POST(request: Request) {
     }
 
 
+
+    // Alat kembali tersedia: landing membaca ulang katalog di kunjungan berikutnya.
+    revalidateTag(CATALOG_TAG, { expire: 0 });
 
     return NextResponse.json({ success: true, message: 'Order marked as Selesai' });
   } catch (error: any) {

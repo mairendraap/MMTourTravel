@@ -1,16 +1,15 @@
 import { NextResponse } from 'next/server';
 import { google } from 'googleapis';
-import path from 'path';
+import { getSpreadsheetId, googleCredentials } from '@/lib/google-sheets';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
   try {
-    const SPREADSHEET_ID = '1fOiFNf62ujrr34y0uftMa-V69QvntSSh_lAtntUyTs4';
-    const CREDENTIALS_PATH = path.join(process.cwd(), 'mmtourandtravel-dashboard-22f942009b59.json');
+    const SPREADSHEET_ID = getSpreadsheetId();
 
     const auth = new google.auth.GoogleAuth({
-      keyFile: CREDENTIALS_PATH,
+      ...googleCredentials(),
       scopes: ['https://www.googleapis.com/auth/spreadsheets.readonly'],
     });
 

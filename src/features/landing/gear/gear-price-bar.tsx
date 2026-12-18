@@ -10,6 +10,7 @@ import type { GearBundle, GearItem } from "@/types";
 const text = {
   perDay: loc("/ hari", "/ day"),
   available: loc("unit tersedia", "available"),
+  soldOut: loc("Sedang disewa semua", "All rented out"),
 };
 
 /** Harga, stok, dan tombol sewa di dasar kartu. */
@@ -24,17 +25,19 @@ export function GearPriceBar({ gear, wide }: { gear: GearItem | GearBundle; wide
         </strong>{" "}
         {t(text.perDay)}
         <br />
-        {gear.stock} {t(text.available)}
+        {gear.stock > 0 ? `${gear.stock} ${t(text.available)}` : t(text.soldOut)}
       </div>
-      <GearControl
-        id={gear.id}
-        variant="card"
-        className={cn(
-          wide
-            ? "flex-[0_0_150px] md:flex-[0_0_190px]"
-            : "flex-[1_0_100%] px-0 text-[15px] md:flex-[1_0_150px] md:px-4.5 md:text-base",
-        )}
-      />
+      {gear.stock > 0 && (
+        <GearControl
+          id={gear.id}
+          variant="card"
+          className={cn(
+            wide
+              ? "flex-[0_0_150px] md:flex-[0_0_190px]"
+              : "flex-[1_0_100%] px-0 text-[15px] md:flex-[1_0_150px] md:px-4.5 md:text-base",
+          )}
+        />
+      )}
     </div>
   );
 }

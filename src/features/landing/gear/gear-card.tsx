@@ -1,13 +1,21 @@
 "use client";
 
 import Image from "next/image";
+import { gearArt } from "@/content/gear";
 import { useLang } from "@/hooks/use-lang";
 import { cn } from "@/lib/cn";
-import type { GearItem, GearItemId } from "@/types";
+import type { GearItem, GearKind } from "@/types";
 import { GearPriceBar } from "./gear-price-bar";
 
-/** Warna kartu dan letak gambar. Tiap alat punya bentuk sendiri. */
-const cardLayout: Record<GearItemId, { card: string; image: string; wide?: boolean; title?: string }> = {
+interface CardLayout {
+  card: string;
+  image: string;
+  wide?: boolean;
+  title?: string;
+}
+
+/** Warna kartu dan letak gambar. Tiap jenis alat punya bentuk sendiri. */
+const cardLayout: Record<GearKind, CardLayout> = {
   tent: {
     wide: true,
     card: "bg-ocean text-white",
@@ -47,9 +55,13 @@ const cardLayout: Record<GearItemId, { card: string; image: string; wide?: boole
   },
 };
 
+/** Alat baru di katalog yang namanya belum cocok dengan gambar mana pun. */
+const plainLayout: CardLayout = { card: "bg-mint", image: "" };
+
 export function GearCard({ item }: { item: GearItem }) {
   const { t } = useLang();
-  const { card, image, wide, title } = cardLayout[item.id];
+  const { card, image, wide, title } = item.kind ? cardLayout[item.kind] : plainLayout;
+  const art = item.kind && gearArt[item.kind];
 
   return (
     <article
@@ -71,15 +83,17 @@ export function GearCard({ item }: { item: GearItem }) {
         {t(item.name)}
       </h3>
       <p className="mt-2 text-sm/[1.4] md:text-[15px]">{t(item.category)}</p>
-      <Image
-        src={item.image}
-        alt={t(item.alt)}
-        sizes={wide ? "(max-width: 860px) 92vw, 640px" : "(max-width: 860px) 50vw, 380px"}
-        className={cn(
-          "absolute z-1 h-auto max-w-none transition-[translate,scale,rotate] duration-450 ease-spring group-hover:-translate-y-2 group-hover:scale-104 group-hover:-rotate-[1.5deg]",
-          image,
-        )}
-      />
+      {art && (
+        <Image
+          src={art.image}
+          alt={t(art.alt)}
+          sizes={wide ? "(max-width: 860px) 92vw, 640px" : "(max-width: 860px) 50vw, 380px"}
+          className={cn(
+            "absolute z-1 h-auto max-w-none transition-[translate,scale,rotate] duration-450 ease-spring group-hover:-translate-y-2 group-hover:scale-104 group-hover:-rotate-[1.5deg]",
+            image,
+          )}
+        />
+      )}
       <GearPriceBar gear={item} wide={wide} />
     </article>
   );

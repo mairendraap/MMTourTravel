@@ -1,10 +1,9 @@
-import { getGear } from "@/content/gear";
+import { getGear, getGearKind } from "@/content/gear";
 import { getPackage } from "@/content/packages";
-import { SAMPLE_BOOKING_CODE } from "@/content/site";
 import { formatDate, formatDayMonth } from "@/lib/date";
 import { formatDays, formatPeople, formatRupiah } from "@/lib/format";
 import { loc } from "@/lib/localized";
-import type { BookingDraft, Contact, GearId, GearItemId, Lang } from "@/types";
+import type { BookingDraft, Contact, GearId, Lang } from "@/types";
 
 export const LIMITS = {
   people: { min: 2, max: 30 },
@@ -21,9 +20,11 @@ const gearRentalTitle = loc("Sewa alat hiking", "Gear rental");
 export const isIncludedInPackage = (
   booking: Pick<BookingDraft, "mode" | "packageId">,
   id: GearId,
-) =>
-  booking.mode === "tour" &&
-  getPackage(booking.packageId).includedGear.includes(id as GearItemId);
+) => {
+  if (booking.mode !== "tour") return false;
+  const kind = getGearKind(id);
+  return kind !== undefined && getPackage(booking.packageId).includedGear.includes(kind);
+};
 
 /** Semua angka dan teks ringkasan pesanan dihitung di satu tempat ini. */
 export const summarizeBooking = (booking: BookingDraft, lang: Lang) => {
@@ -124,8 +125,8 @@ const messageText = {
   notes: loc("Catatan", "Notes"),
 };
 
-/** Isi pesan WhatsApp, dipakai untuk pratinjau dan untuk tautannya. */
-export const buildBookingMessage = (booking: BookingDraft, lang: Lang) => {
+/** Isi pesan WhatsApp, dipakai untuk pratinjau dan untuk tautannya. Kode booking kosong tidak ditulis. */
+export const buildBookingMessage = (booking: BookingDraft, lang: Lang, code = "") => {
   const summary = summarizeBooking(booking, lang);
   const { contact } = booking;
   const line = (key: keyof typeof messageText, value: string) => ({
@@ -134,7 +135,7 @@ export const buildBookingMessage = (booking: BookingDraft, lang: Lang) => {
   });
 
   const lines: LabelledValue[] = [
-    line("code", SAMPLE_BOOKING_CODE),
+    line("code", code),
     line("booking", summary.title),
     line("date", booking.date ? formatDate(booking.date, lang) : ""),
     line(summary.isGear ? "duration" : "people", summary.amountLabel),

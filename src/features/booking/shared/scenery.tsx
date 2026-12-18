@@ -6,7 +6,7 @@ import sunriseFront from "@/assets/images/hero/sunrise-front.webp";
 import tabuhanIsland from "@/assets/images/packages/tabuhan-island.webp";
 import tabuhanSea from "@/assets/images/packages/tabuhan-sea.webp";
 import pulauMerah from "@/assets/images/scenery/pulau-merah.webp";
-import { getGearImage } from "@/content/gear";
+import { gearArt } from "@/content/gear";
 import { cn } from "@/lib/cn";
 import { useBookingStore } from "@/stores/booking-store";
 import type { PackageId } from "@/types";
@@ -42,17 +42,17 @@ const pieces: Record<PackageId | "gear", Piece[]> = {
   ],
   gear: [
     {
-      image: getGearImage("tent"),
+      image: gearArt.tent.image,
       className: "right-[26%] bottom-10 w-[40%] min-w-67.5 md:right-[15%] md:bottom-[7%] md:min-w-82.5",
     },
     {
-      image: getGearImage("backpack"),
+      image: gearArt.backpack.image,
       // Foto aslinya memuat sedikit tas lain di kanan bawah, jadi dipotong.
       className:
         "right-[3%] bottom-6 w-[15%] min-w-25 [clip-path:polygon(0_0,90%_0,90%_70%,86%_100%,0_100%)] md:bottom-[4%] md:min-w-30",
     },
     {
-      image: getGearImage("stove"),
+      image: gearArt.stove.image,
       className: "right-[80%] bottom-6 w-[10%] min-w-15 md:right-[49%] md:bottom-[4%] md:min-w-20",
     },
   ],

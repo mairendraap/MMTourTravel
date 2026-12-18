@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { getGear, isGearId } from "@/content/gear";
 import { isPackageId } from "@/content/packages";
+import { SAMPLE_BOOKING_CODE } from "@/content/site";
 import { LIMITS } from "@/lib/booking";
 import { isBookableDate, isoDaysFromToday } from "@/lib/date";
 import type {
@@ -12,6 +13,7 @@ import type {
   Contact,
   GearId,
   PackageId,
+  PlacedOrder,
 } from "@/types";
 
 /** Bagian kalimat pemesanan yang panelnya sedang terbuka. */
@@ -27,6 +29,8 @@ const emptyContact: Contact = {
 
 interface BookingState extends BookingDraft {
   status: BookingStatus;
+  /** Pesanan yang sudah dibuat di server, null sebelum pembeli lanjut ke pembayaran */
+  order: PlacedOrder | null;
   openSlot: SentenceSlot;
   /** true setelah data tersimpan selesai dimuat di browser */
   ready: boolean;
@@ -39,6 +43,7 @@ interface BookingState extends BookingDraft {
   setContact: (field: keyof Contact, value: string) => void;
   setOpenSlot: (slot: SentenceSlot) => void;
   setStatus: (status: BookingStatus) => void;
+  setOrder: (order: PlacedOrder | null) => void;
   startNew: () => void;
   markReady: () => void;
 }
@@ -53,6 +58,10 @@ const withQuantity = (cart: Cart, id: GearId, quantity: number): Cart => {
   else delete next[id];
   return next;
 };
+
+/** Alat yang masih ada di katalog, jumlahnya tidak diubah. */
+const knownGear = (cart: Cart) =>
+  Object.fromEntries(Object.entries(cart).filter(([id, quantity]) => isGearId(id) && Number.isFinite(quantity)));
 
 /** Buang data lama yang sudah tidak berlaku, misalnya alat yang dihapus. */
 const cleanCart = (cart: Cart | undefined) =>
@@ -75,6 +84,7 @@ export const useBookingStore = create<BookingState>()(
       date: "",
       contact: emptyContact,
       status: "draft",
+      order: null,
       openSlot: "what",
       ready: false,
 
@@ -97,10 +107,12 @@ export const useBookingStore = create<BookingState>()(
         set((state) => ({ contact: { ...state.contact, [field]: value } })),
       setOpenSlot: (openSlot) => set({ openSlot }),
       setStatus: (status) => set({ status }),
+      setOrder: (order) => set({ order }),
       startNew: () =>
         set((state) => ({
           cart: {},
           status: "draft",
+          order: null,
           openSlot: "what",
           contact: { ...state.contact, notes: "" },
         })),
@@ -115,21 +127,40 @@ export const useBookingStore = create<BookingState>()(
       // sessionStorage: aman saat halaman dimuat ulang, data diri hilang saat tab ditutup.
       storage: createJSONStorage(() => sessionStorage),
       skipHydration: true,
-      partialize: ({ mode, packageId, cart, days, people, date, contact, status }) => ({
-        mode, packageId, cart, days, people, date, contact, status,
+      partialize: ({ mode, packageId, cart, days, people, date, contact, status, order }) => ({
+        mode, packageId, cart, days, people, date, contact, status, order,
       }),
       merge: (saved, current) => {
         const data = (saved ?? {}) as Partial<BookingDraft> & {
           status?: BookingStatus;
+          order?: PlacedOrder | null;
         };
+        const contact = { ...emptyContact, ...data.contact };
+        const draft = { ...current, ...data, contact, cart: data.cart ?? {} };
+        // Alat di pesanan yang sudah dibuat berstatus Book, jadi stoknya terbaca 0.
+        // Keranjang pesanan itu jangan dipotong mengikuti stok, cukup buang alat yang sudah tidak ada.
+        const placed = !!data.order && data.order.key === orderKey(draft);
         return {
-          ...current,
-          ...data,
+          ...draft,
           packageId: isPackageId(data.packageId) ? data.packageId : current.packageId,
-          cart: cleanCart(data.cart),
-          contact: { ...emptyContact, ...data.contact },
+          cart: placed ? knownGear(draft.cart) : cleanCart(data.cart),
         };
       },
     },
   ),
 );
+
+/** Sidik isi pesanan sewa alat: apa, kapan, berapa lama, dan siapa. */
+export const orderKey = ({ cart, date, days, contact }: BookingDraft) =>
+  JSON.stringify([Object.entries(cart).sort(), date, days, contact.name.trim(), contact.phone.trim()]);
+
+/** Pesanan di server yang masih cocok dengan isi pesanan sekarang. */
+export const selectPlacedOrder = (state: BookingState) =>
+  state.mode === "gear" && state.order && state.order.key === orderKey(state) ? state.order : null;
+
+/**
+ * Kode booking yang ditampilkan. Sewa alat memakai kode asli dari server.
+ * Paket wisata belum tersambung ke server, jadi masih memakai kode contoh.
+ */
+export const selectBookingCode = (state: BookingState) =>
+  state.mode === "gear" ? (selectPlacedOrder(state)?.id ?? "") : SAMPLE_BOOKING_CODE;

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import path from 'path';
 import { writeFile, mkdir } from 'fs/promises';
 import { google } from 'googleapis';
+import { getSpreadsheetId, googleCredentials } from '@/lib/google-sheets';
 
 // Batas ukuran file nota yang dikirim ke WA (16 MB) agar tidak membebani memori server.
 const MAX_FILE_BYTES = 16 * 1024 * 1024;
@@ -51,11 +52,10 @@ export async function POST(request: Request) {
 
     if (!phone && orderId) {
       try {
-        const SPREADSHEET_ID = '1fOiFNf62ujrr34y0uftMa-V69QvntSSh_lAtntUyTs4';
-        const CREDENTIALS_PATH = path.join(process.cwd(), 'mmtourandtravel-dashboard-22f942009b59.json');
+        const SPREADSHEET_ID = getSpreadsheetId();
 
         const auth = new google.auth.GoogleAuth({
-          keyFile: CREDENTIALS_PATH,
+          ...googleCredentials(),
           scopes: ['https://www.googleapis.com/auth/spreadsheets.readonly'],
         });
 

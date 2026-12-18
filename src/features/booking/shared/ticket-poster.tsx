@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { getGearImage } from "@/content/gear";
+import { gearArt } from "@/content/gear";
 import { getPackage } from "@/content/packages";
 import { useLang } from "@/hooks/use-lang";
 import { cn } from "@/lib/cn";
@@ -77,7 +77,7 @@ export function TicketPoster({ variant }: { variant: keyof typeof variants }) {
             {t(text.gear)}
           </span>
           <Image
-            src={getGearImage("backpack")}
+            src={gearArt.backpack.image}
             alt=""
             sizes="300px"
             className={cn("absolute h-auto max-w-none", style.gearImage)}

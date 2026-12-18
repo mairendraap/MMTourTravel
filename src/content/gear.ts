@@ -6,87 +6,55 @@ import sleepingBag from "@/assets/images/gear/sleeping-bag.webp";
 import stove from "@/assets/images/gear/stove.webp";
 import tent from "@/assets/images/gear/tent.webp";
 import trekkingPole from "@/assets/images/gear/trekking-pole.webp";
+import type { StaticImageData } from "next/image";
 import { loc } from "@/lib/localized";
-import type { GearBundle, GearId, GearItem } from "@/types";
+import { useCatalogStore } from "@/stores/catalog-store";
+import type { CatalogGear, GearBundle, GearId, GearItem, GearKind, Localized } from "@/types";
 
-/** TODO: harga dan stok masih contoh, tunggu data asli dari klien. */
-export const gearItems: GearItem[] = [
-  {
-    id: "tent",
-    name: loc("Tenda 4P", "4-person tent"),
-    category: loc("Untuk empat orang", "Sleeps four"),
-    pricePerDay: 45_000,
-    stock: 5,
-    image: tent,
-    alt: loc("Tenda kubah oranye", "Orange dome tent"),
-  },
-  {
-    id: "sleeping-bag",
-    name: loc("Sleeping Bag", "Sleeping bag"),
-    category: loc("Perlengkapan tidur", "Sleeping gear"),
-    pricePerDay: 10_000,
-    stock: 12,
-    image: sleepingBag,
-    alt: loc("Sleeping bag biru", "Blue sleeping bag"),
-  },
-  {
-    id: "backpack",
-    name: loc("Carrier 60L", "60L pack"),
-    category: loc("Tas gunung", "Backpack"),
-    pricePerDay: 35_000,
-    stock: 6,
-    image: backpack,
-    alt: loc("Tas gunung hijau", "Green hiking backpack"),
-  },
-  {
-    id: "jacket",
-    name: loc("Jaket Gunung", "Mountain jacket"),
-    category: loc("Pakaian", "Clothing"),
-    pricePerDay: 20_000,
-    stock: 9,
-    image: jacket,
-    alt: loc("Jaket gunung oranye", "Orange mountain jacket"),
-  },
-  {
-    id: "headlamp",
-    name: loc("Headlamp", "Headlamp"),
-    category: loc("Penerangan", "Lighting"),
-    pricePerDay: 10_000,
-    stock: 14,
-    image: headlamp,
-    alt: loc("Headlamp dengan tali oranye", "Headlamp with an orange strap"),
-  },
-  {
-    id: "trekking-pole",
-    name: loc("Trekking Pole", "Trekking poles"),
-    category: loc("Sepasang", "One pair"),
-    pricePerDay: 15_000,
-    stock: 8,
-    image: trekkingPole,
-    alt: loc("Sepasang trekking pole", "A pair of trekking poles"),
-  },
-  {
-    id: "gas-mask",
-    name: loc("Masker Gas", "Gas mask"),
-    category: loc("Keselamatan", "Safety"),
-    pricePerDay: 25_000,
-    stock: 20,
+/** Gambar tiap jenis alat. Alat dari katalog backend dicocokkan ke sini lewat namanya. */
+export const gearArt: Record<GearKind, { image: StaticImageData; alt: Localized }> = {
+  tent: { image: tent, alt: loc("Tenda kubah oranye", "Orange dome tent") },
+  "sleeping-bag": { image: sleepingBag, alt: loc("Sleeping bag biru", "Blue sleeping bag") },
+  backpack: { image: backpack, alt: loc("Tas gunung hijau", "Green hiking backpack") },
+  jacket: { image: jacket, alt: loc("Jaket gunung oranye", "Orange mountain jacket") },
+  headlamp: { image: headlamp, alt: loc("Headlamp dengan tali oranye", "Headlamp with an orange strap") },
+  "trekking-pole": { image: trekkingPole, alt: loc("Sepasang trekking pole", "A pair of trekking poles") },
+  "gas-mask": {
     image: gasMask,
-    alt: loc(
-      "Orang memakai masker gas setengah wajah",
-      "A person wearing a half-face gas mask",
-    ),
+    alt: loc("Orang memakai masker gas setengah wajah", "A person wearing a half-face gas mask"),
   },
-  {
-    id: "stove",
-    name: loc("Kompor + Nesting", "Stove + cookset"),
-    category: loc("Alat masak", "Cooking"),
-    pricePerDay: 20_000,
-    stock: 4,
-    image: stove,
-    alt: loc("Kompor gunung, ketel, dan cangkir", "Camping stove, kettle and cup"),
-  },
+  stove: { image: stove, alt: loc("Kompor gunung, ketel, dan cangkir", "Camping stove, kettle and cup") },
+};
+
+/** Urutan jenis alat di halaman. Yang pertama dicocokkan lebih dulu. */
+const kindPatterns: [GearKind, RegExp][] = [
+  ["gas-mask", /masker|respirator|gas ?mask/],
+  ["sleeping-bag", /sleeping ?bag|kantong tidur|\bsb\b/],
+  ["trekking-pole", /trekking|tongkat|\bpole/],
+  ["headlamp", /head ?lamp|senter|lampu kepala/],
+  ["stove", /kompor|nesting|stove|cook|alat masak/],
+  ["jacket", /jaket|jacket|windbreaker|parka/],
+  ["backpack", /carrier|ransel|back ?pack|daypack|\btas\b/],
+  ["tent", /tenda|\btent|dome/],
 ];
+
+export const gearKindFor = (name: string): GearKind | undefined =>
+  kindPatterns.find(([, pattern]) => pattern.test(name.toLowerCase()))?.[0];
+
+/** Data katalog dari server menjadi alat yang siap ditampilkan. Nama dan kategori sama di dua bahasa. */
+export const toGearItem = (gear: CatalogGear): GearItem => ({
+  id: gear.id,
+  name: loc(gear.name, gear.name),
+  category: loc(gear.category, gear.category),
+  pricePerDay: gear.pricePerDay,
+  stock: gear.stock,
+  kind: gearKindFor(gear.name),
+});
+
+/** Alat dari katalog backend. Isinya dipasang oleh CatalogProvider di layout landing. */
+export const getGearItems = () => useCatalogStore.getState().items;
+
+export const useGearItems = () => useCatalogStore((state) => state.items);
 
 export const gearBundles: GearBundle[] = [
   {
@@ -115,18 +83,27 @@ export const gearBundles: GearBundle[] = [
   },
 ];
 
-const allGear = [...gearItems, ...gearBundles];
+const findGear = (id: string): GearItem | GearBundle | undefined =>
+  gearBundles.find((bundle) => bundle.id === id) ?? getGearItems().find((item) => item.id === id);
 
-export const isGearId = (id: string): id is GearId =>
-  allGear.some((gear) => gear.id === id);
+export const isGearId = (id: string): id is GearId => findGear(id) !== undefined;
 
 export const getGear = (id: GearId) => {
-  const gear = allGear.find((entry) => entry.id === id);
+  const gear = findGear(id);
   if (!gear) throw new Error(`Alat tidak dikenal: ${id}`);
   return gear;
 };
 
-export const getGearImage = (id: GearId) => {
-  const gear = getGear(id);
-  return "cover" in gear ? gear.cover : gear.image;
+/** Gambar alat atau paket. Kosong untuk alat yang belum punya gambar. */
+export const getGearImage = (id: GearId): StaticImageData | undefined => {
+  const gear = findGear(id);
+  if (!gear) return undefined;
+  if ("cover" in gear) return gear.cover;
+  return gear.kind && gearArt[gear.kind].image;
+};
+
+/** Jenis alat, untuk mencocokkan dengan alat yang termasuk paket tour. */
+export const getGearKind = (id: GearId): GearKind | undefined => {
+  const gear = findGear(id);
+  return gear && "kind" in gear ? gear.kind : undefined;
 };

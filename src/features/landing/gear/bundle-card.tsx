@@ -1,7 +1,7 @@
 "use client";
 
 import Image, { type StaticImageData } from "next/image";
-import { getGearImage } from "@/content/gear";
+import { gearArt } from "@/content/gear";
 import { useLang } from "@/hooks/use-lang";
 import { cn } from "@/lib/cn";
 import { formatRupiah } from "@/lib/format";
@@ -22,21 +22,21 @@ const bundleLayout: Record<
   "ijen-kit": {
     card: "bg-forest text-white",
     pieces: [
-      { image: getGearImage("jacket"), className: "bottom-[7%] left-0 w-[56%] -rotate-7" },
-      { image: getGearImage("trekking-pole"), className: "-right-[2%] bottom-[2%] w-[46%] rotate-9" },
-      { image: getGearImage("gas-mask"), className: "bottom-0 left-[28%] w-[76%]" },
-      { image: getGearImage("headlamp"), className: "bottom-[3%] -left-[6%] w-[54%] -rotate-10" },
+      { image: gearArt.jacket.image, className: "bottom-[7%] left-0 w-[56%] -rotate-7" },
+      { image: gearArt["trekking-pole"].image, className: "-right-[2%] bottom-[2%] w-[46%] rotate-9" },
+      { image: gearArt["gas-mask"].image, className: "bottom-0 left-[28%] w-[76%]" },
+      { image: gearArt.headlamp.image, className: "bottom-[3%] -left-[6%] w-[54%] -rotate-10" },
     ],
   },
   "camping-kit": {
     card: "bg-leaf",
     pieces: [
-      { image: getGearImage("tent"), className: "bottom-[21%] left-[4%] w-[96%]" },
-      { image: getGearImage("sleeping-bag"), className: "bottom-[10%] -left-[4%] w-[42%]" },
-      { image: getGearImage("sleeping-bag"), className: "bottom-[5%] left-[10%] w-[42%] rotate-4" },
-      { image: getGearImage("sleeping-bag"), className: "bottom-[1%] left-[24%] w-[42%] rotate-8" },
-      { image: getGearImage("sleeping-bag"), className: "-bottom-[3%] left-[38%] w-[42%] rotate-12" },
-      { image: getGearImage("stove"), className: "-right-[2%] bottom-[1%] w-[30%]" },
+      { image: gearArt.tent.image, className: "bottom-[21%] left-[4%] w-[96%]" },
+      { image: gearArt["sleeping-bag"].image, className: "bottom-[10%] -left-[4%] w-[42%]" },
+      { image: gearArt["sleeping-bag"].image, className: "bottom-[5%] left-[10%] w-[42%] rotate-4" },
+      { image: gearArt["sleeping-bag"].image, className: "bottom-[1%] left-[24%] w-[42%] rotate-8" },
+      { image: gearArt["sleeping-bag"].image, className: "-bottom-[3%] left-[38%] w-[42%] rotate-12" },
+      { image: gearArt.stove.image, className: "-right-[2%] bottom-[1%] w-[30%]" },
     ],
   },
 };

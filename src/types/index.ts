@@ -7,7 +7,8 @@ export type Localized = Record<Lang, string>;
 
 export type PackageId = "ijen" | "baluran" | "pulau-merah" | "dua-hari";
 
-export type GearItemId =
+/** Jenis alat yang punya gambar dan bentuk kartu sendiri di landing. */
+export type GearKind =
   | "tent"
   | "sleeping-bag"
   | "backpack"
@@ -17,7 +18,20 @@ export type GearItemId =
   | "gas-mask"
   | "stove";
 
+/** ID alat dari katalog backend, dibuat dari nama barang (mis. "tenda-4p"). */
+export type GearItemId = string;
+
 export type GearBundleId = "ijen-kit" | "camping-kit";
+
+/** Satu alat seperti yang dikirim server dari tab Catalog di Google Sheets. */
+export interface CatalogGear {
+  id: GearItemId;
+  name: string;
+  category: string;
+  pricePerDay: number;
+  /** Jumlah unit berstatus Tersedia */
+  stock: number;
+}
 
 export type GearId = GearItemId | GearBundleId;
 
@@ -37,8 +51,8 @@ export interface TourPackage {
   pricePerPerson: number;
   itinerary: { time: string; activity: Localized }[];
   included: Localized;
-  /** Alat yang sudah termasuk harga paket. */
-  includedGear: GearItemId[];
+  /** Jenis alat yang sudah termasuk harga paket. */
+  includedGear: GearKind[];
   images: {
     /** Potongan gambar tanpa latar. Urutan pertama paling belakang. */
     poster: StaticImageData[];
@@ -63,8 +77,8 @@ interface GearBase {
 export interface GearItem extends GearBase {
   id: GearItemId;
   category: Localized;
-  image: StaticImageData;
-  alt: Localized;
+  /** Kosong kalau nama barang tidak cocok dengan gambar mana pun. */
+  kind?: GearKind;
 }
 
 export interface GearBundle extends GearBase {
@@ -75,11 +89,21 @@ export interface GearBundle extends GearBase {
   cover: StaticImageData;
 }
 
-export type Cart = Partial<Record<GearId, number>>;
+/** Jumlah tiap alat di keranjang. Alat yang tidak dipilih tidak punya entri. */
+export type Cart = Record<GearId, number>;
 
 export type BookingMode = "tour" | "gear";
 
 export type BookingStatus = "draft" | "waiting" | "paid";
+
+/** Pesanan sewa alat yang sudah tercatat di sheet Orders. */
+export interface PlacedOrder {
+  /** Kode booking dari server, format RNT-... seperti di dashboard */
+  id: string;
+  total: number;
+  /** Sidik isi pesanan saat dibuat. Kalau isi pesanan berubah, pesanan ini tidak dipakai lagi. */
+  key: string;
+}
 
 export interface Contact {
   name: string;

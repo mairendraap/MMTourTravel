@@ -1,16 +1,17 @@
 import { NextResponse } from 'next/server';
 import { google } from 'googleapis';
-import path from 'path';
+import { getSpreadsheetId, googleCredentials } from '@/lib/google-sheets';
+import { revalidateTag } from 'next/cache';
+import { CATALOG_TAG } from '@/lib/catalog/sheet-catalog';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
   try {
-    const SPREADSHEET_ID = '1fOiFNf62ujrr34y0uftMa-V69QvntSSh_lAtntUyTs4';
-    const CREDENTIALS_PATH = path.join(process.cwd(), 'mmtourandtravel-dashboard-22f942009b59.json');
+    const SPREADSHEET_ID = getSpreadsheetId();
 
     const auth = new google.auth.GoogleAuth({
-      keyFile: CREDENTIALS_PATH,
+      ...googleCredentials(),
       scopes: ['https://www.googleapis.com/auth/spreadsheets.readonly'],
     });
 
@@ -151,11 +152,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: 'Nama dan Harga wajib diisi' }, { status: 400 });
     }
 
-    const SPREADSHEET_ID = '1fOiFNf62ujrr34y0uftMa-V69QvntSSh_lAtntUyTs4';
-    const CREDENTIALS_PATH = path.join(process.cwd(), 'mmtourandtravel-dashboard-22f942009b59.json');
+    const SPREADSHEET_ID = getSpreadsheetId();
 
     const auth = new google.auth.GoogleAuth({
-      keyFile: CREDENTIALS_PATH,
+      ...googleCredentials(),
       scopes: ['https://www.googleapis.com/auth/spreadsheets'],
     });
 
@@ -174,6 +174,9 @@ export async function POST(request: Request) {
       }
     });
 
+    // Stok atau isi katalog berubah: landing membaca ulang katalog di kunjungan berikutnya.
+    revalidateTag(CATALOG_TAG, { expire: 0 });
+
     return NextResponse.json({ success: true, item: { id, category, name, pricePerDay, stock } });
   } catch (error: any) {
     console.error('Error adding to catalog:', error);
@@ -190,11 +193,10 @@ export async function PUT(request: Request) {
       return NextResponse.json({ success: false, error: 'ID, Nama, dan Harga wajib diisi' }, { status: 400 });
     }
 
-    const SPREADSHEET_ID = '1fOiFNf62ujrr34y0uftMa-V69QvntSSh_lAtntUyTs4';
-    const CREDENTIALS_PATH = path.join(process.cwd(), 'mmtourandtravel-dashboard-22f942009b59.json');
+    const SPREADSHEET_ID = getSpreadsheetId();
 
     const auth = new google.auth.GoogleAuth({
-      keyFile: CREDENTIALS_PATH,
+      ...googleCredentials(),
       scopes: ['https://www.googleapis.com/auth/spreadsheets'],
     });
 
@@ -228,6 +230,9 @@ export async function PUT(request: Request) {
         ]
       }
     });
+
+    // Stok atau isi katalog berubah: landing membaca ulang katalog di kunjungan berikutnya.
+    revalidateTag(CATALOG_TAG, { expire: 0 });
 
     return NextResponse.json({ success: true, item: { id, category, name, pricePerDay, stock } });
   } catch (error: any) {

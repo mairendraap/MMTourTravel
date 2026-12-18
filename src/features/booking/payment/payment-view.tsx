@@ -14,6 +14,7 @@ import { CardMethod } from "./methods/card-method";
 import { EwalletMethod } from "./methods/ewallet-method";
 import { QrisMethod } from "./methods/qris-method";
 import { VirtualAccountMethod } from "./methods/virtual-account-method";
+import { GearPayment } from "./gear-payment";
 import { PaymentMethodList } from "./payment-method-list";
 
 const text = {
@@ -33,7 +34,13 @@ const methods = [
   { id: "card", label: loc("Kartu", "Card"), Method: CardMethod },
 ];
 
+/** Sewa alat sudah tersambung ke server. Paket wisata masih memakai alur contoh. */
 export function PaymentView() {
+  const mode = useBookingStore((state) => state.mode);
+  return mode === "gear" ? <GearPayment /> : <TourPayment />;
+}
+
+function TourPayment() {
   const { t } = useLang();
   const { summary } = useBooking();
   const setStatus = useBookingStore((state) => state.setStatus);

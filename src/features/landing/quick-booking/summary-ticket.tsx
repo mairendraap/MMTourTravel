@@ -4,7 +4,6 @@ import Image from "next/image";
 import type { CSSProperties } from "react";
 import gearPhoto from "@/assets/images/sections/gear-photo.jpg";
 import { packages } from "@/content/packages";
-import { SAMPLE_BOOKING_CODE } from "@/content/site";
 import { useBooking } from "@/hooks/use-booking";
 import { useLang } from "@/hooks/use-lang";
 import { cn } from "@/lib/cn";
@@ -31,11 +30,11 @@ const photos = [
 
 export function SummaryTicket() {
   const { lang, t } = useLang();
-  const { booking, summary } = useBooking();
+  const { booking, summary, code } = useBooking();
   const { isGear, tour } = summary;
 
   const facts = [
-    { label: text.code, value: SAMPLE_BOOKING_CODE },
+    code && { label: text.code, value: code },
     { label: text.date, value: booking.date ? formatDate(booking.date, lang) : "" },
     { label: isGear ? text.duration : text.people, value: summary.amountLabel },
     !isGear && { label: text.perPerson, value: formatRupiah(tour.pricePerPerson) },
