@@ -9,8 +9,6 @@ export const dynamic = 'force-dynamic';
 import path from 'path';
 import { Readable } from 'stream';
 
-const SPREADSHEET_ID = getSpreadsheetId();
-
 const auth = new google.auth.GoogleAuth({
   ...googleCredentials(),
   scopes: ['https://www.googleapis.com/auth/spreadsheets']
@@ -66,7 +64,7 @@ export async function POST(request: Request) {
     }
 
     // 1. Update Orders sheet — find ALL rows with this orderId (handles legacy duplicates)
-    const ordersRes = await sheets.spreadsheets.values.get({ spreadsheetId: SPREADSHEET_ID, range: 'Orders!A:W' });
+    const ordersRes = await sheets.spreadsheets.values.get({ spreadsheetId: getSpreadsheetId(), range: 'Orders!A:W' });
     const ordersRows = ordersRes.data.values || [];
     const matchingIndices: number[] = [];
     for (let i = 0; i < ordersRows.length; i++) {
@@ -97,7 +95,7 @@ export async function POST(request: Request) {
     }));
 
     await sheets.spreadsheets.values.batchUpdate({
-      spreadsheetId: SPREADSHEET_ID,
+      spreadsheetId: getSpreadsheetId(),
       requestBody: {
         valueInputOption: 'USER_ENTERED',
         data: batchData
@@ -105,7 +103,7 @@ export async function POST(request: Request) {
     });
 
     // 2. Update Schedule sheet
-    const scheduleRes = await sheets.spreadsheets.values.get({ spreadsheetId: SPREADSHEET_ID, range: 'Schedule!A:F' });
+    const scheduleRes = await sheets.spreadsheets.values.get({ spreadsheetId: getSpreadsheetId(), range: 'Schedule!A:F' });
     const scheduleRows = scheduleRes.data.values || [];
     
     const updates = [];
@@ -120,7 +118,7 @@ export async function POST(request: Request) {
 
     if (updates.length > 0) {
       await sheets.spreadsheets.values.batchUpdate({
-        spreadsheetId: SPREADSHEET_ID,
+        spreadsheetId: getSpreadsheetId(),
         requestBody: {
           valueInputOption: 'USER_ENTERED',
           data: updates
@@ -136,7 +134,7 @@ export async function POST(request: Request) {
          values: [[dpNominal]]
        }));
        await sheets.spreadsheets.values.batchUpdate({
-          spreadsheetId: SPREADSHEET_ID,
+          spreadsheetId: getSpreadsheetId(),
           requestBody: {
             valueInputOption: 'USER_ENTERED',
             data: dpBatchData
@@ -151,7 +149,7 @@ export async function POST(request: Request) {
       const timeStr = now.toTimeString().split(' ')[0];
 
       await sheets.spreadsheets.values.append({
-        spreadsheetId: SPREADSHEET_ID,
+        spreadsheetId: getSpreadsheetId(),
         range: 'Cashflow!A:A',
         valueInputOption: 'USER_ENTERED',
         insertDataOption: 'INSERT_ROWS',

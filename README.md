@@ -47,6 +47,19 @@ Tanpa `.env.local` landing tetap jalan, tapi login admin dan `/api/*` akan gagal
 
 Di server, aplikasi dijalankan lewat `docker-compose.yml`, dan Caddy meneruskan mmbeaujourney.com ke sana.
 
+### Deploy ke server
+
+Di folder proyek di server, setelah `.env.local` berisi `SPREADSHEET_ID`, `GOOGLE_CLIENT_EMAIL`, dan `GOOGLE_PRIVATE_KEY`:
+
+```bash
+cp -r Invoices ../cadangan-invoices   # kalau foldernya ada
+git fetch origin && git switch production && git pull
+docker compose up -d --build
+docker compose logs --tail 50 mmtourandtravel-dashboard
+```
+
+Image dibuat tanpa `.env.local`, jadi daftar alat di landing baru muncul sekitar satu menit setelah container menyala.
+
 Foto KTP, wajah, bukti transfer, dan tanda tangan disimpan di folder `uploads/` (volume `uploads_data` di Docker), tidak ikut masuk git, dan hanya bisa dibuka admin yang login lewat `/uploads/...`. Server tanpa Docker yang masih punya foto di `public/uploads` perlu memindahkan isinya ke `uploads/` satu kali, sebelum menarik versi ini: file yang dulu dilacak git terhapus dari `public/uploads` saat `git pull`.
 
 ## Halaman

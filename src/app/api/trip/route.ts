@@ -5,8 +5,6 @@ import { getSpreadsheetId, googleCredentials } from '@/lib/google-sheets';
 
 export const dynamic = 'force-dynamic';
 
-const SPREADSHEET_ID = getSpreadsheetId();
-
 async function getAuth() {
   return new google.auth.GoogleAuth({
     ...googleCredentials(),
@@ -24,7 +22,7 @@ export async function GET() {
     const sheets = google.sheets({ version: 'v4', auth });
     
     const res = await sheets.spreadsheets.values.get({
-      spreadsheetId: SPREADSHEET_ID,
+      spreadsheetId: getSpreadsheetId(),
       range: 'Trips!A:G',
     });
 
@@ -68,7 +66,7 @@ export async function POST(req: Request) {
     const tripId = `TRIP-${Date.now()}`;
     
     await sheets.spreadsheets.values.append({
-      spreadsheetId: SPREADSHEET_ID,
+      spreadsheetId: getSpreadsheetId(),
       range: 'Trips!A:G',
       valueInputOption: 'USER_ENTERED',
       requestBody: {
@@ -101,7 +99,7 @@ export async function PUT(req: Request) {
     
     // We only update columns B to G (Agen to Status) to keep ID intact
     await sheets.spreadsheets.values.update({
-      spreadsheetId: SPREADSHEET_ID,
+      spreadsheetId: getSpreadsheetId(),
       range: `Trips!B${rowIndex}:G${rowIndex}`,
       valueInputOption: 'USER_ENTERED',
       requestBody: {
@@ -137,7 +135,7 @@ export async function DELETE(req: Request) {
     // Actually, setting status to 'Deleted' might be better, or clearing the row.
     // Let's clear the row content.
     await sheets.spreadsheets.values.clear({
-      spreadsheetId: SPREADSHEET_ID,
+      spreadsheetId: getSpreadsheetId(),
       range: `Trips!A${rowIndex}:G${rowIndex}`,
     });
 
