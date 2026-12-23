@@ -1,10 +1,14 @@
 import { NextResponse } from 'next/server';
+import { denyUnlessAdmin } from '@/lib/admin-auth';
 import { google } from 'googleapis';
 import { getSpreadsheetId, googleCredentials } from '@/lib/google-sheets';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
+
   try {
     const SPREADSHEET_ID = getSpreadsheetId();
 
@@ -50,6 +54,9 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
+
   try {
     const body = await req.json();
     const { orderId, customerName, type, paymentMethod, amount, proofUrl } = body;

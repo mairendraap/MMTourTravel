@@ -1,7 +1,7 @@
 "use client";
 
 import { QuantityStepper } from "@/components/ui/quantity-stepper";
-import { getGear } from "@/content/gear";
+import { getGear } from "@/lib/gear";
 import { ModeSwitch } from "@/features/booking/shared/mode-switch";
 import { useLang } from "@/hooks/use-lang";
 import { formatRupiah } from "@/lib/format";

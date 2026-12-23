@@ -12,11 +12,11 @@ const text = { label: loc("Ringkasan pesanan", "Booking summary") };
 /** Tiket ringkasan yang totalnya berubah langsung. */
 export function BookingSummary() {
   const { t } = useLang();
-  const { summary } = useBooking();
+  const { booking, summary } = useBooking();
 
   return (
     <aside aria-label={t(text.label)} className="overflow-hidden rounded-2xl bg-white md:sticky md:top-26">
-      <TicketPoster variant="summary" />
+      <TicketPoster variant="summary" mode={booking.mode} packageId={booking.packageId} />
       <div
         aria-hidden="true"
         className="perforation -mt-px"

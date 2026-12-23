@@ -45,6 +45,11 @@
   --animate-pop: pop 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) both;
   --animate-ticket-slide: ticket-slide 1s cubic-bezier(0.15, 0.9, 0.2, 1) 0.15s both;
 
+  --animate-slide-timer: slide-timer 6s linear forwards;
+
+  @keyframes slide-timer {
+    from { transform: scaleX(0); }
+  }
   @keyframes word-rise {
     from { transform: translateY(90%); }
   }
@@ -74,6 +79,15 @@
     scroll-behavior: smooth;
     /* Supaya judul section tidak tertutup navbar melayang */
     scroll-padding-top: 20px;
+  }
+
+  /* Mode admin: bilah gelap di atas, navbar dan isi halaman turun setinggi bilahnya. */
+  html[data-admin] {
+    --admin-bar: 52px;
+    scroll-padding-top: calc(var(--admin-bar) + 20px);
+    body {
+      padding-top: var(--admin-bar);
+    }
   }
 
   body {
@@ -142,12 +156,12 @@
   --bar: 54px;
   --stub: 124px;
   position: fixed;
-  inset: 12px 12px auto;
+  inset: calc(12px + var(--admin-bar, 0px)) 12px auto;
   z-index: 30;
   view-transition-name: floating-nav;
   @variant md {
     --bar: 64px;
-    inset: 16px var(--gutter) auto;
+    inset: calc(16px + var(--admin-bar, 0px)) var(--gutter) auto;
   }
 }
 

@@ -2,6 +2,7 @@
 
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { ButtonLink } from "@/components/ui/button";
+import { CopyCode } from "@/components/ui/copy-code";
 import { SmoothSwap } from "@/components/ui/smooth-swap";
 import { BookingNav } from "@/features/booking/shared/booking-nav";
 import { useBooking } from "@/hooks/use-booking";
@@ -16,6 +17,7 @@ import {
   type PaymentInfo,
   type PaymentMethodId,
 } from "@/lib/payment";
+import { saveLastCode } from "@/lib/saved-lookup";
 import { whatsappLink } from "@/lib/whatsapp";
 import { orderKey, selectPlacedOrder, useBookingStore } from "@/stores/booking-store";
 import { PaymentBox, PaymentDetail } from "./methods/payment-box";
@@ -23,7 +25,11 @@ import { checkStatus } from "./methods/text";
 import { PaymentMethodList } from "./payment-method-list";
 
 const text = {
-  code: loc("Kode", "Code"),
+  code: loc("Kode booking Anda", "Your booking code"),
+  keep: loc(
+    "Simpan kode ini. Kalau halaman tertutup, buka lagi lewat menu Cek pesanan untuk membayar dan melihat tiket.",
+    "Keep this code. If you close this page, use it under My booking to pay and see your ticket.",
+  ),
   secure: loc("QRIS diproses aman lewat Midtrans.", "QRIS is processed securely by Midtrans."),
   placeTitle: loc("Kunci pesanan Anda", "Lock in your booking"),
   placeDescription: loc(
@@ -157,6 +163,7 @@ export function GearPayment() {
       const placed = await createGearOrder(booking);
       // Menyimpan pesanan memicu efek di atas untuk menyiapkan QR atau rekening.
       setOrder({ ...placed, key: orderKey(booking) });
+      saveLastCode(placed.id);
     } catch (cause) {
       showError(cause);
       setBusy(false);
@@ -282,13 +289,21 @@ export function GearPayment() {
           </h1>
           <p className="mt-4.5 max-w-[32em] text-lg/[1.6] text-[#d3e4ea]">
             {summary.title}. {summary.when}.
-            {order && (
-              <span className="whitespace-nowrap">
-                {" "}
-                {t(text.code)} {order.id}.
-              </span>
-            )}
           </p>
+          {order && (
+            <div className="mt-6 max-w-130 animate-swap-in rounded-2xl bg-white px-5 py-4.5 text-ink">
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+                <div>
+                  <span className="text-sm text-slate">{t(text.code)}</span>
+                  <strong className="block font-display text-[clamp(22px,2.4vw,30px)]/[1.1] font-extrabold tracking-[-.035em] text-ocean">
+                    {order.id}
+                  </strong>
+                </div>
+                <CopyCode code={order.id} />
+              </div>
+              <p className="mt-3 text-[15px]/[1.5] text-slate">{t(text.keep)}</p>
+            </div>
+          )}
           <PaymentMethodList
             options={methods.map(({ id, label }) => ({ id, label: t(label) }))}
             value={method}

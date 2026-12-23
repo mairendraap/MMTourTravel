@@ -1,6 +1,7 @@
 "use client";
 
 import type { CSSProperties } from "react";
+import { EditButton } from "@/features/admin/edit-button";
 import { ButtonLink } from "@/components/ui/button";
 import { PosterArt, posterFocus, posterWordClass } from "@/features/booking/shared/poster-art";
 import { useLang } from "@/hooks/use-lang";
@@ -8,6 +9,7 @@ import { cn } from "@/lib/cn";
 import { formatRupiah } from "@/lib/format";
 import { loc } from "@/lib/localized";
 import { useBookingStore } from "@/stores/booking-store";
+import { useEditing } from "@/stores/admin-store";
 import type { TourPackage } from "@/types";
 
 const text = {
@@ -87,6 +89,7 @@ export function PackagePoster({ tour, open, onOpen }: Props) {
 function PackageDetails({ tour, open }: { tour: TourPackage; open: boolean }) {
   const { t } = useLang();
   const { setMode, setPackage, setOpenSlot } = useBookingStore();
+  const editing = useEditing();
 
   const startBooking = () => {
     setMode("tour");
@@ -109,8 +112,8 @@ function PackageDetails({ tour, open }: { tour: TourPackage; open: boolean }) {
       </p>
 
       <ol className="mt-5 mb-auto flex flex-none flex-col justify-between bg-[repeating-linear-gradient(var(--color-ocean)_0_2px,transparent_2px_9px)] bg-size-[10px_100%] bg-no-repeat py-0.5 pl-6.5 lg:max-h-100 lg:flex-1">
-        {tour.itinerary.map((stop) => (
-          <li key={stop.time} className="grid grid-cols-[56px_minmax(0,1fr)] items-baseline gap-2.5 py-2 text-[15px]/[1.35]">
+        {tour.itinerary.map((stop, index) => (
+          <li key={index} className="grid grid-cols-[56px_minmax(0,1fr)] items-baseline gap-2.5 py-2 text-[15px]/[1.35]">
             <span className="font-display text-lg leading-snug font-extrabold tracking-[-.03em] text-ocean">
               {stop.time}
             </span>
@@ -129,9 +132,15 @@ function PackageDetails({ tour, open }: { tour: TourPackage; open: boolean }) {
           </strong>
           {t(text.perPerson)}
         </div>
-        <ButtonLink href="/pesan" onClick={startBooking} className="flex-[1_0_150px] px-3 whitespace-nowrap">
-          {t(text.book)}
-        </ButtonLink>
+        {editing ? (
+          <EditButton target={{ section: "package", id: tour.id }} className="min-h-13 flex-[1_0_150px] whitespace-nowrap">
+            Edit paket ini
+          </EditButton>
+        ) : (
+          <ButtonLink href="/pesan" onClick={startBooking} className="flex-[1_0_150px] px-3 whitespace-nowrap">
+            {t(text.book)}
+          </ButtonLink>
+        )}
       </div>
     </div>
   );

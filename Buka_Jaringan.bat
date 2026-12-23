@@ -16,7 +16,7 @@ echo ====================================================
 echo Membuka Gerbang Jaringan Windows Firewall...
 echo ====================================================
 netsh advfirewall firewall delete rule name="MM Tour and Travel Server" >nul 2>&1
-netsh advfirewall firewall add rule name="MM Tour and Travel Server" dir=in action=allow protocol=TCP localport=80,443,3000,3001
+netsh advfirewall firewall add rule name="MM Tour and Travel Server" dir=in action=allow protocol=TCP localport=80,443,3000
 echo.
 echo SELESAI! Gerbang jaringan sudah dibuka.
 echo.

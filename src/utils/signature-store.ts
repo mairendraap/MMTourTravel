@@ -14,11 +14,16 @@ const globalForSignatures = globalThis as unknown as {
 
 export const signatureSessions = globalForSignatures.signatureSessions || new Map<string, SignatureSession>();
 
-if (process.env.NODE_ENV !== 'production') {
-  globalForSignatures.signatureSessions = signatureSessions;
-}
+// Juga di production, supaya kedua route tanda tangan pasti memakai Map yang sama.
+globalForSignatures.signatureSessions = signatureSessions;
 
-// Optional cleanup for old sessions (e.g., > 1 hour)
+/** Bagian acak membuat link tanda tangan tidak bisa ditebak dari nomor pesanan. */
+export const newSignatureSessionId = (orderId: string) => {
+  const random = Array.from(crypto.getRandomValues(new Uint8Array(12)), (byte) => byte.toString(16).padStart(2, '0')).join('');
+  return `${orderId || 'TEMP'}_${random}`;
+};
+
+/** Link tanda tangan berlaku satu jam. */
 export const cleanupSessions = () => {
   const now = Date.now();
   for (const [key, session] of signatureSessions.entries()) {

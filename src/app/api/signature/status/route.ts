@@ -1,7 +1,11 @@
 import { NextResponse } from 'next/server';
+import { denyUnlessAdmin } from '@/lib/admin-auth';
 import { signatureSessions, cleanupSessions } from '@/utils/signature-store';
 
 export async function GET(request: Request) {
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
+
   const { searchParams } = new URL(request.url);
   const sessionId = searchParams.get('sessionId');
 

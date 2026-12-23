@@ -1,8 +1,12 @@
 import { NextResponse } from 'next/server';
+import { denyUnlessAdmin } from '@/lib/admin-auth';
 
 const midtransClient = require('midtrans-client');
 
 export async function GET(request: Request) {
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
+
   const { searchParams } = new URL(request.url);
   const orderId = searchParams.get('orderId');
 

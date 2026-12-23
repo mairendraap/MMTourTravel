@@ -1,33 +1,25 @@
 import { NextResponse } from 'next/server';
+import { denyUnlessAdmin } from '@/lib/admin-auth';
 import { google } from 'googleapis';
 import { getSpreadsheetId, googleCredentials } from '@/lib/google-sheets';
+import { saveUpload } from '@/lib/uploads';
 import { revalidateTag } from 'next/cache';
 import { CATALOG_TAG } from '@/lib/catalog/sheet-catalog';
 import path from 'path';
 
 export async function POST(request: Request) {
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
+
   try {
     let { orderId, transType, paymentMethod, nominalPaid, customerName, photoProofUrl, isUnpaidReturn, updatedPaymentStatus, signatureUrl } = await request.json();
     if (!orderId) {
       return NextResponse.json({ success: false, error: 'Order ID is required' }, { status: 400 });
     }
 
-    const saveImageLocally = async (base64Image: string, fileName: string) => {
+    const saveImageLocally = (base64Image: string, fileName: string) => {
       try {
-        const base64Data = base64Image.replace(/^data:image\/\w+;base64,/, '');
-        const buffer = Buffer.from(base64Data, 'base64');
-        const fs = require('fs');
-        const path = require('path');
-        
-        const uploadsDir = path.join(process.cwd(), 'public', 'uploads');
-        if (!fs.existsSync(uploadsDir)) {
-          fs.mkdirSync(uploadsDir, { recursive: true });
-        }
-        
-        const filePath = path.join(uploadsDir, fileName);
-        fs.writeFileSync(filePath, buffer);
-        
-        return `/uploads/${fileName}`;
+        return saveUpload(fileName, base64Image);
       } catch (e) {
         console.error('Save local error:', e);
         return 'Gagal Upload';
@@ -35,7 +27,7 @@ export async function POST(request: Request) {
     };
 
     if (photoProofUrl && photoProofUrl.startsWith('data:image')) {
-      photoProofUrl = await saveImageLocally(photoProofUrl, `TRANSFER_COMPLETE_${orderId}.jpg`) || 'Gagal Upload';
+      photoProofUrl = saveImageLocally(photoProofUrl, `TRANSFER_COMPLETE_${orderId}.jpg`) || 'Gagal Upload';
     }
 
     const SPREADSHEET_ID = getSpreadsheetId();

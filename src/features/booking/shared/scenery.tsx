@@ -58,11 +58,17 @@ const pieces: Record<PackageId | "gear", Piece[]> = {
   ],
 };
 
+interface Props {
+  className?: string;
+  /** Tanpa ini, mengikuti pesanan yang sedang dibuat */
+  place?: PackageId | "gear";
+}
+
 /** Pemandangan di dasar halaman. Berganti sesuai tujuan. */
-export function Scenery({ className }: { className?: string }) {
+export function Scenery({ className, place }: Props) {
   const mode = useBookingStore((state) => state.mode);
   const packageId = useBookingStore((state) => state.packageId);
-  const scene = mode === "gear" ? "gear" : packageId;
+  const scene = place ?? (mode === "gear" ? "gear" : packageId);
 
   return (
     <div aria-hidden="true" className={cn("pointer-events-none absolute inset-0", className)}>

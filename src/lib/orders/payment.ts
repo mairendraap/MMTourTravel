@@ -1,5 +1,4 @@
-import { google } from 'googleapis';
-import { getSpreadsheetId, googleCredentials } from '@/lib/google-sheets';
+import { getSpreadsheetId, sheetsApi } from '@/lib/google-sheets';
 
 // midtrans-client tidak punya tipe TypeScript.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -16,16 +15,14 @@ export interface StoredOrder {
   paymentStatus: string;
   /** Kolom I: Book, Sedang Disewa, Selesai, ... */
   status: string;
+  startDate: string;
+  endDate: string;
+  /** Kolom J, ringkasan alat: "Tenda 4P (1x), Headlamp (1x)" */
+  items: string;
 }
 
-const sheetsClient = () =>
-  google.sheets({
-    version: 'v4',
-    auth: new google.auth.GoogleAuth({
-      ...googleCredentials(),
-      scopes: ['https://www.googleapis.com/auth/spreadsheets'],
-    }),
-  });
+/** Yang dibutuhkan untuk membuat QR: kode, nominal, dan kontak pembeli. */
+export type Chargeable = Pick<StoredOrder, 'orderId' | 'total' | 'customerName' | 'customerPhone'>;
 
 const isFilled = (value: string | undefined) => !!value?.trim() && !value.trim().startsWith('isi_');
 
@@ -53,7 +50,7 @@ export const bankAccount = () => {
 };
 
 export async function readOrder(orderId: string): Promise<StoredOrder | null> {
-  const res = await sheetsClient().spreadsheets.values.get({
+  const res = await sheetsApi().spreadsheets.values.get({
     spreadsheetId: getSpreadsheetId(),
     range: 'Orders!A:M',
   });
@@ -66,6 +63,9 @@ export async function readOrder(orderId: string): Promise<StoredOrder | null> {
     customerPhone: row[4] || '',
     status: row[8] || '',
     paymentStatus: row[12] || '',
+    startDate: row[1] || '',
+    endDate: row[2] || '',
+    items: row[9] || '',
   };
 }
 
@@ -74,7 +74,7 @@ export async function readOrder(orderId: string): Promise<StoredOrder | null> {
  * Aman dipanggil berkali-kali (webhook dan cek status bisa datang bersamaan): order yang sudah lunas dilewati.
  */
 export async function markOrderPaid(orderId: string, nominalPaid: number, method = 'QRIS Midtrans') {
-  const sheets = sheetsClient();
+  const sheets = sheetsApi();
   const spreadsheetId = getSpreadsheetId();
 
   const ordersRes = await sheets.spreadsheets.values.get({ spreadsheetId, range: 'Orders!A:M' });
@@ -93,6 +93,7 @@ export async function markOrderPaid(orderId: string, nominalPaid: number, method
     requestBody: { values: [['Lunas']] },
   });
 
+  const qris = method === 'QRIS Midtrans';
   const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Jakarta' }));
   const dateStr = now.toISOString().split('T')[0];
   const timeStr = now.toTimeString().split(' ')[0];
@@ -103,14 +104,25 @@ export async function markOrderPaid(orderId: string, nominalPaid: number, method
     valueInputOption: 'USER_ENTERED',
     insertDataOption: 'INSERT_ROWS',
     requestBody: {
-      values: [[dateStr, timeStr, orderId, customerName || 'Customer', 'Pelunasan / QRIS', method, nominalPaid, 'Midtrans Auto-Verified']],
+      values: [
+        [
+          dateStr,
+          timeStr,
+          orderId,
+          customerName || 'Customer',
+          qris ? 'Pelunasan / QRIS' : 'Pelunasan',
+          method,
+          nominalPaid,
+          qris ? 'Midtrans Auto-Verified' : 'Dikonfirmasi admin',
+        ],
+      ],
     },
   });
   return true;
 }
 
 /** Membuat QR pembayaran untuk satu order. Nominal diambil dari sheet, bukan dari browser. */
-export async function chargeQris(order: StoredOrder) {
+export async function chargeQris(order: Chargeable) {
   // Order ID Midtrans harus unik per percobaan; ID asli disimpan di custom_field1 untuk webhook.
   const midtransOrderId = `${order.orderId}-${Date.now()}`;
   const response = await coreApi().charge({
@@ -127,8 +139,15 @@ export async function chargeQris(order: StoredOrder) {
   return { qrCodeUrl: qr.url as string, midtransOrderId };
 }
 
-/** Membaca status transaksi di Midtrans dan mencatatnya kalau sudah lunas. */
-export async function syncQrisPayment(order: StoredOrder, midtransOrderId: string): Promise<PaymentState> {
+/**
+ * Membaca status transaksi di Midtrans dan mencatatnya kalau sudah lunas.
+ * `markPaid` menentukan ke mana dicatat: Orders untuk sewa alat (bawaan), Bookings untuk paket wisata.
+ */
+export async function syncQrisPayment(
+  order: Chargeable,
+  midtransOrderId: string,
+  markPaid: (orderId: string, nominal: number) => Promise<unknown> = markOrderPaid,
+): Promise<PaymentState> {
   let result;
   try {
     result = await coreApi().transaction.status(midtransOrderId);
@@ -143,7 +162,7 @@ export async function syncQrisPayment(order: StoredOrder, midtransOrderId: strin
     result.fraud_status !== 'challenge' &&
     result.fraud_status !== 'deny';
   if (paid) {
-    await markOrderPaid(order.orderId, Number(result.gross_amount) || order.total);
+    await markPaid(order.orderId, Number(result.gross_amount) || order.total);
     return 'paid';
   }
   if (['expire', 'cancel', 'deny', 'failure'].includes(result.transaction_status)) return 'failed';

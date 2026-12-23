@@ -1,5 +1,4 @@
 const express = require('express');
-const cors = require('cors');
 const multer = require('multer');
 const { Client, LocalAuth, MessageMedia } = require('whatsapp-web.js');
 const qrcode = require('qrcode');
@@ -16,7 +15,6 @@ process.on('uncaughtException', (err) => {
     console.error('WA-BOT Uncaught Exception:', err?.message || err);
 });
 
-app.use(cors());
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
 
@@ -312,7 +310,7 @@ app.post('/logout', async (req, res) => {
 });
 
 // Storage Cleanup Cron Job (Runs every 24 hours)
-const uploadsDir = path.join(__dirname, 'public', 'uploads');
+const uploadsDir = path.join(__dirname, 'uploads');
 const cleanOldUploads = () => {
     if (!fs.existsSync(uploadsDir)) return;
     try {
@@ -325,7 +323,8 @@ const cleanOldUploads = () => {
             const filePath = path.join(uploadsDir, file);
             try {
                 const stat = fs.statSync(filePath);
-                if (now - stat.mtimeMs > MAX_AGE_MS) {
+                // Folder uploads/site berisi foto alat dan wisata, jangan ikut dihapus.
+                if (stat.isFile() && now - stat.mtimeMs > MAX_AGE_MS) {
                     fs.unlinkSync(filePath);
                     deletedCount++;
                 }
@@ -345,6 +344,8 @@ const cleanOldUploads = () => {
 setTimeout(cleanOldUploads, 5000); // Wait 5s after boot
 setInterval(cleanOldUploads, 24 * 60 * 60 * 1000);
 
-app.listen(port, () => {
+// Hanya bisa dipanggil dari server ini (lewat /api/wa dan /api/whatsapp yang butuh login).
+// Kalau terbuka ke jaringan, siapa pun bisa mengirim WhatsApp atas nama usaha ini.
+app.listen(port, '127.0.0.1', () => {
     console.log(`WA-BOT Server berjalan di http://localhost:${port}`);
 });

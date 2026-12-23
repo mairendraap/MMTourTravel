@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type MouseEvent } from "react";
+import { useRef, useState } from "react";
 import { focusFirstError } from "@/features/booking/shared/contact-fields";
 import { useSubmitBooking } from "@/features/booking/shared/use-submit-booking";
 import { useBookingStore } from "@/stores/booking-store";
@@ -12,7 +12,7 @@ import { MobileTotalBar } from "./mobile-total-bar";
 /** Halaman "atur pesanan": kalimat, alat tambahan, lalu data pemesan. */
 export function BookingBuilder() {
   const mode = useBookingStore((state) => state.mode);
-  const { errors, whatsappUrl, goToPayment, confirmByWhatsapp } = useSubmitBooking();
+  const { errors, whatsappUrl, submit, sending, sendError } = useSubmitBooking();
   const [showErrors, setShowErrors] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -24,13 +24,7 @@ export function BookingBuilder() {
     focusFirstError(errors);
   };
 
-  const pay = () => (errors.length > 0 ? revealErrors() : goToPayment());
-
-  const sendWhatsapp = (event: MouseEvent) => {
-    if (errors.length === 0) return confirmByWhatsapp();
-    event.preventDefault();
-    revealErrors();
-  };
+  const pay = () => (errors.length > 0 ? revealErrors() : submit());
 
   return (
     <>
@@ -41,11 +35,13 @@ export function BookingBuilder() {
           formRef={formRef}
           errors={showErrors ? errors : []}
           whatsappUrl={whatsappUrl}
+          mode={mode}
+          sending={sending}
+          sendError={sendError}
           onPay={pay}
-          onWhatsapp={sendWhatsapp}
         />
       </main>
-      <MobileTotalBar complete={errors.length === 0} onPay={pay} onFillForm={scrollToForm} />
+      <MobileTotalBar mode={mode} sending={sending} complete={errors.length === 0} onPay={pay} onFillForm={scrollToForm} />
     </>
   );
 }

@@ -2,7 +2,7 @@ import type { ComponentProps } from "react";
 import { cn } from "@/lib/cn";
 
 const control =
-  "w-full rounded-lg border border-field bg-white px-4 text-base placeholder:text-slate aria-invalid:border-danger";
+  "w-full rounded-lg border border-field bg-white px-4 text-base text-ink placeholder:text-slate aria-invalid:border-danger";
 
 export function FieldError({ id, children }: { id?: string; children: string }) {
   return (

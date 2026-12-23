@@ -5,20 +5,25 @@ import { useBooking } from "@/hooks/use-booking";
 import { useLang } from "@/hooks/use-lang";
 import { formatRupiah } from "@/lib/format";
 import { loc } from "@/lib/localized";
+import type { BookingMode } from "@/types";
 
 const text = {
   fill: loc("Isi data", "Add details"),
   pay: loc("Bayar", "Pay"),
+  send: loc("Kirim pesanan", "Send booking"),
+  sending: loc("Mengirim…", "Sending…"),
 };
 
 interface Props {
+  mode: BookingMode;
+  sending: boolean;
   complete: boolean;
   onPay: () => void;
   onFillForm: () => void;
 }
 
 /** Total yang menempel di bawah layar ponsel. */
-export function MobileTotalBar({ complete, onPay, onFillForm }: Props) {
+export function MobileTotalBar({ mode, sending, complete, onPay, onFillForm }: Props) {
   const { t } = useLang();
   const { summary } = useBooking();
 
@@ -30,8 +35,8 @@ export function MobileTotalBar({ complete, onPay, onFillForm }: Props) {
           {formatRupiah(summary.total)}
         </strong>
       </span>
-      <Button onClick={complete ? onPay : onFillForm} className="min-h-12 px-5.5">
-        {t(complete ? text.pay : text.fill)}
+      <Button onClick={complete ? onPay : onFillForm} disabled={sending} className="min-h-12 px-5.5">
+        {t(!complete ? text.fill : mode === "gear" ? text.pay : sending ? text.sending : text.send)}
       </Button>
     </div>
   );

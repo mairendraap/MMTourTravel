@@ -1,6 +1,13 @@
 import { loc } from "@/lib/localized";
+import type { Localized } from "@/types";
 
-export const faq = [
+export interface FaqEntry {
+  question: Localized;
+  answer: Localized;
+}
+
+/** Tanya jawab bawaan, dipakai sebelum admin mengubahnya dari landing. */
+export const faq: FaqEntry[] = [
   {
     question: loc("Blue fire pasti kelihatan?", "Will I definitely see the blue fire?"),
     answer: loc(

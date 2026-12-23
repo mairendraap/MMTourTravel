@@ -10,8 +10,12 @@ import savannaPhoto from "@/assets/images/hero/savanna.jpg";
 import { loc } from "@/lib/localized";
 import type { PackageId, TourPackage } from "@/types";
 
-/** TODO: harga dan jadwal masih contoh, tunggu data asli dari klien. */
-export const packages: TourPackage[] = [
+/**
+ * Paket bawaan. Nama, harga, jadwal, dan teks lain bisa diganti admin dari landing (tersimpan di tab Konten),
+ * jadi komponen membaca paket lewat `useContent()`. Gambar, warna, dan ID hanya diatur di sini.
+ * Harga dan jadwalnya masih contoh.
+ */
+export const defaultPackages: TourPackage[] = [
   {
     id: "ijen",
     name: loc("Open Trip Ijen", "Ijen Open Trip"),
@@ -159,8 +163,5 @@ export const packages: TourPackage[] = [
   },
 ];
 
-export const getPackage = (id: PackageId) =>
-  packages.find((item) => item.id === id) ?? packages[0];
-
 export const isPackageId = (id: unknown): id is PackageId =>
-  packages.some((item) => item.id === id);
+  defaultPackages.some((item) => item.id === id);

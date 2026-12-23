@@ -34,13 +34,33 @@ const nextConfig: NextConfig = {
       },
     },
   },
-  async rewrites() {
+  poweredByHeader: false,
+  async headers() {
     return [
       {
-        source: "/uploads/:path*",
-        destination: "/api/uploads/:path*",
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          // Situs tidak boleh ditampilkan di dalam situs lain (mencegah klik jebakan di dashboard).
+          { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        ],
       },
     ];
+  },
+  async rewrites() {
+    return {
+      // beforeFiles supaya /uploads selalu lewat cek login, bukan ke file statis. Ini hanya lapis tambahan:
+      // alamat ter-encode (/%75ploads) tetap lolos, jadi public/uploads harus kosong.
+      beforeFiles: [
+        {
+          source: "/uploads/:path*",
+          destination: "/api/uploads/:path*",
+        },
+      ],
+      afterFiles: [],
+      fallback: [],
+    };
   },
   async redirects() {
     return OLD_ADMIN_PATHS.map((page) => ({

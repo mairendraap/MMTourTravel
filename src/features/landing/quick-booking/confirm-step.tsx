@@ -8,15 +8,26 @@ import { loc } from "@/lib/localized";
 import { StepTitle } from "./step-title";
 
 const text = {
-  title: loc("Cek pesannya, lalu kirim", "Check the message, then send"),
-  send: loc("Kirim via WhatsApp", "Send on WhatsApp"),
+  title: loc("Cek dulu, lalu pesan", "Check it, then book"),
   pay: loc("Bayar sekarang", "Pay now"),
+  sendBooking: loc("Kirim pesanan", "Send booking"),
+  sending: loc("Mengirim…", "Sending…"),
+  ask: loc("Tanya dulu lewat WhatsApp", "Ask on WhatsApp first"),
+  tourHint: loc(
+    "Admin mengecek ketersediaan lalu mengabari lewat WhatsApp. Bayarnya nanti, setelah dikonfirmasi.",
+    "We check availability and reply on WhatsApp. You pay later, once it's confirmed.",
+  ),
+  gearHint: loc(
+    "Kode booking keluar di langkah berikutnya, lalu langsung bayar dengan QRIS atau transfer.",
+    "You get a booking code in the next step, then pay right away by QRIS or bank transfer.",
+  ),
 };
 
 export function ConfirmStep() {
   const { t } = useLang();
-  const { message } = useBooking();
-  const { whatsappUrl, confirmByWhatsapp, goToPayment } = useSubmitBooking();
+  const { message, booking } = useBooking();
+  const { whatsappUrl, submit, sending, sendError } = useSubmitBooking();
+  const tour = booking.mode === "tour";
 
   return (
     <>
@@ -33,13 +44,19 @@ export function ConfirmStep() {
         </div>
       </div>
       <div className="mt-5 grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-3">
-        <ButtonLink href={whatsappUrl} variant="whatsapp" onClick={confirmByWhatsapp}>
-          {t(text.send)}
-        </ButtonLink>
-        <Button variant="outline" onClick={goToPayment}>
-          {t(text.pay)}
+        <Button onClick={submit} disabled={sending} aria-busy={sending}>
+          {t(!tour ? text.pay : sending ? text.sending : text.sendBooking)}
         </Button>
+        <ButtonLink href={whatsappUrl} variant="outline">
+          {t(text.ask)}
+        </ButtonLink>
       </div>
+      {sendError && (
+        <p role="alert" className="mt-4 rounded-xl bg-[#fbe9e7] px-4.5 py-3.5 font-semibold text-[#8c1d18]">
+          {sendError}
+        </p>
+      )}
+      <p className="mt-4 text-slate">{t(tour ? text.tourHint : text.gearHint)}</p>
     </>
   );
 }

@@ -2,12 +2,11 @@
 
 import Image from "next/image";
 import { gearArt } from "@/content/gear";
-import { getPackage } from "@/content/packages";
+import { getPackage } from "@/lib/content/site-content";
 import { useLang } from "@/hooks/use-lang";
 import { cn } from "@/lib/cn";
 import { loc } from "@/lib/localized";
-import { useBookingStore } from "@/stores/booking-store";
-import type { PackageId } from "@/types";
+import type { BookingMode, PackageId } from "@/types";
 import { getBookingColors } from "./booking-theme";
 import { PosterArt } from "./poster-art";
 
@@ -55,10 +54,14 @@ const variants: Record<"summary" | "pass", PosterVariant> = {
 };
 
 /** Gambar di tiket: poster paket wisata, atau tas gunung untuk sewa alat. */
-export function TicketPoster({ variant }: { variant: keyof typeof variants }) {
+interface Props {
+  variant: keyof typeof variants;
+  mode: BookingMode;
+  packageId: PackageId;
+}
+
+export function TicketPoster({ variant, mode, packageId }: Props) {
   const { t } = useLang();
-  const mode = useBookingStore((state) => state.mode);
-  const packageId = useBookingStore((state) => state.packageId);
   const colors = getBookingColors(mode, packageId);
   const style = variants[variant];
 

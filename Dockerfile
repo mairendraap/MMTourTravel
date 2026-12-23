@@ -41,8 +41,8 @@ COPY . .
 ENV NODE_OPTIONS="--max-old-space-size=2048"
 RUN npm run build
 
-# Expose Next.js port and WA Server port
-EXPOSE 3000 3001
+# Hanya Next.js. Bot WhatsApp (3001) sengaja tidak dibuka ke luar container.
+EXPOSE 3000
 
 # Run both services
 CMD ["npm", "run", "start:docker"]

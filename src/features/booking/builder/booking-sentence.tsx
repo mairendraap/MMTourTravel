@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { getPackage } from "@/content/packages";
+import { getPackage } from "@/lib/content/site-content";
 import { useBooking } from "@/hooks/use-booking";
 import { useLang } from "@/hooks/use-lang";
 import { cn } from "@/lib/cn";

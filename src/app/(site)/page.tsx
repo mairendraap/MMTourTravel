@@ -1,7 +1,8 @@
 import { PageTransition } from "@/components/layout/page-transition";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteNav } from "@/components/layout/site-nav";
-import { CarSection } from "@/features/landing/car/car-section";
+import { AdminMode } from "@/features/admin/admin-mode";
+import { DestinationSlideshow } from "@/features/landing/destinations/destination-slideshow";
 import { FaqSection } from "@/features/landing/faq-section";
 import { GearSection } from "@/features/landing/gear/gear-section";
 import { Hero } from "@/features/landing/hero/hero";
@@ -18,11 +19,12 @@ export default function HomePage() {
         <PackageSection />
         <GearSection />
         <ReviewSection />
-        <CarSection />
+        <DestinationSlideshow />
         <QuickBooking />
         <FaqSection />
       </main>
       <SiteFooter />
+      <AdminMode />
     </PageTransition>
   );
 }

@@ -1,11 +1,7 @@
 import type { BookingDraft, PlacedOrder } from "@/types";
 
-export type PaymentResult = "paid" | "failed";
 export type PaymentState = "paid" | "pending" | "failed";
 export type PaymentMethodId = "qris" | "transfer";
-
-/** Paket wisata belum tersambung ke server: alurnya masih contoh dan selalu berhasil. */
-export const checkPaymentStatus = async (): Promise<PaymentResult> => "paid";
 
 /** Pesan galat dari server, sudah dalam bahasa Indonesia dan aman ditampilkan. */
 export class PaymentError extends Error {}
@@ -37,6 +33,20 @@ export const createGearOrder = async (draft: BookingDraft) => {
   return { id: orderId, total } satisfies Omit<PlacedOrder, "key">;
 };
 
+/** Mengirim pesanan paket wisata. Statusnya Menunggu konfirmasi sampai admin menerimanya. */
+export const createTourBooking = (draft: BookingDraft) =>
+  call<{ code: string; total: number }>("/api/tour/booking", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      packageId: draft.packageId,
+      date: draft.date,
+      people: draft.people,
+      cart: draft.cart,
+      contact: draft.contact,
+    }),
+  });
+
 export interface PaymentInfo {
   method: PaymentMethodId;
   total: number;
@@ -63,3 +73,38 @@ export const fetchPaymentState = async (orderId: string, ref?: string) => {
   const { status } = await call<{ status: PaymentState }>(`/api/booking/status?${params}`);
   return status;
 };
+
+/** Data pesanan yang tampil di halaman cek pesanan. Sama dengan PublicBooking di server. */
+export interface LookedUpBooking {
+  code: string;
+  kind: "tour" | "gear";
+  status: "waiting" | "unpaid" | "paid" | "rejected" | "cancelled" | "done";
+  packageName: string;
+  packageId: string;
+  date: string;
+  endDate: string;
+  pax: number;
+  days: number;
+  name: string;
+  gear: string;
+  total: number;
+  remark: string;
+  canPay: boolean;
+}
+
+/** Cek pesanan dengan kode booking. `ref` untuk cek status QRIS. */
+export const lookupBooking = async (code: string, ref?: string) => {
+  const { booking } = await call<{ booking: LookedUpBooking }>("/api/cek-pesanan", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code, ref }),
+  });
+  return booking;
+};
+
+export const prepareLookupPayment = (code: string, method: PaymentMethodId) =>
+  call<PaymentInfo>("/api/cek-pesanan/bayar", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code, method }),
+  });

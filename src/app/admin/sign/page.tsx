@@ -15,8 +15,6 @@ export default function SignPage() {
     const sId = params.get('sessionId');
     if (sId) {
       setSessionId(sId);
-      // Initialize the session as pending
-      fetch(`/api/signature/status?sessionId=${sId}`);
     } else {
       Swal.fire('Error', 'Link tidak valid (Missing Session ID)', 'error');
     }

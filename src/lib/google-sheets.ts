@@ -1,3 +1,4 @@
+import { google } from 'googleapis';
 import path from 'path';
 
 // File kunci lama. Dipakai hanya kalau GOOGLE_CLIENT_EMAIL dan GOOGLE_PRIVATE_KEY belum diisi.
@@ -31,4 +32,15 @@ export function googleCredentials() {
   }
 
   return { keyFile: LEGACY_KEY_FILE };
+}
+
+/** Klien Google Sheets dengan akses baca-tulis. */
+export function sheetsApi() {
+  return google.sheets({
+    version: 'v4',
+    auth: new google.auth.GoogleAuth({
+      ...googleCredentials(),
+      scopes: ['https://www.googleapis.com/auth/spreadsheets'],
+    }),
+  });
 }

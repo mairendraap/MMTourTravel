@@ -45,3 +45,13 @@ next-env.d.ts
 
 # Google Service Account Credentials
 mmtourandtravel-dashboard-*.json
+
+# Foto identitas dan bukti transfer pelanggan
+/uploads/
+/public/uploads/
+
+# Nota pelanggan
+/Invoices/
+
+# Data sementara layar pendamping (berisi foto)
+sync_store.json

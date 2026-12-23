@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { packages } from "@/content/packages";
+import { useContent } from "@/hooks/use-content";
 import { useLang } from "@/hooks/use-lang";
 import { loc } from "@/lib/localized";
 import type { PackageId } from "@/types";
@@ -21,6 +21,7 @@ const text = {
 
 export function PackageSection() {
   const { t } = useLang();
+  const { packages, packagesEdited } = useContent();
   const [openId, setOpenId] = useState<PackageId>(packages[0].id);
 
   return (
@@ -30,7 +31,7 @@ export function PackageSection() {
       </h2>
       <p className="mt-[clamp(16px,2vw,28px)] mb-[clamp(24px,3vw,44px)] max-w-[34em] text-slate">
         <span className="max-lg:hidden">{t(text.hint)} </span>
-        {t(text.sample)}
+        {!packagesEdited && t(text.sample)}
       </p>
 
       {/* Layar lebar: poster akordeon. Layar kecil: kartu yang digeser ke samping. */}

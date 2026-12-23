@@ -10,6 +10,7 @@ import ReturnReceiptGenerator, { ReturnReceiptRef } from '@/components/ReturnRec
 import PickupInvoiceGenerator, { PickupInvoiceRef } from '@/components/PickupInvoiceGenerator';
 import EditOrderModal from '@/components/EditOrderModal';
 import { parseOrderItems } from '@/utils/order-utils';
+import { newSignatureSessionId } from '@/utils/signature-store';
 
 function OrderSummaryDetails({ order }: { order: any }) {
   const parsed = parseOrderItems(order);
@@ -116,6 +117,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
   const [now, setNow] = useState(new Date());
   
   const [isCompleting, setIsCompleting] = useState(false);
+  const [isConfirmingTransfer, setIsConfirmingTransfer] = useState(false);
   const [checkoutStep, setCheckoutStep] = useState(0); // 0 = Detail, 1 = Payment Checkout
   const [checkoutMode, setCheckoutMode] = useState<'return' | 'pickup'>('return');
   
@@ -385,6 +387,44 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
     return 'picked_up';
   };
 
+  // Sewa alat dari website yang dibayar lewat transfer: admin menandai lunas sebelum alat diambil.
+  const awaitingTransfer =
+    selectedOrder.status === 'Book' &&
+    selectedOrder.paymentStatus === 'Booking' &&
+    String(selectedOrder.notes || '').startsWith('Pesanan dari website');
+
+  const confirmTransfer = async () => {
+    const answer = await Swal.fire({
+      title: 'Transfer sudah masuk?',
+      text: `Pastikan Rp ${Number(selectedOrder.total).toLocaleString('id-ID')} dari ${selectedOrder.customer} sudah ada di rekening. Pesanan ditandai lunas dan dicatat di Keuangan.`,
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonColor: '#16a34a',
+      confirmButtonText: 'Ya, sudah masuk',
+      cancelButtonText: 'Batal',
+    });
+    if (!answer.isConfirmed) return;
+
+    setIsConfirmingTransfer(true);
+    try {
+      const res = await fetch('/api/admin/gear-orders', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderId: selectedOrder.id }),
+      });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error);
+      playSuccess();
+      await Swal.fire('Lunas', 'Tiket pelanggan di website sekarang berstatus lunas.', 'success');
+      onRefresh();
+      onClose();
+    } catch (error) {
+      Swal.fire('Gagal', error instanceof Error && error.message ? error.message : 'Status belum bisa diubah. Coba lagi.', 'error');
+    } finally {
+      setIsConfirmingTransfer(false);
+    }
+  };
+
   const handlePickup = async () => {
     if (!selectedOrder) return;
     
@@ -597,7 +637,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
   };
 
   const requestSignature = async () => {
-    const sId = selectedOrder.id ? `${selectedOrder.id}_${Date.now()}` : `TEMP_${Date.now()}`;
+    const sId = newSignatureSessionId(selectedOrder.id);
     setSignatureSessionId(sId);
     setIsWaitingSignature(true);
     const signUrl = `${window.location.origin}/admin/sign?sessionId=${sId}`;
@@ -883,6 +923,23 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
               )}
             </div>
           ) : null}
+
+          {awaitingTransfer && (
+            <div className="bg-green-50 border border-green-200 rounded-xl p-5 mt-4">
+              <h3 className="text-green-900 font-bold mb-1">Pesanan website, belum dibayar</h3>
+              <p className="text-sm text-green-800 mb-4">
+                Kalau pelanggan sudah transfer dan uangnya masuk rekening, tandai di sini. Tiketnya di website langsung berstatus lunas.
+              </p>
+              <button
+                onClick={confirmTransfer}
+                disabled={isConfirmingTransfer}
+                className="w-full bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white font-bold py-3 rounded-lg shadow-sm transition-colors flex items-center justify-center gap-2"
+              >
+                {isConfirmingTransfer ? <RefreshCcw className="w-5 h-5 animate-spin" /> : <CheckCircle className="w-5 h-5" />}
+                {isConfirmingTransfer ? 'Menyimpan...' : 'Transfer Sudah Masuk'}
+              </button>
+            </div>
+          )}
 
           {getComputedStatus(selectedOrder) === 'waiting' && (
             <div className="bg-sky-50 border border-sky-200 rounded-xl p-5 shadow-inner mt-4">

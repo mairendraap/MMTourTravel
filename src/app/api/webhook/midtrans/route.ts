@@ -1,8 +1,13 @@
 import { NextResponse } from 'next/server';
-import { markOrderPaid } from '@/lib/orders/payment';
+import { markPaidByCode } from '@/lib/orders/lookup';
+import { midtransReady } from '@/lib/orders/payment';
+import { sameText } from '@/lib/admin-session';
 import crypto from 'crypto';
 
 export async function POST(request: Request) {
+  // Tanpa kunci asli, tanda tangan bisa dihitung siapa saja dan pesanan bisa ditandai lunas palsu.
+  if (!midtransReady()) return NextResponse.json({ success: false, error: 'Midtrans belum aktif.' }, { status: 503 });
+
   try {
     const payload = await request.json();
     
@@ -12,7 +17,7 @@ export async function POST(request: Request) {
     const signatureInput = `${payload.order_id}${payload.status_code}${payload.gross_amount}${serverKey}`;
     const expectedSignature = crypto.createHash('sha512').update(signatureInput).digest('hex');
 
-    if (payload.signature_key !== expectedSignature) {
+    if (!sameText(String(payload.signature_key ?? ''), expectedSignature)) {
       return NextResponse.json({ success: false, error: 'Invalid signature' }, { status: 403 });
     }
 
@@ -26,14 +31,14 @@ export async function POST(request: Request) {
         // Handle challenge if needed
       } else {
         // Payment is completely successful
-        // Lewati kalau sudah Lunas, karena halaman bayar di landing juga bisa mencatatnya lebih dulu.
-        await markOrderPaid(orderId, nominalPaid);
+        // Kode TRP- dicatat di Bookings, RNT- di Orders. Dilewati kalau sudah Lunas.
+        await markPaidByCode(orderId, nominalPaid);
       }
     }
 
     return NextResponse.json({ success: true });
   } catch (error: any) {
     console.error('Midtrans Webhook Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'Gagal memproses notifikasi.' }, { status: 500 });
   }
 }

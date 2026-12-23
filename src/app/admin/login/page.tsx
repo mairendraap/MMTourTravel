@@ -39,7 +39,6 @@ export default function LoginPage() {
       const data = await res.json();
       
       if (data.success) {
-        document.cookie = "mmtourandtravel_auth=authenticated_admin; path=/; max-age=2592000; SameSite=Lax";
         window.location.href = '/admin';
       } else {
         setError(data.error || 'PIN salah.');

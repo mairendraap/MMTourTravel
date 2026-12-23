@@ -7,6 +7,7 @@ import { Camera, Plus, Trash2, Image as ImageIcon, FileText, RefreshCcw, Send, S
 import { playBeep, playShutter, playSuccess } from '@/utils/sound';
 import Swal from 'sweetalert2';
 import { toJpeg, toPng } from 'html-to-image';
+import { newSignatureSessionId } from '@/utils/signature-store';
 import jsPDF from 'jspdf';
 
 type OrderItem = {
@@ -708,7 +709,7 @@ export default function NewOrderPage() {
   };
 
   const requestSignature = async () => {
-    const sId = invoiceId || `TEMP_${Date.now()}`;
+    const sId = newSignatureSessionId(invoiceId);
     setSignatureSessionId(sId);
     setIsWaitingSignature(true);
     const signUrl = `${window.location.origin}/admin/sign?sessionId=${sId}`;
@@ -742,24 +743,8 @@ export default function NewOrderPage() {
     if (!photoTransfer && customerInfo.paymentMethod === 'Transfer') return Swal.fire('Wajib Foto', 'Silakan foto bukti transfer terlebih dahulu!', 'warning');
     setIsUploadingProof(true);
     try {
-      let proofUrl = null;
-      if (photoTransfer) {
-        // Upload to ImgBB
-        const formData = new FormData();
-        formData.append('image', photoTransfer.split(',')[1]); // Base64 data
-        formData.append('key', '1c9e7b563358326b0c85f7adf48a0438'); // API Key
-
-        const uploadRes = await fetch('https://api.imgbb.com/1/upload', {
-          method: 'POST',
-          body: formData,
-        });
-        
-        const uploadData = await uploadRes.json();
-        if (!uploadData.success) throw new Error('Gagal upload bukti pembayaran');
-        proofUrl = uploadData.data.url;
-      }
-      
-      await processOrder(proofUrl);
+      // Foto bukti disimpan di server sendiri oleh /api/order.
+      await processOrder(photoTransfer || null);
     } catch (e: any) {
       Swal.fire('Error', e.message, 'error');
       setIsUploadingProof(false);

@@ -8,8 +8,7 @@ import tent from "@/assets/images/gear/tent.webp";
 import trekkingPole from "@/assets/images/gear/trekking-pole.webp";
 import type { StaticImageData } from "next/image";
 import { loc } from "@/lib/localized";
-import { useCatalogStore } from "@/stores/catalog-store";
-import type { CatalogGear, GearBundle, GearId, GearItem, GearKind, Localized } from "@/types";
+import type { CatalogGear, GearBundle, GearItem, GearKind, Localized } from "@/types";
 
 /** Gambar tiap jenis alat. Alat dari katalog backend dicocokkan ke sini lewat namanya. */
 export const gearArt: Record<GearKind, { image: StaticImageData; alt: Localized }> = {
@@ -48,15 +47,12 @@ export const toGearItem = (gear: CatalogGear): GearItem => ({
   category: loc(gear.category, gear.category),
   pricePerDay: gear.pricePerDay,
   stock: gear.stock,
+  photo: gear.photo,
   kind: gearKindFor(gear.name),
 });
 
-/** Alat dari katalog backend. Isinya dipasang oleh CatalogProvider di layout landing. */
-export const getGearItems = () => useCatalogStore.getState().items;
-
-export const useGearItems = () => useCatalogStore((state) => state.items);
-
-export const gearBundles: GearBundle[] = [
+/** Paket alat bawaan. Nama, harga, stok, dan isinya bisa diganti admin dari landing. */
+export const defaultBundles: GearBundle[] = [
   {
     id: "ijen-kit",
     name: loc("Paket Ijen Semalam", "One Night on Ijen"),
@@ -82,28 +78,3 @@ export const gearBundles: GearBundle[] = [
     cover: tent,
   },
 ];
-
-const findGear = (id: string): GearItem | GearBundle | undefined =>
-  gearBundles.find((bundle) => bundle.id === id) ?? getGearItems().find((item) => item.id === id);
-
-export const isGearId = (id: string): id is GearId => findGear(id) !== undefined;
-
-export const getGear = (id: GearId) => {
-  const gear = findGear(id);
-  if (!gear) throw new Error(`Alat tidak dikenal: ${id}`);
-  return gear;
-};
-
-/** Gambar alat atau paket. Kosong untuk alat yang belum punya gambar. */
-export const getGearImage = (id: GearId): StaticImageData | undefined => {
-  const gear = findGear(id);
-  if (!gear) return undefined;
-  if ("cover" in gear) return gear.cover;
-  return gear.kind && gearArt[gear.kind].image;
-};
-
-/** Jenis alat, untuk mencocokkan dengan alat yang termasuk paket tour. */
-export const getGearKind = (id: GearId): GearKind | undefined => {
-  const gear = findGear(id);
-  return gear && "kind" in gear ? gear.kind : undefined;
-};

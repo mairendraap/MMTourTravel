@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { denyUnlessAdmin } from '@/lib/admin-auth';
 import fs from 'fs';
 import path from 'path';
 
@@ -28,6 +29,9 @@ function setSyncState(state: any) {
 }
 
 export async function GET(request: Request) {
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
+
   const { searchParams } = new URL(request.url);
   const session = searchParams.get('session');
   if (!session) return NextResponse.json({ error: 'No session' }, { status: 400 });
@@ -37,6 +41,9 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
+
   try {
     const body = await request.json();
     const { session, action, payload, clear } = body;

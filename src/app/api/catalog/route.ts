@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { denyUnlessAdmin } from '@/lib/admin-auth';
 import { google } from 'googleapis';
 import { getSpreadsheetId, googleCredentials } from '@/lib/google-sheets';
 import { revalidateTag } from 'next/cache';
@@ -7,6 +8,9 @@ import { CATALOG_TAG } from '@/lib/catalog/sheet-catalog';
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
+
   try {
     const SPREADSHEET_ID = getSpreadsheetId();
 
@@ -144,6 +148,9 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
+
   try {
     const body = await request.json();
     const { name, pricePerDay, category, stock } = body;
@@ -185,6 +192,9 @@ export async function POST(request: Request) {
 }
 
 export async function PUT(request: Request) {
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
+
   try {
     const body = await request.json();
     const { id, name, pricePerDay, category, stock } = body;

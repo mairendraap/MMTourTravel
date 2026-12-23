@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { denyUnlessAdmin } from '@/lib/admin-auth';
 import path from 'path';
 import { writeFile, mkdir } from 'fs/promises';
 import { google } from 'googleapis';
@@ -18,7 +19,7 @@ async function fetchWaServer(endpoint: 'send' | 'status', init?: RequestInit) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), WA_SEND_TIMEOUT_MS);
   try {
-    return await fetch(`http://localhost:3001/${endpoint}`, {
+    return await fetch(`http://127.0.0.1:3001/${endpoint}`, {
       ...init,
       signal: controller.signal,
     });
@@ -28,6 +29,9 @@ async function fetchWaServer(endpoint: 'send' | 'status', init?: RequestInit) {
 }
 
 export async function POST(request: Request) {
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
+
   try {
     const formData = await request.formData();
     let phone = formData.get('phone') as string;

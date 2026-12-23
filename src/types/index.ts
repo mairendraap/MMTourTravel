@@ -31,6 +31,8 @@ export interface CatalogGear {
   pricePerDay: number;
   /** Jumlah unit berstatus Tersedia */
   stock: number;
+  /** Foto dari admin (/api/media/...). Tanpa ini, gambar dipilih dari nama alat. */
+  photo?: string;
 }
 
 export type GearId = GearItemId | GearBundleId;
@@ -79,6 +81,7 @@ export interface GearItem extends GearBase {
   category: Localized;
   /** Kosong kalau nama barang tidak cocok dengan gambar mana pun. */
   kind?: GearKind;
+  photo?: string;
 }
 
 export interface GearBundle extends GearBase {
@@ -96,9 +99,9 @@ export type BookingMode = "tour" | "gear";
 
 export type BookingStatus = "draft" | "waiting" | "paid";
 
-/** Pesanan sewa alat yang sudah tercatat di sheet Orders. */
+/** Pesanan yang sudah tercatat di server: sewa alat di tab Orders, paket wisata di tab Bookings. */
 export interface PlacedOrder {
-  /** Kode booking dari server, format RNT-... seperti di dashboard */
+  /** Kode booking dari server: RNT-... (sewa alat) atau TRP-... (paket wisata) */
   id: string;
   total: number;
   /** Sidik isi pesanan saat dibuat. Kalau isi pesanan berubah, pesanan ini tidak dipakai lagi. */

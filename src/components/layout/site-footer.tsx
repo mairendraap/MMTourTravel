@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { Logo } from "@/components/ui/logo";
-import { site } from "@/content/site";
+import { EditButton } from "@/features/admin/edit-button";
+import { useContent } from "@/hooks/use-content";
 import { useLang } from "@/hooks/use-lang";
 import { loc } from "@/lib/localized";
 import { whatsappLink } from "@/lib/whatsapp";
@@ -9,6 +11,8 @@ import { whatsappLink } from "@/lib/whatsapp";
 const text = {
   closing: loc("Sampai ketemu di ujung timur Jawa.", "See you at the eastern edge of Java."),
   address: loc("Alamat", "Address"),
+  booked: loc("Sudah pesan?", "Already booked?"),
+  check: loc("Cek status dan bayar", "Check status and pay"),
 };
 
 /** Motif batik gajah oling khas Banyuwangi */
@@ -42,6 +46,7 @@ function OlingPattern() {
 
 export function SiteFooter() {
   const { t } = useLang();
+  const { contact } = useContent();
   const contactLink = "link inline-block py-2";
 
   return (
@@ -56,20 +61,29 @@ export function SiteFooter() {
           <div>
             <strong className="block font-semibold">WhatsApp</strong>
             <a href={whatsappLink()} target="_blank" rel="noopener" className={contactLink}>
-              {site.whatsapp.label}
+              {contact.whatsapp.label}
             </a>
           </div>
           <div>
             <strong className="block font-semibold">Email</strong>
-            <a href={`mailto:${site.email}`} className={`${contactLink} wrap-anywhere`}>
-              {site.email}
+            <a href={`mailto:${contact.email}`} className={`${contactLink} wrap-anywhere`}>
+              {contact.email}
             </a>
           </div>
           <div>
+            <strong className="block font-semibold">{t(text.booked)}</strong>
+            <Link href="/cek-pesanan" transitionTypes={["nav-forward"]} className={contactLink}>
+              {t(text.check)}
+            </Link>
+          </div>
+          <div>
             <strong className="block font-semibold">{t(text.address)}</strong>
-            <span className="inline-block py-2">{site.address}</span>
+            <span className="inline-block py-2">{contact.address}</span>
           </div>
         </div>
+        <EditButton target={{ section: "contact", id: "utama" }} className="mt-8">
+          Edit kontak
+        </EditButton>
       </div>
     </footer>
   );

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { denyUnlessAdmin } from '@/lib/admin-auth';
 import { google } from 'googleapis';
 import { getSpreadsheetId, googleCredentials } from '@/lib/google-sheets';
 
@@ -15,6 +16,9 @@ async function getAuth() {
 
 // GET all active trips (Status != 'Selesai')
 export async function GET() {
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
+
   try {
     const auth = await getAuth();
     const sheets = google.sheets({ version: 'v4', auth });
@@ -47,6 +51,9 @@ export async function GET() {
 
 // POST new trip
 export async function POST(req: Request) {
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
+
   try {
     const body = await req.json();
     const { agen, whatsapp, keterangan, mulai, selesai } = body;
@@ -78,6 +85,9 @@ export async function POST(req: Request) {
 
 // PUT to update trip (e.g. Selesai)
 export async function PUT(req: Request) {
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
+
   try {
     const body = await req.json();
     const { rowIndex, agen, whatsapp, keterangan, mulai, selesai, status } = body;
@@ -108,6 +118,9 @@ export async function PUT(req: Request) {
 
 // DELETE to remove trip
 export async function DELETE(req: Request) {
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
+
   try {
     const { searchParams } = new URL(req.url);
     const rowIndex = searchParams.get('rowIndex');

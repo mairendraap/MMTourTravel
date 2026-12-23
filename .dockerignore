@@ -7,3 +7,8 @@ dist
 .env
 *.exe
 .git
+uploads
+public/uploads
+Invoices
+sync_store.json
+mmtourandtravel-dashboard-*.json

@@ -1,7 +1,7 @@
 "use client";
 
-import { packages } from "@/content/packages";
 import { PosterArt } from "@/features/booking/shared/poster-art";
+import { useContent } from "@/hooks/use-content";
 import { useLang } from "@/hooks/use-lang";
 import { cn } from "@/lib/cn";
 import { formatRupiah } from "@/lib/format";
@@ -11,6 +11,7 @@ import { Panel } from "./panel";
 
 export function DestinationPanel() {
   const { t } = useLang();
+  const { packages } = useContent();
   const packageId = useBookingStore((state) => state.packageId);
   const setPackage = useBookingStore((state) => state.setPackage);
   const setOpenSlot = useBookingStore((state) => state.setOpenSlot);

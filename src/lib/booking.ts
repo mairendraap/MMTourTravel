@@ -1,5 +1,5 @@
-import { getGear, getGearKind } from "@/content/gear";
-import { getPackage } from "@/content/packages";
+import { getGear, getGearKind } from "@/lib/gear";
+import { getPackage } from "@/lib/content/site-content";
 import { formatDate, formatDayMonth } from "@/lib/date";
 import { formatDays, formatPeople, formatRupiah } from "@/lib/format";
 import { loc } from "@/lib/localized";

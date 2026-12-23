@@ -1,9 +1,12 @@
 import { revalidateTag } from 'next/cache';
-import { POST as createDashboardOrder } from '@/app/api/order/route';
 import { CATALOG_TAG, readCatalog } from '@/lib/catalog/sheet-catalog';
-import { gearBundles } from '@/content/gear';
 import { LIMITS } from '@/lib/booking';
+import { newBookingCode } from '@/lib/booking-code';
+import { readSiteContent } from '@/lib/content/sheet-content';
+import { cleanPhone, cleanText } from '@/lib/clean-text';
 import { fromIsoDate, toIsoDate } from '@/lib/date';
+import { createDashboardOrder } from '@/lib/orders/dashboard-order';
+import { readOrder } from '@/lib/orders/payment';
 
 /** Isi pesanan sewa alat dari landing. Harga tidak dikirim browser, semuanya dihitung ulang di sini. */
 export interface WebGearOrderInput {
@@ -40,14 +43,14 @@ interface DashboardItem {
   isCustom?: boolean;
 }
 
-/** Format ID yang sama dengan dashboard. Pemindai QR di dashboard mencari awalan "RNT-". */
-const newOrderId = () => {
-  const now = new Date();
-  const yy = String(now.getFullYear()).slice(2);
-  const mm = String(now.getMonth() + 1).padStart(2, '0');
-  const unique = Math.floor(Date.now() / 1000).toString().slice(-4);
-  const rand = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
-  return `RNT-${unique}${rand}-${yy}${mm}`;
+/**
+ * Awalan "RNT-" dicari pemindai QR di dashboard. Kode yang sudah dipakai harus dihindari:
+ * /api/order menganggap ID yang sudah ada sebagai perubahan pesanan lama.
+ */
+const newOrderId = async () => {
+  let code = newBookingCode('RNT');
+  while (await readOrder(code)) code = newBookingCode('RNT');
+  return code;
 };
 
 const todayInJakarta = () =>
@@ -68,7 +71,7 @@ function validate(input: WebGearOrderInput) {
   if (!Number.isInteger(days) || days < LIMITS.days.min || days > LIMITS.days.max) {
     throw new OrderInputError(`Lama sewa ${LIMITS.days.min} sampai ${LIMITS.days.max} hari.`);
   }
-  if (!contact?.name?.trim() || String(contact.phone ?? '').replace(/\D/g, '').length < 9) {
+  if (!cleanText(contact?.name, 80) || cleanPhone(contact?.phone).length < 9) {
     throw new OrderInputError('Nama dan nomor WhatsApp wajib diisi.');
   }
 
@@ -88,11 +91,11 @@ function validate(input: WebGearOrderInput) {
  */
 export async function createWebGearOrder(input: WebGearOrderInput): Promise<WebGearOrder> {
   const entries = validate(input);
-  const products = await readCatalog();
+  const [products, { bundles }] = await Promise.all([readCatalog(), readSiteContent()]);
   const items: DashboardItem[] = [];
 
   for (const [id, quantity] of entries) {
-    const bundle = gearBundles.find((entry) => entry.id === id);
+    const bundle = bundles.find((entry) => entry.id === id);
     if (bundle) {
       if (quantity > bundle.stock) throw new OrderInputError(`Stok ${bundle.name.id} tidak cukup.`, 409);
       // Paket bundel belum ada di tab Catalog, jadi dicatat sebagai item khusus.
@@ -117,13 +120,19 @@ export async function createWebGearOrder(input: WebGearOrderInput): Promise<WebG
     }
   }
 
-  const { date, days, contact } = input;
+  const { date, days } = input;
+  const contact = {
+    name: cleanText(input.contact.name, 80),
+    phone: cleanPhone(input.contact.phone),
+    email: cleanText(input.contact.email, 120),
+    notes: cleanText(input.contact.notes, 500),
+  };
   const total = items.reduce((sum, item) => sum + item.pricePerDay * item.qty, 0) * days;
-  const orderId = newOrderId();
+  const orderId = await newOrderId();
   const notes = [
     'Pesanan dari website.',
-    contact.email?.trim() && `Email: ${contact.email.trim()}.`,
-    contact.notes?.trim() && `Catatan: ${contact.notes.trim()}`,
+    contact.email && `Email: ${contact.email}.`,
+    contact.notes && `Catatan: ${contact.notes}`,
   ]
     .filter(Boolean)
     .join(' ');
@@ -136,8 +145,9 @@ export async function createWebGearOrder(input: WebGearOrderInput): Promise<WebG
       body: JSON.stringify({
         orderId,
         customerInfo: {
-          name: contact.name.trim(),
-          phone: String(contact.phone).trim(),
+          name: contact.name,
+          // Tanda petik membuat Google Sheets menyimpannya sebagai teks, jadi angka 0 di depan tidak hilang.
+          phone: `'${contact.phone}`,
           gender: '-',
           address: '-',
           dpNominal: 0,

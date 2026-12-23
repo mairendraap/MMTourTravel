@@ -1,39 +1,41 @@
-import { NextResponse, NextRequest } from 'next/server';
+import { NextResponse } from 'next/server';
 import path from 'path';
 import fs from 'fs';
+import { isAdmin } from '@/lib/admin-auth';
+import { resolveUpload } from '@/lib/uploads';
 
-export async function GET(request: NextRequest, context: any) {
+const CONTENT_TYPES: Record<string, string> = {
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.pdf': 'application/pdf',
+};
+
+// Berisi foto identitas pelanggan: jangan disimpan di cache browser maupun proxy.
+const HEADERS = {
+  'Cache-Control': 'private, no-store',
+  'X-Content-Type-Options': 'nosniff',
+};
+
+function fail(error: string, status: number) {
+  return NextResponse.json({ error }, { status, headers: HEADERS });
+}
+
+export async function GET(_request: Request, { params }: { params: Promise<{ filename: string }> }) {
+  if (!(await isAdmin())) return fail('Unauthorized', 401);
+
+  const { filename } = await params;
+  const filePath = resolveUpload(filename);
+  if (!filePath) return fail('Invalid filename', 400);
+
   try {
-    const { params } = context;
-    const resolvedParams = await params;
-    const filename = resolvedParams.filename;
-
-    if (!filename) {
-      return NextResponse.json({ error: 'Filename is required' }, { status: 400 });
-    }
-
-    const filePath = path.join(process.cwd(), 'public', 'uploads', filename);
-
-    if (!fs.existsSync(filePath)) {
-      return NextResponse.json({ error: 'File not found' }, { status: 404 });
-    }
-
-    const fileBuffer = fs.readFileSync(filePath);
-    
-    const ext = path.extname(filename).toLowerCase();
-    let contentType = 'image/jpeg';
-    if (ext === '.png') contentType = 'image/png';
-    if (ext === '.webp') contentType = 'image/webp';
-    if (ext === '.pdf') contentType = 'application/pdf';
-
-    return new NextResponse(fileBuffer, {
-      headers: {
-        'Content-Type': contentType,
-        'Cache-Control': 'public, max-age=31536000, immutable',
-      },
-    });
+    const file = await fs.promises.readFile(filePath);
+    const contentType = CONTENT_TYPES[path.extname(filename).toLowerCase()] ?? 'application/octet-stream';
+    return new NextResponse(new Uint8Array(file), { headers: { ...HEADERS, 'Content-Type': contentType } });
   } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return fail('File not found', 404);
     console.error('Error serving file:', error);
-    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
+    return fail('Internal Server Error', 500);
   }
 }

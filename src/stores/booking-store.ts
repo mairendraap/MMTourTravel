@@ -1,8 +1,7 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import { getGear, isGearId } from "@/content/gear";
+import { getGear, isGearId } from "@/lib/gear";
 import { isPackageId } from "@/content/packages";
-import { SAMPLE_BOOKING_CODE } from "@/content/site";
 import { LIMITS } from "@/lib/booking";
 import { isBookableDate, isoDaysFromToday } from "@/lib/date";
 import type {
@@ -150,17 +149,20 @@ export const useBookingStore = create<BookingState>()(
   ),
 );
 
-/** Sidik isi pesanan sewa alat: apa, kapan, berapa lama, dan siapa. */
-export const orderKey = ({ cart, date, days, contact }: BookingDraft) =>
-  JSON.stringify([Object.entries(cart).sort(), date, days, contact.name.trim(), contact.phone.trim()]);
+/** Sidik isi pesanan: apa, kapan, berapa banyak, dan siapa. Berubah sedikit saja berarti pesanan baru. */
+export const orderKey = ({ mode, packageId, cart, date, days, people, contact }: BookingDraft) =>
+  JSON.stringify([
+    mode,
+    mode === "tour" ? [packageId, people] : days,
+    Object.entries(cart).sort(),
+    date,
+    contact.name.trim(),
+    contact.phone.trim(),
+  ]);
 
-/** Pesanan di server yang masih cocok dengan isi pesanan sekarang. */
+/** Pesanan di server (sewa alat RNT-..., paket wisata TRP-...) yang masih cocok dengan isi pesanan sekarang. */
 export const selectPlacedOrder = (state: BookingState) =>
-  state.mode === "gear" && state.order && state.order.key === orderKey(state) ? state.order : null;
+  state.order && state.order.key === orderKey(state) ? state.order : null;
 
-/**
- * Kode booking yang ditampilkan. Sewa alat memakai kode asli dari server.
- * Paket wisata belum tersambung ke server, jadi masih memakai kode contoh.
- */
-export const selectBookingCode = (state: BookingState) =>
-  state.mode === "gear" ? (selectPlacedOrder(state)?.id ?? "") : SAMPLE_BOOKING_CODE;
+/** Kode booking dari server. Kosong sebelum pesanan dibuat. */
+export const selectBookingCode = (state: BookingState) => selectPlacedOrder(state)?.id ?? "";

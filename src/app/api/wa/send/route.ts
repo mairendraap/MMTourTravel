@@ -1,6 +1,10 @@
 import { NextResponse } from 'next/server';
+import { denyUnlessAdmin } from '@/lib/admin-auth';
 
 export async function POST(request: Request) {
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
+
   try {
     const body = await request.json();
 
@@ -8,7 +12,7 @@ export async function POST(request: Request) {
     const timer = setTimeout(() => controller.abort(), 200000);
     let res: Response;
     try {
-      res = await fetch('http://localhost:3001/send', {
+      res = await fetch('http://127.0.0.1:3001/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),

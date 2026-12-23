@@ -61,7 +61,10 @@ const plainLayout: CardLayout = { card: "bg-mint", image: "" };
 export function GearCard({ item }: { item: GearItem }) {
   const { t } = useLang();
   const { card, image, wide, title } = item.kind ? cardLayout[item.kind] : plainLayout;
-  const art = item.kind && gearArt[item.kind];
+  // Foto dari admin menggantikan gambar bawaan.
+  const art = item.photo ? undefined : item.kind && gearArt[item.kind];
+  // Nama buatan admin bisa panjang, jadi hurufnya dikecilkan dan boleh turun baris.
+  const long = t(item.name).length > 14;
 
   return (
     <article
@@ -74,15 +77,29 @@ export function GearCard({ item }: { item: GearItem }) {
       <h3
         className={cn(
           "font-extrabold tracking-[-.045em]",
-          wide
+          "wrap-anywhere",
+          wide && !long
             ? "text-[12vw]/[.96] whitespace-nowrap sm:text-[6.4vw]/[.96] md:text-[clamp(48px,6.2vw,98px)]/[.96]"
-            : "max-w-[6em] text-[min(6.4vw,26px)]/[.96] md:text-[clamp(27px,2.9vw,42px)]/[.96]",
+            : wide
+              ? "text-[8vw]/[.98] text-balance sm:text-[5vw]/[.98] md:text-[clamp(36px,4vw,62px)]/[.98]"
+              : "max-w-[6em] text-[min(6.4vw,26px)]/[.96] md:text-[clamp(27px,2.9vw,42px)]/[.96]",
           title,
         )}
       >
         {t(item.name)}
       </h3>
       <p className="mt-2 text-sm/[1.4] md:text-[15px]">{t(item.category)}</p>
+      {item.photo && (
+        <div className="relative my-4 min-h-40 flex-1 overflow-hidden rounded-xl">
+          <Image
+            src={item.photo}
+            alt={t(item.name)}
+            fill
+            sizes={wide ? "(max-width: 860px) 92vw, 640px" : "(max-width: 860px) 50vw, 380px"}
+            className="object-cover transition-transform duration-450 ease-glide group-hover:scale-104"
+          />
+        </div>
+      )}
       {art && (
         <Image
           src={art.image}

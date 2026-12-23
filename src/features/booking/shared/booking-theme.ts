@@ -1,4 +1,4 @@
-import { getPackage } from "@/content/packages";
+import { getPackage } from "@/lib/content/site-content";
 import type { BookingMode, PackageId, TourPackage } from "@/types";
 
 const gearColors: TourPackage["colors"] = {

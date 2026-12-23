@@ -1,7 +1,7 @@
 "use client";
 
 import { ButtonLink } from "@/components/ui/button";
-import { getGear } from "@/content/gear";
+import { getGear } from "@/lib/gear";
 import { useLang } from "@/hooks/use-lang";
 import { formatDays, formatItems, formatRupiah } from "@/lib/format";
 import { loc } from "@/lib/localized";

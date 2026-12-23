@@ -2,7 +2,6 @@
 
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/cn";
 
 /** Properti yang diterima semua cara bayar. */
 export interface PaymentMethodProps {
@@ -33,33 +32,6 @@ export function PaymentBox({ title, description, action, onConfirm, children, bu
       </Button>
       {extra}
     </section>
-  );
-}
-
-interface ChipProps {
-  options: string[];
-  value: string;
-  onChange: (value: string) => void;
-}
-
-export function ChipGroup({ options, value, onChange }: ChipProps) {
-  return (
-    <div className="my-5 flex flex-wrap gap-2">
-      {options.map((option) => (
-        <button
-          key={option}
-          type="button"
-          onClick={() => onChange(option)}
-          aria-pressed={option === value}
-          className={cn(
-            "min-h-11 rounded-lg px-4.5 font-bold",
-            option === value ? "bg-ocean text-white" : "bg-mist text-ocean",
-          )}
-        >
-          {option}
-        </button>
-      ))}
-    </div>
   );
 }
 

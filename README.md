@@ -2,7 +2,7 @@
 
 Satu aplikasi Next.js berisi dua bagian:
 
-- **Landing** di `/`: situs untuk pengunjung (paket wisata, sewa alat hiking, mobil + driver).
+- **Landing** di `/`: situs untuk pengunjung (paket wisata dan sewa alat hiking).
 - **Dashboard admin** di `/admin`: kasir, jadwal, katalog, dan keuangan untuk staf. Datanya di Google Sheets, pembayaran QRIS lewat Midtrans, nota dikirim lewat bot WhatsApp.
 
 Dibuat dengan Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, dan Zustand.
@@ -28,10 +28,11 @@ Dashboard dan API butuh file `.env.local` di akar proyek. File ini tidak ikut ma
 | `GOOGLE_CLIENT_EMAIL`, `GOOGLE_PRIVATE_KEY` | Akun layanan Google. Spreadsheet harus dibagikan ke email ini sebagai Editor |
 | `MIDTRANS_SERVER_KEY`, `NEXT_PUBLIC_MIDTRANS_CLIENT_KEY`, `MIDTRANS_IS_PRODUCTION` | Pembayaran QRIS |
 | `NEXT_PUBLIC_BANK_*` | Rekening bank untuk transfer |
+| `ADMIN_SESSION_SECRET` | Opsional. Kunci tanda tangan sesi admin; kalau kosong, diturunkan dari `GOOGLE_PRIVATE_KEY`. Menggantinya mengeluarkan semua admin |
 
 Pengaturan Google ada di `src/lib/google-sheets.ts`. Kalau `GOOGLE_CLIENT_EMAIL` dan `GOOGLE_PRIVATE_KEY` kosong, backend memakai file kunci lama `mmtourandtravel-dashboard-*.json`.
 
-Spreadsheet butuh tab Orders, Catalog, Schedule, Cashflow, Vouchers, Trips, dan Credentials. PIN login admin ada di Credentials!A2.
+Spreadsheet butuh tab Orders, Catalog, Schedule, Cashflow, Vouchers, Trips, Credentials, Bookings, dan Kuota. Tab Konten dibuat otomatis saat admin pertama kali menyimpan dari landing. PIN login admin ada di Credentials (A2 dan B2).
 
 Tanpa `.env.local` landing tetap jalan, tapi login admin dan `/api/*` akan gagal.
 
@@ -46,14 +47,17 @@ Tanpa `.env.local` landing tetap jalan, tapi login admin dan `/api/*` akan gagal
 
 Di server, aplikasi dijalankan lewat `docker-compose.yml`, dan Caddy meneruskan mmbeaujourney.com ke sana.
 
+Foto KTP, wajah, bukti transfer, dan tanda tangan disimpan di folder `uploads/` (volume `uploads_data` di Docker), tidak ikut masuk git, dan hanya bisa dibuka admin yang login lewat `/uploads/...`. Server tanpa Docker yang masih punya foto di `public/uploads` perlu memindahkan isinya ke `uploads/` satu kali, sebelum menarik versi ini: file yang dulu dilacak git terhapus dari `public/uploads` saat `git pull`.
+
 ## Halaman
 
 | Alamat | Isi |
 | --- | --- |
 | `/` | Landing page |
 | `/pesan` | Atur pesanan dan isi data |
-| `/pesan/pembayaran` | Pilih cara bayar |
+| `/pesan/pembayaran` | Bayar sewa alat |
 | `/pesan/tiket` | Tiket dan status |
+| `/cek-pesanan` | Buka tiket, cek status, dan bayar memakai kode booking (tanpa login) |
 | `/admin/login` | Login staf dengan PIN |
 | `/admin` | Ringkasan dashboard |
 | `/admin/new-order` | Kasir: pesanan baru, foto KTP, voucher, QRIS, tanda tangan, nota |
@@ -61,6 +65,7 @@ Di server, aplikasi dijalankan lewat `docker-compose.yml`, dan Caddy meneruskan 
 | `/admin/schedule` | Jadwal alat dan trip |
 | `/admin/catalog` | Katalog alat dan harga |
 | `/admin/finance` | Arus kas dan laporan |
+| `/admin/trip-bookings` | Pesanan paket wisata: terima, tolak, tandai lunas, dan atur kuota pax |
 | `/admin/sign` | Halaman tanda tangan pelanggan (tanpa login) |
 | `/admin/companion` | Layar pendamping untuk memindai QR |
 | `/api/*` | Backend dashboard |
@@ -83,7 +88,7 @@ src/
 │  └─ providers/ Pemuat data yang tersimpan di browser.
 ├─ content/      Semua data: paket, alat, kontak, menu, tanya jawab.
 ├─ features/     Bagian halaman, dikelompokkan per fitur.
-│  ├─ landing/   hero, packages, gear, reviews, car, quick-booking, ...
+│  ├─ landing/   hero, packages, gear, reviews, destinations, quick-booking, ...
 │  └─ booking/   builder, payment, ticket, dan shared (dipakai bersama).
 ├─ hooks/        useLang (bahasa) dan useBooking (isi pesanan).
 ├─ lib/          Fungsi murni: hitung harga, pesan WhatsApp, format tanggal dan rupiah.
@@ -100,19 +105,39 @@ Komponen yang dipakai di satu fitur ditaruh di folder fitur itu. Kalau mulai dip
 
 | Mau mengubah | Buka |
 | --- | --- |
-| Harga, jadwal, nama paket | `src/content/packages.ts` |
-| Daftar, harga, dan stok alat | Tab **Catalog** di Google Sheets (atau `/admin/catalog`). Landing ikut berubah paling lambat 60 detik |
-| Gambar alat dan paket bundel | `src/content/gear.ts` |
-| Nomor WhatsApp, email, alamat | `src/content/site.ts` |
-| Tujuan mobil + driver | `src/content/car.ts` |
+| Harga, jadwal, nama paket | Mode admin di landing. Isi awalnya di `src/content/packages.ts` |
+| Daftar, harga, dan stok alat | Tab **Catalog** di Google Sheets (atau mode admin di landing, atau `/admin/catalog`). Landing ikut berubah paling lambat 60 detik |
+| Foto alat dan paket bundel | Mode admin di landing. Gambar bawaan di `src/content/gear.ts` |
+| Nomor WhatsApp, email, alamat | Mode admin di landing (footer). Isi awalnya di `src/content/site.ts` |
+| Slideshow tempat ikonik (foto, teks, jarak) | Mode admin di landing. Warna dan isi awal di `src/content/destinations.ts` |
 | Menu navbar | `src/content/navigation.ts` |
-| Tanya jawab | `src/content/faq.ts` |
+| Tanya jawab | Mode admin di landing. Isi awalnya di `src/content/faq.ts` |
 | Warna, font, titik ubah tata letak | `src/app/(site)/globals.css` bagian `@theme` |
 | Logo | `src/assets/images/brand/` (gambar) dan `src/components/ui/logo.tsx` |
 | Ikon tab browser | `src/app/icon.png` dan `src/app/apple-icon.png` |
 | Rumus harga, isi pesan WhatsApp | `src/lib/booking.ts` |
 
 Teks ditulis berpasangan, `loc("Indonesia", "Inggris")`, dan ditampilkan dengan `t(...)` dari `useLang()`.
+
+## Mode admin di landing
+
+1. Klik ikon gembok di navbar, lalu masukkan PIN yang sama dengan dashboard. Sesinya juga sama, jadi sekali masuk berlaku untuk `/admin`.
+2. Bilah *Mode admin* muncul di atas dan tiap bagian mendapat tombol edit: paket wisata, alat, paket alat, tempat ikonik, tanya jawab, dan kontak.
+3. *Lihat hasil* menampilkan halaman seperti yang dilihat pengunjung. *Keluar* mengakhiri sesi.
+
+Perubahan alat ditulis ke tab **Catalog**, yang lain ke tab **Konten** (kolom Bagian, ID, Isian, Indonesia, Inggris). Bagian yang belum pernah diedit memakai isi awal di `src/content/`. Foto disimpan di `uploads/site` dan dibuka lewat `/api/media/...`.
+
+Alat yang sedang disewa atau dipesan tidak bisa dihapus. Menambah atau menghapus paket wisata, gambar poster, dan teks hero masih lewat kode.
+
+Kodenya ada di `src/features/admin/` (tampilan), `src/lib/content/` dan `src/lib/catalog/edit-catalog.ts` (penyimpanan), dan `src/app/api/admin/`.
+
+## Keamanan
+
+- Sesi admin berupa cookie `httpOnly` bertanda tangan yang berlaku 7 hari (`src/lib/admin-session.ts`). Diperiksa di `src/proxy.ts` dan lagi di setiap API admin lewat `denyUnlessAdmin()`. **API admin baru wajib memanggilnya di baris pertama.**
+- PIN salah 5 kali dalam 15 menit memblokir sementara alamat IP itu.
+- Teks dari pengunjung dibersihkan dengan `cleanText()` sebelum masuk Google Sheets, supaya tidak terbaca sebagai rumus.
+- Data pelanggan (`uploads/`, `Invoices/`) dan `.env.local` tidak boleh masuk git atau image Docker.
+- Port 3001 (bot WhatsApp) hanya bisa dibuka dari komputer server sendiri.
 
 ## Animasi
 
@@ -128,25 +153,42 @@ Semua animasi mati otomatis kalau pengunjung memilih "kurangi gerakan" di perang
 
 Bagian sewa alat di landing sudah memakai backend dashboard.
 
-1. **Katalog.** Landing membaca tab Catalog (`src/lib/catalog/sheet-catalog.ts`). Satu baris = satu unit. Baris dengan nama sama digabung, dan stok = jumlah baris berstatus Tersedia (atau angka di kolom E). Gambar dipilih dari nama alat. Alat baru dengan nama yang tidak dikenali tampil tanpa gambar.
-2. **Pesanan.** Di halaman bayar, tombol "Pesan" memanggil `POST /api/booking/gear`. Harga dihitung ulang di server dari katalog, lalu pesanan dicatat lewat logika kasir dashboard (`/api/order`): baris Orders berstatus Book, jadwal di Schedule, dan unit di Catalog jadi Book. Kodenya `RNT-...`, sama dengan dashboard, jadi QR di nota tetap terbaca.
+1. **Katalog.** Landing membaca tab Catalog (`src/lib/catalog/sheet-catalog.ts`). Satu baris = satu unit. Baris dengan nama sama digabung, dan stok = jumlah baris berstatus Tersedia (atau angka di kolom E). Gambar dipilih dari nama alat. Kolom F (Foto) berisi foto yang diunggah admin dan didahulukan dari gambar bawaan.
+2. **Pesanan.** Di halaman bayar, tombol "Pesan" memanggil `POST /api/booking/gear`. Harga dihitung ulang di server dari katalog, lalu pesanan dicatat lewat logika kasir dashboard (`/api/order`): baris Orders berstatus Book, jadwal di Schedule, dan unit di Catalog jadi Book. Kodenya acak dengan awalan `RNT-` yang sama dengan dashboard, jadi QR di nota tetap terbaca.
 3. **Bayar.** `POST /api/booking/pay` menyiapkan QRIS Midtrans atau rekening transfer. Nominal selalu diambil dari sheet.
 4. **Status.** `GET /api/booking/status` membaca kolom M (Lunas). Untuk QRIS juga dicek langsung ke Midtrans setiap 6 detik. Webhook `/api/webhook/midtrans` tetap jalan, dan keduanya tidak mencatat dua kali.
 
-QRIS baru aktif setelah `MIDTRANS_SERVER_KEY` dan `NEXT_PUBLIC_MIDTRANS_CLIENT_KEY` diisi. Selama masih `isi_...`, landing menyarankan transfer. Transfer dikonfirmasi admin: begitu kolom M diubah jadi Lunas, tombol "Cek status" membawa pembeli ke tiket.
+QRIS baru aktif setelah `MIDTRANS_SERVER_KEY` dan `NEXT_PUBLIC_MIDTRANS_CLIENT_KEY` diisi. Selama masih `isi_...`, landing menyarankan transfer. Transfer dikonfirmasi admin lewat tombol *Transfer Sudah Masuk* di detail pesanan (`/admin`, `PATCH /api/admin/gear-orders`): kolom M jadi Lunas dan pelunasannya dicatat di Cashflow.
+
+## Paket wisata: pesan dulu, bayar setelah dikonfirmasi
+
+1. **Pilih paket dan tanggal.** Kalender mencoret tanggal yang sudah penuh. Kuota diatur admin di tab **Kuota** (`/admin/trip-bookings`): per bulan (`2026-12`) atau per tanggal (`2026-12-28`), untuk satu paket atau `semua` paket. Kalau tidak ada kuota, tanggal selalu terbuka.
+2. **Kirim pesanan.** `POST /api/tour/booking` menghitung ulang harga di server, mengecek kuota, lalu mencatat baris di tab **Bookings** dengan kode `TRP-XXXXXX` dan status *Menunggu konfirmasi*. Pengunjung langsung melihat kodenya di halaman tiket dan bisa mengirimnya ke WhatsApp admin.
+3. **Admin konfirmasi** di `/admin/trip-bookings`: *Terima* (jadi *Belum bayar*) atau *Tolak* (jadi *Ditolak*, dengan alasan). Setelah itu admin bisa langsung membuka WhatsApp pelanggan dengan pesan yang sudah terisi.
+4. **Cek pesanan.** Di `/cek-pesanan` pelanggan memasukkan kode booking. Kalau sudah diterima, bagian bayar muncul: QRIS Midtrans atau transfer.
+5. **Lunas.** QRIS tercatat otomatis (cek ke Midtrans dan webhook). Transfer ditandai admin lewat tombol *Transfer masuk*. Pelunasan juga dicatat di Cashflow.
+
+Pesanan yang menunggu konfirmasi, belum bayar, dan lunas ikut menghitung kuota. Alat tambahan di paket wisata hanya dicatat sebagai teks, tidak memesan unit katalog.
+
+## Tiket tanpa login
+
+Pelanggan tidak punya akun. Kode booking (`TRP-...` atau `RNT-...`) tampil begitu pesanan dibuat, dengan tombol salin. Di `/cek-pesanan` kode itu saja sudah membuka tiketnya: status, tombol bayar, dan tiket lunas untuk ditunjukkan. Tautan `/cek-pesanan?kode=...` langsung membuka tiket.
+
+Karena kode adalah satu-satunya kunci, kode dari website dibuat acak (`src/lib/booking-code.ts`) dan 15 kode salah dalam 10 menit memblokir sementara alamat IP itu. Kode dari kasir (`RNT-1234567-2612`) berupa angka yang bisa ditebak, jadi nama di tiketnya disamarkan.
+
+Browser mengingat kode terakhir (`src/lib/saved-lookup.ts`), jadi di kunjungan berikutnya isiannya sudah terisi.
 
 ## Belum tersambung
 
 Cari `TODO` di folder `src` untuk daftar lengkapnya.
 
-- **Paket wisata** masih simulasi: pembayaran selalu berhasil dan kode booking masih contoh (`MMT-0004`).
-- **Paket bundel alat** (`gearBundles`) masih data tetap di kode. Saat dipesan, bundel dicatat sebagai item khusus tanpa unit katalog.
+- **Pemberitahuan ke pelanggan** masih manual lewat tautan WhatsApp dari dashboard, belum lewat bot.
+- **Batas permintaan** (rate limit) API pesanan dan cek pesanan disimpan di memori server, jadi ter-reset saat server mulai ulang.
+- **Paket bundel alat** isinya bisa diedit, tapi saat dipesan bundel dicatat sebagai item khusus tanpa unit katalog.
 - **Ketersediaan** dihitung dari status unit saat ini, belum per tanggal.
 - **Nomor rekening** dan **kunci Midtrans** di `.env.local` masih contoh.
-- **Jadwal, harga paket wisata, dan nomor WhatsApp** menunggu data asli dari klien.
+- **Jadwal, harga paket wisata, dan nomor WhatsApp** menunggu data asli dari klien. Jarak dan tips di slideshow tempat ikonik juga perlu dicek klien.
 
 ## Sumber foto
 
 Foto dari Unsplash: Rowan Heuvel, Zongnan Bao, Rahul Bhosale, Yulia Agnis, Andiko Baskoro, Ace Lang, Aang Irawan, Axel Bimashanda, Rewardy Fahmi, Satryatama, Jimmy Liu, said alamri, Jesse Gardner, Felix M. Dorn, Ali Kazal, Bulbul Ahmed, HEAD Accessories, iuliu illes, Daniel Lincoln, Alireza Shojaei, Clay Banks (jeep).
-
-Foto Pajero Sport dari Wikimedia Commons (CC0), oleh Retired electrician: "Moscow, Mitsubishi Pajero Sport, Aug 2025 02.jpg". Fotonya dibalik supaya mobil menghadap kanan.

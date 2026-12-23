@@ -16,15 +16,18 @@ const weekdays = {
 const text = {
   previous: loc("Bulan sebelumnya", "Previous month"),
   next: loc("Bulan berikutnya", "Next month"),
+  full: loc("penuh", "full"),
 };
 
 interface Props {
   value: string;
   onChange: (iso: string) => void;
   className?: string;
+  /** Tanggal yang sudah penuh: dicoret dan tidak bisa dipilih */
+  isFull?: (iso: string) => boolean;
 }
 
-export function DatePicker({ value, onChange, className }: Props) {
+export function DatePicker({ value, onChange, className, isFull }: Props) {
   const { lang, t } = useLang();
   const [month, setMonth] = useState(0);
   const { first, days } = getCalendarMonth(month);
@@ -51,26 +54,28 @@ export function DatePicker({ value, onChange, className }: Props) {
             {weekday}
           </span>
         ))}
-        {days.map((day, index) =>
-          day ? (
+        {days.map((day, index) => {
+          if (!day) return <span key={`kosong-${index}`} />;
+          const full = !day.disabled && !!isFull?.(day.iso);
+          return (
             <button
               key={day.iso}
               type="button"
-              disabled={day.disabled}
+              disabled={day.disabled || full}
               aria-pressed={day.iso === value}
-              aria-label={formatDate(day.iso, lang)}
+              aria-label={full ? `${formatDate(day.iso, lang)}, ${t(text.full)}` : formatDate(day.iso, lang)}
               onClick={() => onChange(day.iso)}
               className={cn(
                 "h-11.5 rounded-[10px] bg-mist font-sans font-medium transition-colors duration-250 not-disabled:hover:bg-sky disabled:bg-transparent disabled:text-[#6b7880]",
+                full && "line-through decoration-2",
                 day.iso === value && "bg-ocean font-bold text-white not-disabled:hover:bg-ocean",
+                day.iso === value && full && "bg-[#8c1d18]",
               )}
             >
               {day.day}
             </button>
-          ) : (
-            <span key={`kosong-${index}`} />
-          ),
-        )}
+          );
+        })}
       </div>
     </div>
   );

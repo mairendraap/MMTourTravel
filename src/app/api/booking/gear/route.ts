@@ -1,10 +1,16 @@
 import { NextResponse } from 'next/server';
+import { rateLimited, TOO_MANY } from '@/lib/rate-limit';
 import { createWebGearOrder, OrderInputError, type WebGearOrderInput } from '@/lib/orders/web-gear-order';
 
 export const dynamic = 'force-dynamic';
 
 /** Landing: membuat pesanan sewa alat (status Book) dari isi keranjang. */
 export async function POST(request: Request) {
+  // Setiap pesanan menahan stok, jadi dibatasi supaya katalog tidak bisa dihabiskan satu orang.
+  if (rateLimited(request, 'gear-booking', 10, 10 * 60_000)) {
+    return NextResponse.json({ success: false, error: TOO_MANY }, { status: 429 });
+  }
+
   let input: WebGearOrderInput;
   try {
     input = await request.json();

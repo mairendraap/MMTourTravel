@@ -1,8 +1,12 @@
 import { NextResponse } from 'next/server';
+import { denyUnlessAdmin } from '@/lib/admin-auth';
 
 const midtransClient = require('midtrans-client');
 
 export async function POST(request: Request) {
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
+
   try {
     const { orderId, grossAmount, customerName, customerPhone } = await request.json();
 

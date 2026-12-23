@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { bankAccount, chargeQris, midtransReady, readOrder } from '@/lib/orders/payment';
+import { rateLimited, recordCodeMiss, TOO_MANY, tooManyCodeMisses } from '@/lib/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,9 +11,16 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: false, error: 'Permintaan tidak valid.' }, { status: 400 });
   }
 
+  if (tooManyCodeMisses(request) || rateLimited(request, 'lookup-pay', 20, 10 * 60_000)) {
+    return NextResponse.json({ success: false, error: TOO_MANY }, { status: 429 });
+  }
+
   try {
     const order = await readOrder(orderId);
-    if (!order) return NextResponse.json({ success: false, error: 'Pesanan tidak ditemukan.' }, { status: 404 });
+    if (!order) {
+      recordCodeMiss(request);
+      return NextResponse.json({ success: false, error: 'Pesanan tidak ditemukan.' }, { status: 404 });
+    }
     if (order.paymentStatus.toLowerCase() === 'lunas') {
       return NextResponse.json({ success: true, method, paid: true, total: order.total });
     }

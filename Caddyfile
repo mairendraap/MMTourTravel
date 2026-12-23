@@ -1,4 +1,6 @@
 mmbeaujourney.com, www.mmbeaujourney.com {
+    header Strict-Transport-Security "max-age=31536000"
+
     handle {
         reverse_proxy mmtourandtravel-dashboard:3000
     }

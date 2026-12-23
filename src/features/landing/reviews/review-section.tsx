@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { site } from "@/content/site";
+import { useContent } from "@/hooks/use-content";
 import { useLang } from "@/hooks/use-lang";
 import { loc } from "@/lib/localized";
 import { StarField } from "./star-field";
@@ -35,6 +35,7 @@ const starColor = (index: number) => {
 
 export function ReviewSection() {
   const { t } = useLang();
+  const { contact } = useContent();
   const arenaRef = useRef<HTMLDivElement>(null);
   const fieldRef = useRef<StarField | null>(null);
 
@@ -62,7 +63,7 @@ export function ReviewSection() {
             <button type="button" onClick={() => fieldRef.current?.drop()} className={textLink}>
               {t(text.dropAgain)}
             </button>
-            <a href={site.mapsUrl} target="_blank" rel="noopener" className={textLink}>
+            <a href={contact.mapsUrl} target="_blank" rel="noopener" className={textLink}>
               {t(text.readMore)}
             </a>
           </div>

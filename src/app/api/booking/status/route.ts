@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { midtransReady, readOrder, syncQrisPayment, type PaymentState } from '@/lib/orders/payment';
+import { recordCodeMiss, TOO_MANY, tooManyCodeMisses } from '@/lib/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,9 +16,14 @@ export async function GET(request: Request) {
     return NextResponse.json({ success: false, error: 'orderId tidak valid.' }, { status: 400 });
   }
 
+  if (tooManyCodeMisses(request)) return NextResponse.json({ success: false, error: TOO_MANY }, { status: 429 });
+
   try {
     const order = await readOrder(orderId);
-    if (!order) return NextResponse.json({ success: false, error: 'Pesanan tidak ditemukan.' }, { status: 404 });
+    if (!order) {
+      recordCodeMiss(request);
+      return NextResponse.json({ success: false, error: 'Pesanan tidak ditemukan.' }, { status: 404 });
+    }
 
     let status: PaymentState = order.paymentStatus.toLowerCase() === 'lunas' ? 'paid' : 'pending';
     // ref harus milik order ini, supaya tidak bisa memakai pembayaran order lain.

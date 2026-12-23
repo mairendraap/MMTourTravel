@@ -1,8 +1,8 @@
 "use client";
 
 import type { CSSProperties } from "react";
-import { packages } from "@/content/packages";
 import { PosterArt, posterFocus, posterWordClass } from "@/features/booking/shared/poster-art";
+import { useContent } from "@/hooks/use-content";
 import { useLang } from "@/hooks/use-lang";
 import { cn } from "@/lib/cn";
 import { formatRupiah } from "@/lib/format";
@@ -11,6 +11,7 @@ import type { TourPackage } from "@/types";
 
 /** Empat poster paket. Di layar lebar, poster yang dipilih melebar. */
 export function PackageOptions() {
+  const { packages } = useContent();
   const packageId = useBookingStore((state) => state.packageId);
   const setPackage = useBookingStore((state) => state.setPackage);
 

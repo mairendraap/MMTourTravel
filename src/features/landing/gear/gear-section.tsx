@@ -1,14 +1,16 @@
 "use client";
 
+import { EditButton } from "@/features/admin/edit-button";
 import { ButtonLink } from "@/components/ui/button";
 import { QuantityStepper } from "@/components/ui/quantity-stepper";
-import { gearBundles, useGearItems } from "@/content/gear";
+import { useContent } from "@/hooks/use-content";
 import { useLang } from "@/hooks/use-lang";
 import { formatDays } from "@/lib/format";
 import { loc } from "@/lib/localized";
 import { whatsappLink } from "@/lib/whatsapp";
 import { useBookingStore } from "@/stores/booking-store";
 import type { GearItem, GearKind } from "@/types";
+import { useEditing } from "@/stores/admin-store";
 import { BundleCard } from "./bundle-card";
 import { GearCard } from "./gear-card";
 import { GearDock } from "./gear-dock";
@@ -55,7 +57,9 @@ const orderOf = (item: GearItem) => {
 
 export function GearSection() {
   const { lang, t } = useLang();
-  const items = useGearItems().toSorted((a, b) => orderOf(a) - orderOf(b));
+  const { gear, bundles } = useContent();
+  const editing = useEditing();
+  const items = gear.toSorted((a, b) => orderOf(a) - orderOf(b));
   const days = useBookingStore((state) => state.days);
   const changeDays = useBookingStore((state) => state.changeDays);
 
@@ -83,6 +87,18 @@ export function GearSection() {
           <GearCard key={item.id} item={item} />
         ))}
 
+        {editing && (
+          <article className="flex min-h-92.5 flex-col rounded-2xl border-3 border-dashed border-forest p-4 md:min-h-0 md:p-5">
+            <h3 className="text-[min(6.4vw,26px)]/[.96] font-extrabold tracking-[-.045em] md:text-[clamp(27px,2.9vw,42px)]/[.96]">
+              Alat baru
+            </h3>
+            <p className="mt-3.5 leading-normal">Langsung tampil di web dan masuk ke tab Catalog.</p>
+            <EditButton target={{ section: "gear" }} className="mt-auto min-h-12 px-2">
+              Tambah alat
+            </EditButton>
+          </article>
+        )}
+
         <article className="flex min-h-92.5 flex-col rounded-2xl bg-sand p-4 md:min-h-0 md:p-5">
           <h3 className="text-[min(6.4vw,26px)]/[.96] font-extrabold tracking-[-.045em] md:text-[clamp(27px,2.9vw,42px)]/[.96]">
             {t(text.otherTitle)}
@@ -93,7 +109,7 @@ export function GearSection() {
           </ButtonLink>
         </article>
 
-        {gearBundles.map((bundle) => (
+        {bundles.map((bundle) => (
           <BundleCard key={bundle.id} bundle={bundle} />
         ))}
       </div>

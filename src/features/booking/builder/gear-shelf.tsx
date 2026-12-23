@@ -1,8 +1,8 @@
 "use client";
 
-import { gearBundles, useGearItems } from "@/content/gear";
 import { GearControl } from "@/features/booking/shared/gear-control";
 import { GearThumb } from "@/features/landing/gear/gear-thumb";
+import { useContent } from "@/hooks/use-content";
 import { useLang } from "@/hooks/use-lang";
 import { isIncludedInPackage } from "@/lib/booking";
 import { cn } from "@/lib/cn";
@@ -19,9 +19,9 @@ const text = {
 /** Rak alat sewa. `compact` untuk di dalam panel. */
 export function GearShelf({ compact }: { compact?: boolean }) {
   const { t } = useLang();
+  const { gear: gearItems, bundles } = useContent();
   const { cart, mode, packageId } = useBookingStore();
-  const gearItems = useGearItems();
-  const bundlesInCart = gearBundles.filter((bundle) => cart[bundle.id]);
+  const bundlesInCart = bundles.filter((bundle) => cart[bundle.id]);
 
   return (
     <>

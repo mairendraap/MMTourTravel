@@ -1,7 +1,7 @@
 "use client";
 
 import { QuantityStepper } from "@/components/ui/quantity-stepper";
-import { getGear } from "@/content/gear";
+import { getGear } from "@/lib/gear";
 import { useLang } from "@/hooks/use-lang";
 import { cn } from "@/lib/cn";
 import { loc } from "@/lib/localized";

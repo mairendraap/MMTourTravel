@@ -1,6 +1,8 @@
 import { google } from 'googleapis';
 import { getSpreadsheetId, googleCredentials } from '@/lib/google-sheets';
+import { saveUpload } from '@/lib/uploads';
 import { NextResponse } from 'next/server';
+import { denyUnlessAdmin } from '@/lib/admin-auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,6 +19,9 @@ const auth = new google.auth.GoogleAuth({
 const sheets = google.sheets({ version: 'v4', auth });
 
 export async function POST(request: Request) {
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
+
   try {
     const { 
       orderId, 
@@ -35,22 +40,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: 'orderId diperlukan' }, { status: 400 });
     }
 
-    const saveImageLocally = async (base64Image: string, fileName: string) => {
+    const saveImageLocally = (base64Image: string, fileName: string) => {
       try {
-        const base64Data = base64Image.replace(/^data:image\/\w+;base64,/, '');
-        const buffer = Buffer.from(base64Data, 'base64');
-        const fs = require('fs');
-        const path = require('path');
-        
-        const uploadsDir = path.join(process.cwd(), 'public', 'uploads');
-        if (!fs.existsSync(uploadsDir)) {
-          fs.mkdirSync(uploadsDir, { recursive: true });
-        }
-        
-        const filePath = path.join(uploadsDir, fileName);
-        fs.writeFileSync(filePath, buffer);
-        
-        return `/uploads/${fileName}`;
+        return saveUpload(fileName, base64Image);
       } catch (e) {
         console.error('Save local error:', e);
         return 'Gagal Upload';
@@ -61,16 +53,16 @@ export async function POST(request: Request) {
     let customerLink = 'Tidak Ada';
     
     if (photoKtp && photoKtp.startsWith('data:image')) {
-      ktpLink = await saveImageLocally(photoKtp, `KTP_PICKUP_${orderId}.jpg`) || 'Gagal Upload';
+      ktpLink = saveImageLocally(photoKtp, `KTP_PICKUP_${orderId}.jpg`) || 'Gagal Upload';
     }
     
     if (photoCustomer && photoCustomer.startsWith('data:image')) {
-      customerLink = await saveImageLocally(photoCustomer, `WAJAH_PICKUP_${orderId}.jpg`) || 'Gagal Upload';
+      customerLink = saveImageLocally(photoCustomer, `WAJAH_PICKUP_${orderId}.jpg`) || 'Gagal Upload';
     }
 
     let proofLink = photoProofUrl || '';
     if (photoProofUrl && photoProofUrl.startsWith('data:image')) {
-      proofLink = await saveImageLocally(photoProofUrl, `TRANSFER_PICKUP_${orderId}.jpg`) || 'Gagal Upload';
+      proofLink = saveImageLocally(photoProofUrl, `TRANSFER_PICKUP_${orderId}.jpg`) || 'Gagal Upload';
     }
 
     // 1. Update Orders sheet — find ALL rows with this orderId (handles legacy duplicates)
