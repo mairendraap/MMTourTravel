@@ -7,6 +7,7 @@ import { newBookingCode } from '@/lib/booking-code';
 import { cleanPhone, cleanText } from '@/lib/clean-text';
 import { readCatalog } from '@/lib/catalog/sheet-catalog';
 import { inTurn } from '@/lib/in-turn';
+import { isLogged, logPayment, type Payment } from '@/lib/orders/cashflow';
 import { getSpreadsheetId, sheetsApi } from '@/lib/google-sheets';
 import { ALL_PACKAGES, remainingSeats, type QuotaLimit } from './quota';
 
@@ -273,39 +274,24 @@ export async function updateBooking(
   });
 }
 
-/** Mencatat pembayaran lunas paket wisata dan menambah baris di Cashflow. Aman dipanggil berkali-kali. */
-export const markBookingPaid = (code: string, nominalPaid: number, method: string) =>
-  inTurn('bookings', () => recordPayment(code, nominalPaid, method));
+/** Mencatat uang yang masuk untuk paket wisata: satu baris di Cashflow, lalu statusnya jadi Lunas. Aman dipanggil berkali-kali. */
+export const markBookingPaid = (code: string, payment: Payment) => inTurn('bookings', () => recordPayment(code, payment));
 
-async function recordPayment(code: string, nominalPaid: number, method: string) {
+async function recordPayment(code: string, payment: Payment) {
   const booking = await findBooking(code);
-  if (!booking) return false;
-  if (booking.status === 'paid') return true;
+  if (!booking) {
+    console.error(`Pembayaran ${payment.ref ?? ''} masuk untuk pesanan yang tidak ada: ${code}`);
+    return;
+  }
+  const open = booking.status === 'unpaid';
+  if (!open && !payment.ref) return;
 
-  await updateBooking(booking, { status: 'paid', paymentMethod: method, paidAt: timestamp() });
-
-  const { date, time } = jakartaStamp();
-  await sheetsApi().spreadsheets.values.append({
-    spreadsheetId: getSpreadsheetId(),
-    range: 'Cashflow!A:A',
-    valueInputOption: 'USER_ENTERED',
-    insertDataOption: 'INSERT_ROWS',
-    requestBody: {
-      values: [
-        [
-          date,
-          time,
-          code,
-          booking.name,
-          'Pelunasan Trip',
-          method,
-          nominalPaid,
-          method === 'QRIS Midtrans' ? 'Midtrans Auto-Verified' : 'Dikonfirmasi admin',
-        ],
-      ],
-    },
-  });
-  return true;
+  // Uangnya sudah diterima Midtrans, jadi selalu dicatat, juga kalau pesanannya sudah dibatalkan atau sudah lunas.
+  if (!(await isLogged(payment))) {
+    const type = open ? 'Pelunasan Trip' : booking.status === 'paid' ? 'Trip dibayar dobel, perlu dikembalikan' : 'Trip batal dibayar, perlu dikembalikan';
+    await logPayment(code, booking.name, type, payment);
+  }
+  if (open) await updateBooking(booking, { status: 'paid', paymentMethod: payment.method, paidAt: timestamp() });
 }
 
 export { timestamp as bookingTimestamp };

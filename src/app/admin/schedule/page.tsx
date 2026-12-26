@@ -149,7 +149,7 @@ export default function SchedulePage() {
           </div>
           <div>
             <label class="block text-sm font-medium mb-1">Upload Bukti Transfer / QRIS (Opsional)</label>
-            <input id="swal-bukti" type="file" accept="image/*" class="w-full border p-2 rounded text-sm" />
+            <input id="swal-bukti" type="file" accept="image/jpeg,image/png,image/webp" class="w-full border p-2 rounded text-sm" />
           </div>
         </div>
       `,
@@ -185,9 +185,9 @@ export default function SchedulePage() {
             body: formData
           });
           const uploadData = await uploadRes.json();
-          if (uploadData.success) {
-            proofUrl = uploadData.url;
-          }
+          // Berhenti sebelum mencatat apa pun, supaya trip tidak selesai tanpa bukti yang dipilih admin.
+          if (!uploadData.success) throw new Error('Bukti transfer belum tersimpan. ' + (uploadData.error || 'Coba lagi.'));
+          proofUrl = uploadData.url;
         }
 
         // Post to Finance

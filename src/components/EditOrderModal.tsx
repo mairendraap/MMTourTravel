@@ -3,10 +3,11 @@
 import { calculateDays, parseOrderItems } from '@/utils/order-utils';
 import { UnitStatus } from '@/components/UnitStatus';
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { X, Search, Plus, Trash2, Save, ShoppingCart, Camera, Image as ImageIcon, RefreshCcw, CheckCircle } from 'lucide-react';
+import { X, Search, Plus, Trash2, Save, ShoppingCart, Camera, Image as ImageIcon, CheckCircle } from 'lucide-react';
 import Swal from 'sweetalert2';
 import Webcam from 'react-webcam';
-import { playBeep, playShutter, playSuccess } from '@/utils/sound';
+import { playBeep } from '@/utils/sound';
+import CashierQris from '@/components/CashierQris';
 
 interface EditOrderModalProps {
   order: any;
@@ -36,14 +37,9 @@ export default function EditOrderModal({ order, onClose, onSuccess }: EditOrderM
   const [additionalPaymentMethod, setAdditionalPaymentMethod] = useState('Cash');
   const [additionalDpNominal, setAdditionalDpNominal] = useState(0);
 
-  // QRIS and Camera states
-  const [qrisUrl, setQrisUrl] = useState<string | null>(null);
-  const [qrisLoading, setQrisLoading] = useState(false);
-  const [midtransOrderId, setMidtransOrderId] = useState<string | null>(null);
   const [photoTransfer, setPhotoTransfer] = useState<string | null>(null);
   const [captureMode, setCaptureMode] = useState<'transfer' | null>(null);
   const webcamRef = useRef<Webcam>(null);
-  const qrisSavedRef = useRef(false);
 
   const capture = useCallback(() => {
     const imageSrc = webcamRef.current?.getScreenshot();
@@ -105,78 +101,8 @@ export default function EditOrderModal({ order, onClose, onSuccess }: EditOrderM
   const alreadyPaid = current.originalPaid + current.additionalPaid;
   const sisaTagihan = Math.max(0, newGrandTotal - alreadyPaid);
 
-  useEffect(() => {
-    if (additionalPaymentMethod === 'QRIS' && !qrisUrl && order) {
-      const nominal = additionalPaymentStatus === 'DP' ? Number(additionalDpNominal || 0) : sisaTagihan;
-      if (nominal > 0) {
-        const timer = setTimeout(() => {
-          generateQris(Math.round(nominal));
-        }, 800);
-        return () => clearTimeout(timer);
-      }
-    }
-  }, [additionalPaymentMethod, additionalPaymentStatus, additionalDpNominal, sisaTagihan, qrisUrl, order]);
-
-  const generateQris = async (nominal: number) => {
-    setQrisLoading(true);
-    try {
-      const res = await fetch('/api/payment/qris', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          orderId: order.id,
-          grossAmount: nominal,
-        })
-      });
-      const data = await res.json();
-      if (data.success) {
-        setQrisUrl(data.qrCodeUrl);
-        setMidtransOrderId(data.midtransOrderId);
-      } else {
-        throw new Error(data.error);
-      }
-    } catch (err: any) {
-      if (err.message.includes('orderId') && err.message.includes('grossAmount')) return;
-      Swal.fire('Error', 'Gagal memuat QRIS: ' + err.message, 'error');
-    } finally {
-      setQrisLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    let interval: NodeJS.Timeout;
-    if (qrisUrl && midtransOrderId) {
-      interval = setInterval(async () => {
-        try {
-          const res = await fetch(`/api/payment/status?orderId=${midtransOrderId}`);
-          const data = await res.json();
-          if (data.success && (data.transaction_status === 'settlement' || data.transaction_status === 'capture')) {
-            clearInterval(interval);
-            playSuccess();
-            // Auto-save after QRIS payment success
-            if (!qrisSavedRef.current) {
-              qrisSavedRef.current = true;
-              Swal.fire({
-                title: 'Pembayaran QRIS Berhasil!',
-                text: 'Menyimpan pesanan otomatis...',
-                icon: 'success',
-                timer: 1500,
-                showConfirmButton: false,
-                allowOutsideClick: false
-              });
-              // Small delay to let the success animation show
-              setTimeout(() => {
-                handleSave();
-              }, 1600);
-            }
-          }
-        } catch (e) {
-          console.error('Failed to poll status', e);
-        }
-      }, 5000);
-    }
-    return () => clearInterval(interval);
-  }, [qrisUrl, midtransOrderId]);
+  // Dibayar QRIS: pesanan tersimpan sendiri setelah uangnya masuk, bukan lewat tombol Simpan.
+  const waitsForQris = additionalPaymentMethod === 'QRIS' && (additionalPaymentStatus === 'DP' || additionalPaymentStatus === 'Lunas');
 
   const handleSave = async () => {
     if (addedItems.length === 0) {
@@ -251,7 +177,7 @@ export default function EditOrderModal({ order, onClose, onSuccess }: EditOrderM
       onKeyDown={(e) => {
         if (e.key === 'Enter') {
           e.preventDefault();
-          handleSave();
+          if (!waitsForQris && !isSaving) handleSave();
         }
       }}
     >
@@ -401,32 +327,15 @@ export default function EditOrderModal({ order, onClose, onSuccess }: EditOrderM
                 </div>
               )}
 
-              {(additionalPaymentStatus === 'DP' || additionalPaymentStatus === 'Lunas') && additionalPaymentMethod === 'QRIS' && (
-                <div className="mt-4 flex flex-col items-center justify-center p-4 bg-white border border-gray-200 rounded-lg">
-                  {qrisLoading ? (
-                    <div className="flex flex-col items-center justify-center py-6">
-                      <RefreshCcw className="w-8 h-8 animate-spin text-sky-600 mb-2" />
-                      <p className="text-sm font-medium text-gray-600">Membuat QRIS...</p>
-                    </div>
-                  ) : qrisUrl ? (
-                    <div className="flex flex-col items-center w-full">
-                      <img src="/qris-logo.png" alt="QRIS" className="h-8 mx-auto mb-2 object-contain" />
-                      <div className="bg-white p-2 border-2 border-gray-100 rounded-xl mb-3 shadow-sm w-full max-w-[250px]">
-                        <img src={qrisUrl} alt="QRIS Payment" className="w-full h-auto object-contain" />
-                      </div>
-                      <p className="text-[10px] text-gray-400 text-center px-4">Didukung oleh Midtrans. Saldo akan otomatis terverifikasi jika pembayaran berhasil.</p>
-                    </div>
-                  ) : (
-                    <button 
-                      onClick={() => {
-                        let nominal = additionalPaymentStatus === 'DP' ? Number(additionalDpNominal || 0) : sisaTagihan;
-                        if (nominal > 0) generateQris(Math.round(nominal));
-                      }}
-                      className="text-sky-600 text-sm font-bold flex items-center gap-1 mt-2"
-                    >
-                      <RefreshCcw className="w-4 h-4" /> Buat Ulang QRIS
-                    </button>
-                  )}
+              {waitsForQris && (
+                <div className="mt-4">
+                  <CashierQris
+                    orderId={order.id}
+                    amount={Math.round(additionalPaymentStatus === 'DP' ? Number(additionalDpNominal || 0) : sisaTagihan)}
+                    customerName={order.customer}
+                    customerPhone={order.phone}
+                    onPaid={handleSave}
+                  />
                 </div>
               )}
 
@@ -476,8 +385,8 @@ export default function EditOrderModal({ order, onClose, onSuccess }: EditOrderM
 
         <div className="p-4 border-t border-gray-100 bg-gray-50 shrink-0 flex justify-end gap-3 rounded-b-2xl">
           <button onClick={onClose} className="px-5 py-2.5 text-gray-600 font-medium hover:bg-gray-200 rounded-lg transition-colors">Batal</button>
-          <button onClick={handleSave} disabled={isSaving || addedItems.length === 0} className="px-6 py-2.5 bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white font-bold rounded-lg shadow-sm flex items-center gap-2 transition-colors">
-            {isSaving ? 'Menyimpan...' : <><Save className="w-4 h-4" /> Simpan Perubahan</>}
+          <button onClick={handleSave} disabled={isSaving || addedItems.length === 0 || waitsForQris} className="px-6 py-2.5 bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white font-bold rounded-lg shadow-sm flex items-center gap-2 transition-colors">
+            {isSaving ? 'Menyimpan...' : waitsForQris ? 'Menunggu QRIS dibayar' : <><Save className="w-4 h-4" /> Simpan Perubahan</>}
           </button>
         </div>
       </div>

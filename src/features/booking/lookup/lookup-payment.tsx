@@ -4,13 +4,15 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { PaymentDetail } from "@/features/booking/payment/methods/payment-box";
+import { QrisImage } from "@/features/booking/payment/methods/qris-image";
 import { useLang } from "@/hooks/use-lang";
 import { formatRupiah } from "@/lib/format";
 import { loc } from "@/lib/localized";
 import {
+  fetchPaymentState,
   lookupBooking,
   PaymentError,
-  prepareLookupPayment,
+  preparePayment,
   type LookedUpBooking,
   type PaymentInfo,
   type PaymentMethodId,
@@ -31,7 +33,6 @@ const text = {
     "Pindai dengan aplikasi bank atau e-wallet apa pun yang mendukung QRIS. Status berubah sendiri setelah pembayaran masuk.",
     "Scan with any bank or e-wallet app that supports QRIS. The status updates by itself once the payment arrives.",
   ),
-  qrAlt: loc("Kode QRIS untuk membayar pesanan ini", "QRIS code to pay for this booking"),
   qrisOff: loc(
     "QRIS sedang disiapkan. Untuk sekarang bayar lewat transfer bank.",
     "QRIS is being set up. For now please pay by bank transfer.",
@@ -62,19 +63,19 @@ const POLL_MS = 6000;
 
 interface Props {
   booking: LookedUpBooking;
-  /** Dipanggil dengan data terbaru setelah pembayaran tercatat */
-  onPaid: (booking: LookedUpBooking) => void;
+  /** Dipanggil dengan data terbaru setelah pembayaran tercatat atau status pesanan berubah */
+  onUpdate: (booking: LookedUpBooking) => void;
 }
 
 /** Pembayaran di halaman cek pesanan, untuk pesanan yang sudah dikonfirmasi admin. */
-export function LookupPayment({ booking, onPaid }: Props) {
+export function LookupPayment({ booking, onUpdate }: Props) {
   const { t } = useLang();
   const [method, setMethod] = useState<PaymentMethodId>("qris");
   const [info, setInfo] = useState<PaymentInfo | null>(null);
   const [busy, setBusy] = useState<string | false>(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const total = formatRupiah(booking.total);
+  const total = formatRupiah(info?.total ?? booking.total);
 
   const fail = (cause: unknown) => setError(cause instanceof PaymentError ? cause.message : t(text.failed));
 
@@ -84,8 +85,8 @@ export function LookupPayment({ booking, onPaid }: Props) {
     setNotice("");
     setInfo(null);
     try {
-      const next = await prepareLookupPayment(booking.code, chosen);
-      if (next.paid) onPaid(await lookupBooking(booking.code));
+      const next = await preparePayment(booking.code, chosen);
+      if (next.paid) onUpdate(await lookupBooking(booking.code));
       else setInfo(next);
     } catch (cause) {
       fail(cause);
@@ -104,9 +105,28 @@ export function LookupPayment({ booking, onPaid }: Props) {
   }, [method]);
 
   const ref = info?.method === "qris" ? info.midtransOrderId : undefined;
+
+  /** Baca ulang pesanan. true kalau masih harus dibayar. */
+  const refresh = async () => {
+    const latest = await lookupBooking(booking.code);
+    onUpdate(latest);
+    return latest.canPay;
+  };
+
+  /** QR sudah dibayar atau hangus. Kalau pesanannya masih belum lunas, tawarkan QR baru. */
+  const finish = async () => {
+    if (!(await refresh())) return;
+    setInfo(null);
+    setNotice("");
+    setError(t(text.expired));
+  };
+
   const onPoll = useEffectEvent(async (midtransOrderId: string) => {
-    const latest = await lookupBooking(booking.code, midtransOrderId).catch(() => null);
-    if (latest?.status === "paid") onPaid(latest);
+    try {
+      if ((await fetchPaymentState(booking.code, midtransOrderId)) !== "pending") await finish();
+    } catch {
+      // Koneksi sempat putus: dicoba lagi di giliran berikutnya.
+    }
   });
   useEffect(() => {
     if (!ref) return;
@@ -119,9 +139,8 @@ export function LookupPayment({ booking, onPaid }: Props) {
     setError("");
     setNotice("");
     try {
-      const latest = await lookupBooking(booking.code, ref);
-      if (latest.status === "paid") onPaid(latest);
-      else setNotice(t(text.notYet));
+      if (ref && (await fetchPaymentState(booking.code, ref)) !== "pending") await finish();
+      else if (await refresh()) setNotice(t(text.notYet));
     } catch (cause) {
       fail(cause);
     } finally {
@@ -161,9 +180,7 @@ export function LookupPayment({ booking, onPaid }: Props) {
       return (
         <>
           <p className="text-slate">{t(text.scan)}</p>
-          {/* Gambar QR dari Midtrans, alamatnya berubah tiap transaksi. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={info.qrCodeUrl} alt={t(text.qrAlt)} className="mx-auto my-5 block aspect-square w-full max-w-64" />
+          <QrisImage info={info} className="max-w-64" />
           <PaymentDetail label={t(text.amount)} value={total} />
           <Button onClick={check} disabled={!!busy} className="w-full">
             {busy || t(text.check)}

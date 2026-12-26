@@ -157,7 +157,7 @@ export function LookupView({ initialCode }: { initialCode: string }) {
         </div>
         {booking.canPay && (
           <div className="mt-8 max-w-130">
-            <LookupPayment key={booking.code} booking={booking} onPaid={setBooking} />
+            <LookupPayment key={booking.code} booking={booking} onUpdate={setBooking} />
           </div>
         )}
       </main>

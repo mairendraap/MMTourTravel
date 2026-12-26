@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { denyUnlessAdmin } from '@/lib/admin-auth';
 import { google } from 'googleapis';
 import { getSpreadsheetId, googleCredentials } from '@/lib/google-sheets';
+import { sheetLink } from '@/lib/uploads';
 
 export const dynamic = 'force-dynamic';
 
@@ -90,7 +91,7 @@ export async function POST(req: Request) {
       range: 'Cashflow!A:H',
       valueInputOption: 'USER_ENTERED',
       requestBody: {
-        values: [[date, time, orderId, customerName, type, paymentMethod, amount, proofUrl || '']],
+        values: [[date, time, orderId, customerName, type, paymentMethod, amount, sheetLink(proofUrl)]],
       },
     });
 

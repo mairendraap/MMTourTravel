@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { isAdmin } from '@/lib/admin-auth';
-import { markOrderPaid, readOrder } from '@/lib/orders/payment';
+import { cancelQris, markOrderPaid, readOrder } from '@/lib/orders/payment';
 
 /**
  * Dashboard: transfer untuk sewa alat dari website sudah dicek admin → Lunas, dicatat di Cashflow.
@@ -16,7 +16,8 @@ export async function PATCH(request: Request) {
     if (order.paymentStatus !== 'Booking' || order.status !== 'Book') {
       return NextResponse.json({ success: false, error: 'Pesanan ini sudah dibayar atau sudah diproses. Muat ulang halaman.' }, { status: 409 });
     }
-    await markOrderPaid(order.orderId, order.due, 'Transfer Bank');
+    await markOrderPaid(order.orderId, { nominal: order.due, method: 'Transfer Bank' });
+    await cancelQris(order.orderId);
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error('Gagal mencatat transfer sewa alat:', error);

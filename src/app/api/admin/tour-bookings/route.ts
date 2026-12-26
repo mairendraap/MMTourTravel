@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { isAdmin } from '@/lib/admin-auth';
+import { inTurn } from '@/lib/in-turn';
+import { cancelQris } from '@/lib/orders/payment';
 import { readSiteContent } from '@/lib/content/sheet-content';
 import { computeLimits, findBooking, markBookingPaid, readBookings, readQuotaRows, updateBooking } from '@/lib/tours/bookings';
 
@@ -49,12 +51,17 @@ export async function PATCH(request: Request) {
   }
 
   try {
-    if (action === 'paid') await markBookingPaid(booking.code, booking.total, 'Transfer Bank');
+    if (action === 'paid') await markBookingPaid(booking.code, { nominal: booking.total, method: 'Transfer Bank' });
     else
-      await updateBooking(booking, {
-        status: action === 'accept' ? 'unpaid' : action === 'reject' ? 'rejected' : 'cancelled',
-        remark: String(remark).trim(),
-      });
+      // Bergiliran dengan pencatatan pembayaran, supaya pembatalan tidak tertimpa status Lunas.
+      await inTurn('bookings', () =>
+        updateBooking(booking, {
+          status: action === 'accept' ? 'unpaid' : action === 'reject' ? 'rejected' : 'cancelled',
+          remark: String(remark).trim(),
+        }),
+      );
+    // QR yang masih tampil di HP pelanggan tidak boleh bisa dibayar lagi.
+    if (action !== 'accept') await cancelQris(booking.code);
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error('Gagal mengubah pesanan trip:', error);

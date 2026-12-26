@@ -57,16 +57,20 @@ export interface PaymentInfo {
   qrCodeUrl?: string;
   /** ID transaksi Midtrans, dipakai untuk cek status */
   midtransOrderId?: string;
+  /** Midtrans masih sandbox: QR ini tidak memindahkan uang sungguhan */
+  testMode?: boolean;
   bank?: { ready: boolean; bank: string; number: string; owner: string };
 }
 
-export const preparePayment = (orderId: string, method: PaymentMethodId) =>
-  call<PaymentInfo>("/api/booking/pay", {
+/** QRIS atau rekening transfer untuk pesanan yang sudah ada. Nominalnya dihitung server. */
+export const preparePayment = (code: string, method: PaymentMethodId) =>
+  call<PaymentInfo>("/api/cek-pesanan/bayar", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ orderId, method }),
+    body: JSON.stringify({ code, method }),
   });
 
+/** Status bayar. `ref` (ID transaksi QRIS) menanyakan QR itu saja, tanpa `ref` menanyakan pesanannya. */
 export const fetchPaymentState = async (orderId: string, ref?: string) => {
   const params = new URLSearchParams({ orderId });
   if (ref) params.set("ref", ref);
@@ -92,19 +96,12 @@ export interface LookedUpBooking {
   canPay: boolean;
 }
 
-/** Cek pesanan dengan kode booking. `ref` untuk cek status QRIS. */
-export const lookupBooking = async (code: string, ref?: string) => {
+/** Cek pesanan dengan kode booking. */
+export const lookupBooking = async (code: string) => {
   const { booking } = await call<{ booking: LookedUpBooking }>("/api/cek-pesanan", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ code, ref }),
+    body: JSON.stringify({ code }),
   });
   return booking;
 };
-
-export const prepareLookupPayment = (code: string, method: PaymentMethodId) =>
-  call<PaymentInfo>("/api/cek-pesanan/bayar", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ code, method }),
-  });

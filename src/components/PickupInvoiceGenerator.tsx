@@ -51,8 +51,14 @@ const PickupInvoiceGenerator = forwardRef<PickupInvoiceRef, {}>((props, ref) => 
 
   useImperativeHandle(ref, () => ({
     generateAndSend: async (invoiceData: PickupInvoiceData, skipWa?: boolean) => {
-      setData(invoiceData);
-      setData(invoiceData);
+      // Sheet menyimpan "Tidak Ada" atau "Gagal Upload" kalau tidak ada foto. Itu bukan alamat gambar.
+      const photo = (url?: string | null) => (/^(\/|https?:|data:)/.test(url ?? '') ? url : null);
+      setData({
+        ...invoiceData,
+        photoKtp: photo(invoiceData.photoKtp),
+        photoCustomer: photo(invoiceData.photoCustomer),
+        transferUrl: photo(invoiceData.transferUrl),
+      });
       // Wait for React to render the data and load images
       await new Promise(r => setTimeout(r, 1000));
 

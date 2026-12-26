@@ -1,10 +1,11 @@
+import { forgetQris } from '@/lib/orders/payment';
 import { jakartaStamp } from '@/lib/jakarta-time';
 import { NextResponse } from 'next/server';
 import { google } from 'googleapis';
 import { getSpreadsheetId, googleCredentials } from '@/lib/google-sheets';
 import { textCell } from '@/lib/clean-text';
 import { calculateDays } from '@/utils/order-utils';
-import { saveUpload } from '@/lib/uploads';
+import { saveProof, saveUpload, sheetLink } from '@/lib/uploads';
 import { revalidateTag } from 'next/cache';
 import { CATALOG_TAG } from '@/lib/catalog/sheet-catalog';
 
@@ -44,20 +45,17 @@ export async function createDashboardOrder(request: Request) {
     const orderId = frontendOrderId || `RNT-${Math.floor(Math.random() * 10000).toString().padStart(4, '0')}`;
     
     // Bukti transfer dari kasir berupa foto, disimpan di folder uploads/ yang hanya bisa dibuka admin.
-    const photoProofUrl = String(photoProof ?? '').startsWith('data:image')
-      ? await saveImageLocally(photoProof, `TRANSFER_${orderId}.jpg`)
-      : photoProof;
+    const photoProofUrl = saveProof(`TRANSFER_${orderId}`, photoProof);
 
     let ktpLink = 'Tidak Ada';
     let customerLink = 'Tidak Ada';
     
-    if (photoKtp || photoCustomer) {
-      if (photoKtp) {
-        ktpLink = await saveImageLocally(photoKtp, `KTP_${orderId}.jpg`);
-      }
-      if (photoCustomer) {
-        customerLink = await saveImageLocally(photoCustomer, `WAJAH_${orderId}.jpg`);
-      }
+    // Mode edit bisa mengirim tautan foto yang sudah ada. Itu bukan foto baru, jadi file aslinya tidak ditimpa.
+    if (String(photoKtp ?? '').startsWith('data:')) {
+      ktpLink = await saveImageLocally(photoKtp, `KTP_${orderId}.jpg`);
+    }
+    if (String(photoCustomer ?? '').startsWith('data:')) {
+      customerLink = await saveImageLocally(photoCustomer, `WAJAH_${orderId}.jpg`);
     }
 
     // Calculate total duration
@@ -176,7 +174,7 @@ export async function createDashboardOrder(request: Request) {
         customerInfo.institution || '',
         '', // pelunasanMethod (Column U)
         JSON.stringify(items), // Items JSON (Column V)
-        signatureUrl || '' // Signature URL (Column W)
+        sheetLink(signatureUrl) // Signature URL (Column W)
       ];
 
       console.log("APPEND ROW LENGTHS:");
@@ -321,6 +319,8 @@ export async function createDashboardOrder(request: Request) {
     // Stok atau isi katalog berubah: landing membaca ulang katalog di kunjungan berikutnya.
     revalidateTag(CATALOG_TAG, { expire: 0 });
 
+    // Tagihan ini sudah tersimpan: QRIS berikutnya untuk pesanan yang sama harus QR baru.
+    forgetQris(orderId);
     return NextResponse.json({ success: true, orderId });
   } catch (error: any) {
     console.error('Error saving to sheets/drive:', error);

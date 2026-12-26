@@ -1,37 +1,40 @@
 import { NextResponse } from 'next/server';
-import { midtransReady, readOrder, syncQrisPayment, type PaymentState } from '@/lib/orders/payment';
-import { recordCodeMiss, TOO_MANY, tooManyCodeMisses } from '@/lib/rate-limit';
+import { LookupError, lookupBooking, normalizeCode, recordQris } from '@/lib/orders/lookup';
+import { codeFromTransaction, midtransReady, readQris, type PaymentState } from '@/lib/orders/payment';
+import { rateLimited, recordCodeMiss, TOO_MANY, tooManyCodeMisses } from '@/lib/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
 /**
- * Landing: status bayar satu pesanan. Kalau ada QR Midtrans (ref), statusnya juga dicek langsung ke Midtrans,
- * jadi tetap jalan walau webhook belum sampai (misalnya saat dijalankan di komputer sendiri).
+ * Landing: status bayar satu pesanan (RNT- atau TRP-).
+ * Selama QR tampil, halaman bertanya tiap beberapa detik dengan `ref` (ID transaksi QRIS). Itu dijawab dari Midtrans
+ * tanpa membaca sheet, karena Google membatasi 60 pembacaan per menit untuk seluruh website.
  */
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
-  const orderId = searchParams.get('orderId') ?? '';
+  const code = normalizeCode(searchParams.get('orderId'));
   const ref = searchParams.get('ref') ?? '';
-  if (!orderId.startsWith('RNT-')) {
-    return NextResponse.json({ success: false, error: 'orderId tidak valid.' }, { status: 400 });
+
+  if (tooManyCodeMisses(request) || rateLimited(request, 'status', 300, 10 * 60_000)) {
+    return NextResponse.json({ success: false, error: TOO_MANY }, { status: 429 });
   }
 
-  if (tooManyCodeMisses(request)) return NextResponse.json({ success: false, error: TOO_MANY }, { status: 429 });
-
   try {
-    const order = await readOrder(orderId);
-    if (!order) {
-      recordCodeMiss(request);
-      return NextResponse.json({ success: false, error: 'Pesanan tidak ditemukan.' }, { status: 404 });
+    // ref harus milik pesanan ini, supaya tidak bisa memakai pembayaran pesanan lain.
+    if (codeFromTransaction(ref) === code && midtransReady()) {
+      const { state, nominal } = await readQris(ref);
+      if (state === 'pending') return NextResponse.json({ success: true, status: state });
+      if (state === 'paid') await recordQris(code, nominal, ref);
+      // QR yang batal belum tentu pesanannya belum dibayar: admin bisa sudah menandai transfernya masuk.
     }
-
-    let status: PaymentState = order.paymentStatus.toLowerCase() === 'lunas' ? 'paid' : 'pending';
-    // ref harus milik order ini, supaya tidak bisa memakai pembayaran order lain.
-    if (status === 'pending' && ref.startsWith(`${orderId}-`) && midtransReady()) {
-      status = await syncQrisPayment({ ...order, total: order.due }, ref);
-    }
-    return NextResponse.json({ success: true, status });
+    const { status, canPay } = await lookupBooking(code);
+    const state: PaymentState = status === 'paid' || status === 'done' ? 'paid' : canPay && !ref ? 'pending' : 'failed';
+    return NextResponse.json({ success: true, status: state });
   } catch (error) {
+    if (error instanceof LookupError) {
+      if (error.status === 404) recordCodeMiss(request);
+      return NextResponse.json({ success: false, error: error.message }, { status: error.status });
+    }
     console.error('Gagal cek status pembayaran:', error);
     return NextResponse.json({ success: false, error: 'Status belum bisa dicek. Coba lagi sebentar.' }, { status: 502 });
   }

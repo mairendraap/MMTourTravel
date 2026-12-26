@@ -6,13 +6,12 @@ export const dynamic = 'force-dynamic';
 
 /** Landing: cek pesanan dengan kode booking. */
 export async function POST(request: Request) {
-  const { code, ref } = await request.json().catch(() => ({}));
-  // Longgar karena halaman mengecek berkala selama QR tampil. Yang dibatasi ketat adalah kode yang salah.
-  if (tooManyCodeMisses(request) || rateLimited(request, 'lookup', 200, 10 * 60_000)) {
+  const { code } = await request.json().catch(() => ({}));
+  if (tooManyCodeMisses(request) || rateLimited(request, 'lookup', 60, 10 * 60_000)) {
     return NextResponse.json({ success: false, error: TOO_MANY }, { status: 429 });
   }
   try {
-    const booking = await lookupBooking(normalizeCode(code), String(ref ?? ''));
+    const booking = await lookupBooking(normalizeCode(code));
     return NextResponse.json({ success: true, booking });
   } catch (error) {
     if (error instanceof LookupError && error.status === 404) recordCodeMiss(request);

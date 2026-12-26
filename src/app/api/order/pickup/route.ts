@@ -2,11 +2,12 @@ import { settleItems } from '@/utils/order-utils';
 import { jakartaStamp } from '@/lib/jakarta-time';
 import { google } from 'googleapis';
 import { getSpreadsheetId, googleCredentials } from '@/lib/google-sheets';
-import { saveUpload } from '@/lib/uploads';
+import { saveProof, saveUpload, sheetLink } from '@/lib/uploads';
 import { NextResponse } from 'next/server';
 import { denyUnlessAdmin } from '@/lib/admin-auth';
 import { textCell } from '@/lib/clean-text';
 import { inTurn } from '@/lib/in-turn';
+import { forgetQris } from '@/lib/orders/payment';
 
 export const dynamic = 'force-dynamic';
 
@@ -65,10 +66,7 @@ async function pickupOrder(request: Request) {
       customerLink = saveImageLocally(photoCustomer, `WAJAH_PICKUP_${orderId}.jpg`) || 'Gagal Upload';
     }
 
-    let proofLink = photoProofUrl || '';
-    if (photoProofUrl && photoProofUrl.startsWith('data:image')) {
-      proofLink = saveImageLocally(photoProofUrl, `TRANSFER_PICKUP_${orderId}.jpg`) || 'Gagal Upload';
-    }
+    const proofLink = saveProof(`TRANSFER_PICKUP_${orderId}`, photoProofUrl);
 
     // 1. Update Orders sheet — find ALL rows with this orderId (handles legacy duplicates)
     const ordersRes = await sheets.spreadsheets.values.get({ spreadsheetId: getSpreadsheetId(), range: 'Orders!A:W' });
@@ -97,7 +95,7 @@ async function pickupOrder(request: Request) {
       rowToUpdate[20] = paymentMethod;
       rowToUpdate[21] = settleItems(rowToUpdate[21]);
     }
-    if (signatureUrl) rowToUpdate[22] = signatureUrl;
+    if (sheetLink(signatureUrl)) rowToUpdate[22] = signatureUrl;
 
     // Update ALL matching rows (handles duplicates)
     const batchData = matchingIndices.map(idx => ({
@@ -179,6 +177,8 @@ async function pickupOrder(request: Request) {
       });
     }
 
+    // Tagihan ini sudah tersimpan: QRIS berikutnya untuk pesanan yang sama harus QR baru.
+    forgetQris(orderId);
     return NextResponse.json({ success: true });
   } catch (error: any) {
     console.error('Error on pickup API:', error);

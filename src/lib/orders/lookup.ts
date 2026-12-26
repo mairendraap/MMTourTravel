@@ -1,4 +1,5 @@
-import { bankAccount, chargeQris, markOrderPaid, midtransReady, readOrder, syncQrisPayment, type Chargeable } from '@/lib/orders/payment';
+import type { Payment } from '@/lib/orders/cashflow';
+import { bankAccount, chargeQris, forgetQris, isSettled, markOrderPaid, midtransReady, readOrder, type Chargeable } from '@/lib/orders/payment';
 import { calculateDays } from '@/utils/order-utils';
 import { findBooking, isTourCode, markBookingPaid } from '@/lib/tours/bookings';
 
@@ -58,7 +59,6 @@ const isGuessable = (code: string) => /^RNT-[\d-]+$/.test(code);
 interface Found {
   view: PublicBooking;
   charge: Chargeable;
-  markPaid: (code: string, nominal: number) => Promise<unknown>;
 }
 
 async function find(code: string): Promise<Found> {
@@ -83,19 +83,17 @@ async function find(code: string): Promise<Found> {
         canPay: booking.status === 'unpaid',
       },
       charge: { orderId: code, total: booking.total, customerName: booking.name, customerPhone: booking.phone },
-      markPaid: (id, nominal) => markBookingPaid(id, nominal, 'QRIS Midtrans'),
     };
   }
 
   if (code.startsWith('RNT-')) {
     const order = await readOrder(code);
     if (!order) throw new LookupError(NOT_FOUND, 404);
-    const paid = order.paymentStatus.toLowerCase() === 'lunas';
     const status: PublicStatus = /selesai/i.test(order.status)
       ? 'done'
       : /batal/i.test(order.status)
         ? 'cancelled'
-        : paid
+        : isSettled(order)
           ? 'paid'
           : 'unpaid';
     return {
@@ -116,26 +114,14 @@ async function find(code: string): Promise<Found> {
         canPay: status === 'unpaid',
       },
       charge: { ...order, total: order.due },
-      markPaid: markOrderPaid,
     };
   }
 
   throw new LookupError(NOT_FOUND, 404);
 }
 
-/**
- * Data pesanan untuk pengunjung. Kalau `ref` (ID transaksi QRIS) dikirim dan belum lunas,
- * status di Midtrans ikut dicek supaya pembayaran langsung tercatat walau webhook belum sampai.
- */
-export async function lookupBooking(code: string, ref = ''): Promise<PublicBooking> {
-  const found = await find(code);
-  // ref harus milik pesanan ini, supaya tidak bisa memakai pembayaran pesanan lain.
-  if (found.view.canPay && ref.startsWith(`${code}-`) && midtransReady()) {
-    const state = await syncQrisPayment(found.charge, ref, found.markPaid);
-    if (state === 'paid') return { ...found.view, status: 'paid', canPay: false };
-  }
-  return found.view;
-}
+/** Data pesanan untuk pengunjung. */
+export const lookupBooking = async (code: string): Promise<PublicBooking> => (await find(code)).view;
 
 /** Menyiapkan QRIS atau rekening transfer. Nominal selalu dari sheet. */
 export async function preparePaymentFor(code: string, method: 'qris' | 'transfer') {
@@ -147,6 +133,9 @@ export async function preparePaymentFor(code: string, method: 'qris' | 'transfer
   return { method, total: view.total, ...(await chargeQris(charge)) };
 }
 
-/** Dipakai webhook Midtrans: kode TRP- dicatat di Bookings, selain itu di Orders. */
-export const markPaidByCode = (code: string, nominal: number) =>
-  isTourCode(code) ? markBookingPaid(code, nominal, 'QRIS Midtrans') : markOrderPaid(code, nominal);
+/** Mencatat pembayaran QRIS: kode TRP- di Bookings, selain itu di Orders. `ref` adalah ID transaksi Midtrans. */
+export async function recordQris(code: string, nominal: number, ref: string) {
+  const payment: Payment = { nominal, method: 'QRIS Midtrans', ref };
+  await (isTourCode(code) ? markBookingPaid(code, payment) : markOrderPaid(code, payment));
+  forgetQris(code);
+}

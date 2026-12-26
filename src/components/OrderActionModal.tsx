@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Clock, CheckCircle, X, RefreshCcw, Camera, Image as ImageIcon, FileText, Send, AlertTriangle, PenTool } from 'lucide-react';
 import { playBeep, playShutter, playSuccess } from '@/utils/sound';
+import CashierQris from '@/components/CashierQris';
 import Webcam from 'react-webcam';
 import { toJpeg } from 'html-to-image';
 import Swal from 'sweetalert2';
@@ -114,6 +115,12 @@ interface OrderActionModalProps {
   onRefresh: () => void;
 }
 
+/** Status bayar yang bisa dipilih saat ambil alat. "Booking" berarti belum bayar, kecuali sudah ada DP. */
+const paidStatus = (order: { paymentStatus?: string; dpNominal?: number | string }) => {
+  if (order.paymentStatus === 'Lunas' || order.paymentStatus === 'DP') return order.paymentStatus;
+  return Number(order.dpNominal || 0) > 0 ? 'DP' : 'Belum Lunas';
+};
+
 export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: OrderActionModalProps) {
   const [now, setNow] = useState(new Date());
   
@@ -125,10 +132,6 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
   const [checkoutPaymentMethod, setCheckoutPaymentMethod] = useState('Cash');
   const [pickupDpNominal, setPickupDpNominal] = useState<number>(0);
 
-  // Dynamic QRIS states
-  const [qrisUrl, setQrisUrl] = useState<string | null>(null);
-  const [qrisLoading, setQrisLoading] = useState(false);
-  const [midtransOrderId, setMidtransOrderId] = useState<string | null>(null);
   const [pickupPaymentStatus, setPickupPaymentStatus] = useState<string>('Lunas');
   const [dpInputAmount, setDpInputAmount] = useState<number | ''>('');
   
@@ -242,97 +245,22 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
       setCaptureMode(null);
       setCheckoutStep(0);
       setCheckoutPaymentMethod('Cash');
-      setQrisUrl(null);
-      setMidtransOrderId(null);
-      setMidtransOrderId(null);
-      setPickupPaymentStatus(selectedOrder.paymentStatus || 'Lunas');
+      setPickupPaymentStatus(paidStatus(selectedOrder));
       setDpInputAmount('');
     }
   }, [selectedOrder]);
 
   const bill = useMemo(() => parseOrderItems(selectedOrder ?? {}), [selectedOrder]);
 
-  // Generate QRIS when payment method changes to QRIS
-  useEffect(() => {
-    if (checkoutPaymentMethod === 'QRIS' && !qrisUrl && selectedOrder) {
-      let nominal = 0;
-      if (checkoutMode === 'pickup' && pickupPaymentStatus === 'DP') {
-        // Pickup DP: use manually entered DP amount
-        nominal = Number(dpInputAmount || 0);
-      } else {
-        nominal = bill.sisaTagihan;
-      }
-      if (nominal > 0) {
-        const timer = setTimeout(() => {
-          generateQris(Math.round(nominal));
-        }, 800);
-        return () => clearTimeout(timer);
-      }
-    }
-  }, [checkoutPaymentMethod, selectedOrder, qrisUrl, checkoutMode, pickupPaymentStatus, dpInputAmount]);
+  /** Pelanggan membayar sesuatu saat ambil alat, jadi langkah pembayaran perlu dibuka. */
+  const pickupNeedsPayment =
+    pickupPaymentStatus !== 'Belum Lunas' &&
+    (pickupPaymentStatus !== paidStatus(selectedOrder ?? {}) || (pickupPaymentStatus === 'Lunas' && bill.sisaTagihan > 0));
 
-  const generateQris = async (nominal: number) => {
-    setQrisLoading(true);
-    try {
-      const res = await fetch('/api/payment/qris', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          orderId: selectedOrder.id,
-          grossAmount: nominal,
-          customerName: selectedOrder.customer,
-          customerPhone: selectedOrder.phone,
-          customerAddress: selectedOrder.address,
-          institution: selectedOrder.institution
-        })
-      });
-      const data = await res.json();
-      if (data.success) {
-        setQrisUrl(data.qrCodeUrl);
-        setMidtransOrderId(data.midtransOrderId);
-      } else {
-        throw new Error(data.error);
-      }
-    } catch (err: any) {
-      if (err.message.includes('orderId') && err.message.includes('grossAmount')) return;
-      Swal.fire('Error', 'Gagal memuat QRIS: ' + err.message, 'error');
-    } finally {
-      setQrisLoading(false);
-    }
-  };
-
-  // Poll for QRIS payment status
-  useEffect(() => {
-    let interval: NodeJS.Timeout;
-    if (qrisUrl && midtransOrderId) {
-      interval = setInterval(async () => {
-        try {
-          const res = await fetch(`/api/payment/status?orderId=${midtransOrderId}`);
-          const data = await res.json();
-          if (data.success && (data.transaction_status === 'settlement' || data.transaction_status === 'capture')) {
-            clearInterval(interval);
-            playSuccess();
-            Swal.fire({
-              title: 'Pembayaran Berhasil!',
-              text: 'Sistem sedang memproses pesanan...',
-              icon: 'success',
-              timer: 1500,
-              showConfirmButton: false
-            }).then(() => {
-              if (checkoutMode === 'pickup') {
-                handlePickup();
-              } else {
-                confirmCheckout(true);
-              }
-            });
-          }
-        } catch (e) {
-          console.error('Polling error', e);
-        }
-      }, 5000); // Check every 5 seconds
-    }
-    return () => clearInterval(interval);
-  }, [qrisUrl, midtransOrderId, checkoutMode, selectedOrder]);
+  const paysDp = checkoutMode === 'pickup' && pickupPaymentStatus === 'DP';
+  /** Yang dibayar di langkah ini: DP yang diketik, atau semua sisanya (termasuk tambahan alat di pesanan yang sudah Lunas). */
+  const amountDue = paysDp ? Number(dpInputAmount || 0) : bill.sisaTagihan;
+  const needsPayment = paysDp || bill.sisaTagihan > 0;
 
   const capture = useCallback(() => {
     const imageSrc = webcamRef.current?.getScreenshot();
@@ -415,14 +343,14 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
       return Swal.fire('Wajib Foto', 'Foto KTP dan Setengah Badan pelanggan WAJIB diisi (lengkap) sebelum alat diserahkan ke pelanggan!', 'warning');
     }
 
-    if (checkoutStep === 0 && pickupPaymentStatus !== selectedOrder.paymentStatus && pickupPaymentStatus !== 'Belum Lunas') {
+    if (checkoutStep === 0 && pickupNeedsPayment) {
       setCheckoutMode('pickup');
       setCheckoutStep(1);
       return;
     }
 
-    setCheckoutMode('pickup');
-    confirmCheckout(true);
+    // Modenya dikirim langsung, karena state baru berlaku setelah render berikutnya.
+    return confirmCheckout(true, 'pickup');
   };
 
   const initiateCompleteOrder = () => {
@@ -430,14 +358,19 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
     setCheckoutStep(1);
   };
 
-  const confirmCheckout = async (skipConfirm: boolean | any = false) => {
+  const confirmCheckout = async (skipConfirm = false, mode = checkoutMode) => {
     if (checkoutPaymentMethod === 'Transfer' && !photoTransfer) {
       return Swal.fire('Wajib Foto', 'Silakan ambil foto struk transfer / bukti pembayaran terlebih dahulu.', 'warning');
     }
+    // Alat diambil tanpa membuka langkah pembayaran berarti tidak ada uang yang diterima.
+    const nominalPaid = checkoutStep === 1 ? amountDue : 0;
+    if (checkoutStep === 1 && paysDp && nominalPaid <= 0) {
+      return Swal.fire('Data Tidak Lengkap', 'Harap masukkan nominal DP terlebih dahulu!', 'warning');
+    }
 
-    if (skipConfirm !== true) {
-      const title = checkoutMode === 'pickup' ? 'Selesaikan Pengambilan?' : 'Selesaikan Pesanan?';
-      const text = checkoutMode === 'pickup' ? 'Tandai alat telah diambil dan simpan data pembayaran?' : 'Terima pengembalian dan tandai pesanan ini sebagai SELESAI?';
+    if (!skipConfirm) {
+      const title = mode === 'pickup' ? 'Selesaikan Pengambilan?' : 'Selesaikan Pesanan?';
+      const text = mode === 'pickup' ? 'Tandai alat telah diambil dan simpan data pembayaran?' : 'Terima pengembalian dan tandai pesanan ini sebagai SELESAI?';
 
       const confirmResult = await Swal.fire({
         title: title,
@@ -460,22 +393,9 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
         proofUrl = photoTransfer; // Send base64 directly to backend
       }
       
-      let nominalPaid = bill.sisaTagihan;
+      const transType = mode === 'pickup' ? (pickupPaymentStatus === 'DP' ? 'DP' : 'Pelunasan') : 'Pelunasan';
 
-      if (checkoutMode === 'pickup') {
-         if (pickupPaymentStatus === 'DP') {
-            if (!dpInputAmount || Number(dpInputAmount) <= 0) {
-              return Swal.fire('Data Tidak Lengkap', 'Harap masukkan nominal DP terlebih dahulu!', 'warning');
-            }
-            nominalPaid = Number(dpInputAmount);
-         } else if (pickupPaymentStatus === 'Belum Lunas') {
-            nominalPaid = 0;
-         }
-      }
-
-      const transType = checkoutMode === 'pickup' ? (pickupPaymentStatus === 'DP' ? 'DP' : 'Pelunasan') : 'Pelunasan';
-
-      if (checkoutMode === 'pickup') {
+      if (mode === 'pickup') {
         const res = await fetch('/api/order/pickup', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -539,6 +459,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
       }
     } catch (e: any) {
       Swal.fire('Error', e.message, 'error');
+    } finally {
       setIsCompleting(false);
     }
   };
@@ -672,7 +593,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
       if (formattedPhone.startsWith('0')) formattedPhone = '62' + formattedPhone.substring(1);
       else if (formattedPhone.startsWith('8')) formattedPhone = '62' + formattedPhone;
       
-      const nominal = checkoutMode === 'pickup' && pickupPaymentStatus === 'DP' ? Number(dpInputAmount || 0) : bill.sisaTagihan;
+      const nominal = amountDue;
 
       const safeOrderId = String(selectedOrder.id || 'order').replace(/[\\/:*?"<>|]/g, '_');
       const filename = `Tagihan_${safeOrderId}.jpg`;
@@ -1045,7 +966,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
                 className="w-full bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white font-bold py-3 rounded-lg shadow-sm transition-colors flex items-center justify-center gap-2"
               >
                 {isProcessingPickup ? <RefreshCcw className="w-5 h-5 animate-spin" /> : <CheckCircle className="w-5 h-5" />}
-                {isProcessingPickup ? 'Memproses...' : (pickupPaymentStatus !== selectedOrder.paymentStatus && pickupPaymentStatus !== 'Belum Lunas' ? 'Lanjut ke Pembayaran' : 'Konfirmasi Alat Diambil')}
+                {isProcessingPickup ? 'Memproses...' : (pickupNeedsPayment ? 'Lanjut ke Pembayaran' : 'Konfirmasi Alat Diambil')}
               </button>
               <p className="text-[10px] text-sky-700 text-center mt-2 opacity-80">Pastikan identitas pelanggan sesuai sebelum konfirmasi.</p>
             </div>
@@ -1164,7 +1085,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
                       endDate: selectedOrder.endDate,
                       photoKtp: selectedOrder.photoKtp,
                       photoCustomer: selectedOrder.photoCustomer,
-                      transferUrl: selectedOrder.photoProofUrl,
+                      transferUrl: selectedOrder.photoTransferUrl,
                       gender: selectedOrder.gender || '',
                       paymentMethod: selectedOrder.paymentMethod || 'Cash',
                       signatureUrl: signatureUrl || selectedOrder.signatureUrl
@@ -1196,7 +1117,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
                       endDate: selectedOrder.endDate,
                       photoKtp: selectedOrder.photoKtp,
                       photoCustomer: selectedOrder.photoCustomer,
-                      transferUrl: selectedOrder.photoProofUrl,
+                      transferUrl: selectedOrder.photoTransferUrl,
                       gender: selectedOrder.gender || '',
                       paymentMethod: selectedOrder.paymentMethod || 'Cash',
                       signatureUrl: signatureUrl || selectedOrder.signatureUrl
@@ -1249,7 +1170,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
                       <span className="font-semibold">- Rp {bill.discountAmount.toLocaleString('id-ID')}</span>
                     </div>
                   )}
-                  {bill.originalPaid + bill.additionalPaid > 0 && !(checkoutMode === 'pickup' && pickupPaymentStatus === 'DP') && (
+                  {bill.originalPaid + bill.additionalPaid > 0 && !paysDp && (
                     <div className="flex justify-between items-center text-sm text-sky-600">
                       <span className="font-medium">Sudah Dibayar</span>
                       <span className="font-semibold">- Rp {(bill.originalPaid + bill.additionalPaid).toLocaleString('id-ID')}</span>
@@ -1262,7 +1183,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
                 <div className="bg-sky-50 p-4 rounded-xl border border-sky-100">
                   <div className="flex justify-between items-center">
                     <span className="font-bold text-sky-900 uppercase text-xs">{(selectedOrder.paymentStatus === 'Lunas' && bill.sisaTagihan > 0) ? 'Sisa Tagihan' : 'Total Ditagihkan'}</span>
-                    <span className="font-black text-xl text-sky-600">Rp {(checkoutMode === 'pickup' && pickupPaymentStatus === 'DP') ? Number(dpInputAmount || 0).toLocaleString('id-ID') : bill.sisaTagihan.toLocaleString('id-ID')}</span>
+                    <span className="font-black text-xl text-sky-600">Rp {amountDue.toLocaleString('id-ID')}</span>
                   </div>
                 </div>
                 
@@ -1272,15 +1193,13 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
                 </div>
               </div>
             </div>
-            </div>            {selectedOrder.paymentStatus !== 'Lunas' && (
+            </div>
+            {needsPayment && (
               <>
                 <label className="block text-sm font-bold text-gray-700 mb-2">Metode Pembayaran</label>
                 <select 
                   value={checkoutPaymentMethod} 
-                  onChange={e => {
-                    setCheckoutPaymentMethod(e.target.value);
-                    setQrisUrl(null);
-                  }} 
+                  onChange={e => setCheckoutPaymentMethod(e.target.value)} 
                   className="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-gray-900 focus:outline-none focus:border-amber-500 font-medium mb-4"
                 >
                   <option value="Cash">Cash</option>
@@ -1290,7 +1209,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
               </>
             )}
 
-            {checkoutMode === 'pickup' && pickupPaymentStatus === 'DP' && (
+            {paysDp && (
               <div className="mb-4">
                 <label className="block text-sm font-bold text-gray-700 mb-2">Nominal DP yang dibayarkan</label>
                 <div className="relative">
@@ -1298,10 +1217,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
                   <input 
                     type="number" 
                     value={dpInputAmount} 
-                    onChange={e => {
-                      setDpInputAmount(e.target.value === '' ? '' : Number(e.target.value));
-                      if (checkoutPaymentMethod === 'QRIS') setQrisUrl(null); // Force QRIS reload on change
-                    }} 
+                    onChange={e => setDpInputAmount(e.target.value === '' ? '' : Number(e.target.value))} 
                     className="w-full bg-white border border-gray-300 rounded-lg pl-10 pr-4 py-2 text-gray-900 focus:outline-none focus:border-amber-500 font-medium" 
                     placeholder="Contoh: 50000" 
                   />
@@ -1309,37 +1225,14 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
               </div>
             )}
 
-            {selectedOrder.paymentStatus !== 'Lunas' && checkoutPaymentMethod === 'QRIS' && (
-              <div className="mb-4 flex flex-col items-center justify-center p-4 bg-white border border-gray-200 rounded-lg">
-                {qrisLoading ? (
-                  <div className="flex flex-col items-center py-4">
-                    <RefreshCcw className="w-8 h-8 animate-spin text-sky-600 mb-2" />
-                    <p className="text-sm font-medium text-gray-600">Membuat QRIS...</p>
-                  </div>
-                ) : qrisUrl ? (
-                  <div className="flex flex-col items-center w-full">
-                    <img src="/qris-logo.png" alt="QRIS" className="h-8 mx-auto mb-2 object-contain" />
-                    <div className="bg-white p-2 border-2 border-gray-100 rounded-xl mb-3 shadow-sm w-full max-w-[250px]">
-                      <img src={qrisUrl} alt="QRIS Payment" className="w-full h-auto object-contain" />
-                    </div>
-                    <p className="text-[10px] text-gray-400 text-center px-4">Didukung oleh Midtrans. Saldo akan otomatis terverifikasi jika pembayaran berhasil.</p>
-                  </div>
-                ) : (
-                  <button 
-                    onClick={() => {
-                      let nominal = bill.sisaTagihan;
-                      if (checkoutMode === 'pickup' && pickupPaymentStatus === 'DP') {
-                        if (!dpInputAmount || dpInputAmount <= 0) return Swal.fire('Error', 'Harap isi nominal DP', 'error');
-                        nominal = dpInputAmount;
-                      }
-                      if (nominal > 0) generateQris(nominal);
-                    }}
-                    className="bg-sky-600 hover:bg-sky-700 text-white font-bold py-2 px-4 rounded-lg w-full transition-colors flex justify-center items-center gap-2 shadow-sm"
-                  >
-                    <RefreshCcw className="w-4 h-4" /> Generate QRIS
-                  </button>
-                )}
-              </div>
+            {needsPayment && checkoutPaymentMethod === 'QRIS' && (
+              <CashierQris
+                orderId={selectedOrder.id}
+                amount={Math.round(amountDue)}
+                customerName={selectedOrder.customer}
+                customerPhone={selectedOrder.phone}
+                onPaid={() => confirmCheckout(true)}
+              />
             )}
             
             {checkoutPaymentMethod === 'Transfer' && (

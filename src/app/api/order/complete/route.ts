@@ -3,9 +3,10 @@ import { jakartaStamp } from '@/lib/jakarta-time';
 import { NextResponse } from 'next/server';
 import { denyUnlessAdmin } from '@/lib/admin-auth';
 import { inTurn } from '@/lib/in-turn';
+import { forgetQris } from '@/lib/orders/payment';
 import { google } from 'googleapis';
 import { getSpreadsheetId, googleCredentials } from '@/lib/google-sheets';
-import { saveUpload } from '@/lib/uploads';
+import { saveProof, sheetLink } from '@/lib/uploads';
 import { revalidateTag } from 'next/cache';
 import { CATALOG_TAG } from '@/lib/catalog/sheet-catalog';
 import path from 'path';
@@ -18,23 +19,12 @@ export async function POST(request: Request) {
 
 async function completeOrder(request: Request) {
   try {
-    let { orderId, transType, paymentMethod, nominalPaid, customerName, photoProofUrl, isUnpaidReturn, updatedPaymentStatus, signatureUrl } = await request.json();
+    const { orderId, transType, paymentMethod, nominalPaid, customerName, photoProofUrl: photoProof, isUnpaidReturn, updatedPaymentStatus, signatureUrl } = await request.json();
     if (!orderId) {
       return NextResponse.json({ success: false, error: 'Order ID is required' }, { status: 400 });
     }
 
-    const saveImageLocally = (base64Image: string, fileName: string) => {
-      try {
-        return saveUpload(fileName, base64Image);
-      } catch (e) {
-        console.error('Save local error:', e);
-        return 'Gagal Upload';
-      }
-    };
-
-    if (photoProofUrl && photoProofUrl.startsWith('data:image')) {
-      photoProofUrl = saveImageLocally(photoProofUrl, `TRANSFER_COMPLETE_${orderId}.jpg`) || 'Gagal Upload';
-    }
+    const photoProofUrl = saveProof(`TRANSFER_COMPLETE_${orderId}`, photoProof);
 
     const SPREADSHEET_ID = getSpreadsheetId();
 
@@ -133,7 +123,7 @@ async function completeOrder(request: Request) {
       data.push({ range: `Orders!R${orderRowNumber}`, values: [[photoProofUrl]] }); // Column R is transfer proof
     }
 
-    if (signatureUrl) {
+    if (sheetLink(signatureUrl)) {
       data.push({ range: `Orders!W${orderRowNumber}`, values: [[signatureUrl]] }); // Column W is Signature
     }
 
@@ -176,6 +166,8 @@ async function completeOrder(request: Request) {
     // Alat kembali tersedia: landing membaca ulang katalog di kunjungan berikutnya.
     revalidateTag(CATALOG_TAG, { expire: 0 });
 
+    // Tagihan ini sudah tersimpan: QRIS berikutnya untuk pesanan yang sama harus QR baru.
+    forgetQris(orderId);
     return NextResponse.json({ success: true, message: 'Order marked as Selesai' });
   } catch (error: any) {
     console.error('Error completing order:', error);

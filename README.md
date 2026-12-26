@@ -53,7 +53,7 @@ Di folder proyek di server, setelah `.env.local` berisi `SPREADSHEET_ID`, `GOOGL
 
 ```bash
 cp -r Invoices ../cadangan-invoices   # kalau foldernya ada
-git fetch origin && git switch production && git pull
+git fetch origin && git switch master && git pull
 docker compose up -d --build
 docker compose logs --tail 50 mmtourandtravel-dashboard
 ```
@@ -172,10 +172,11 @@ Bagian sewa alat di landing sudah memakai backend dashboard.
 
 1. **Katalog.** Landing membaca tab Catalog (`src/lib/catalog/sheet-catalog.ts`). Satu baris = satu unit. Baris dengan nama sama digabung, dan stok = jumlah baris berstatus Tersedia (atau angka di kolom E). Gambar dipilih dari nama alat. Kolom F (Foto) berisi foto yang diunggah admin dan didahulukan dari gambar bawaan.
 2. **Pesanan.** Di halaman bayar, tombol "Pesan" memanggil `POST /api/booking/gear`. Harga dihitung ulang di server dari katalog, lalu pesanan dicatat lewat logika kasir dashboard (`/api/order`): baris Orders berstatus Book, jadwal di Schedule, dan unit di Catalog jadi Book. Kodenya acak dengan awalan `RNT-` yang sama dengan dashboard, jadi QR di nota tetap terbaca.
-3. **Bayar.** `POST /api/booking/pay` menyiapkan QRIS Midtrans atau rekening transfer. Nominal selalu diambil dari sheet.
-4. **Status.** `GET /api/booking/status` membaca kolom M (Lunas). Untuk QRIS juga dicek langsung ke Midtrans setiap 6 detik. Webhook `/api/webhook/midtrans` tetap jalan, dan keduanya tidak mencatat dua kali.
+3. **Bayar.** `POST /api/cek-pesanan/bayar` menyiapkan QRIS Midtrans atau rekening transfer. Nominal selalu diambil dari sheet.
+4. **Status.** Selama QR tampil, `GET /api/booking/status` bertanya ke Midtrans setiap 6 detik tanpa membaca sheet (batas Google 60 pembacaan per menit). Webhook `/api/webhook/midtrans` tetap jalan. Tiap transaksi dicatat sekali di Cashflow dengan ID Midtrans-nya. Pembayaran yang kurang dicatat sebagai DP, dan yang dobel atau untuk trip yang sudah batal diberi keterangan "perlu dikembalikan".
+5. **QR.** Satu pesanan hanya punya satu QR yang bisa dibayar (`chargeQris`), berlaku 15 menit. QRIS di kasir memakai `src/components/CashierQris.tsx`.
 
-QRIS baru aktif setelah `MIDTRANS_SERVER_KEY` dan `NEXT_PUBLIC_MIDTRANS_CLIENT_KEY` diisi. Selama masih `isi_...`, landing menyarankan transfer. Transfer dikonfirmasi admin lewat tombol *Transfer Sudah Masuk* di detail pesanan (`/admin`, `PATCH /api/admin/gear-orders`): kolom M jadi Lunas dan pelunasannya dicatat di Cashflow.
+QRIS baru aktif setelah `MIDTRANS_SERVER_KEY` dan `NEXT_PUBLIC_MIDTRANS_CLIENT_KEY` diisi. Selama masih `isi_...`, landing menyarankan transfer. Selama kuncinya sandbox, halaman bayar menampilkan tanda "Mode uji coba"; coba bayar di https://simulator.sandbox.midtrans.com/v2/qris/index dengan alamat gambar QR-nya. Transfer dikonfirmasi admin lewat tombol *Transfer Sudah Masuk* di detail pesanan (`/admin`, `PATCH /api/admin/gear-orders`): kolom M jadi Lunas dan pelunasannya dicatat di Cashflow.
 
 ## Paket wisata: pesan dulu, bayar setelah dikonfirmasi
 
@@ -210,7 +211,7 @@ Cari `TODO` di folder `src` untuk daftar lengkapnya.
 - **Paket bundel alat** isinya bisa diedit, tapi saat dipesan bundel dicatat sebagai item khusus tanpa unit katalog.
 - **Ketersediaan** dihitung dari status unit saat ini, belum per tanggal.
 - **Nomor rekening** diisi lewat `/admin/website`. Selama kosong, pilihan transfer mengarahkan pelanggan ke WhatsApp.
-- **Kunci Midtrans** di `.env.local` masih contoh.
+- **Kunci Midtrans** masih sandbox. Jangan buka website untuk pelanggan dengan kunci ini: siapa pun bisa menandai pesanannya Lunas gratis lewat simulator Midtrans. Untuk uang sungguhan, isi kunci Production, ubah `MIDTRANS_IS_PRODUCTION` jadi `true`, lalu build ulang. Di dashboard Midtrans, isi *Payment Notification URL* dengan `https://<domain>/api/webhook/midtrans`.
 - **Jadwal, harga paket wisata, dan nomor WhatsApp** menunggu data asli dari klien. Jarak dan tips di slideshow tempat ikonik juga perlu dicek klien.
 
 ## Sumber foto

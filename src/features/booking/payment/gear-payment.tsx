@@ -21,6 +21,7 @@ import { saveLastCode } from "@/lib/saved-lookup";
 import { whatsappLink } from "@/lib/whatsapp";
 import { orderKey, selectPlacedOrder, useBookingStore } from "@/stores/booking-store";
 import { PaymentBox, PaymentDetail } from "./methods/payment-box";
+import { QrisImage } from "./methods/qris-image";
 import { checkStatus } from "./methods/text";
 import { PaymentMethodList } from "./payment-method-list";
 
@@ -47,7 +48,6 @@ const text = {
     "Buka aplikasi bank atau e-wallet apa pun yang mendukung QRIS. Halaman ini pindah sendiri setelah pembayaran masuk.",
     "Open any bank or e-wallet app that supports QRIS. This page moves on by itself once the payment arrives.",
   ),
-  qrAlt: loc("Kode QRIS untuk membayar pesanan ini", "QRIS code to pay for this booking"),
   newQr: loc("Buat QR baru", "Make a new QR"),
   expired: loc("QR sudah kedaluwarsa atau dibatalkan. Buat QR baru untuk membayar.", "The QR expired or was cancelled. Make a new one to pay."),
   qrisOffTitle: loc("QRIS belum aktif", "QRIS isn't active yet"),
@@ -98,7 +98,7 @@ export function GearPayment() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  const total = formatRupiah(order?.total ?? summary.total);
+  const total = formatRupiah(info?.total ?? order?.total ?? summary.total);
 
   const showError = (cause: unknown) =>
     setError(cause instanceof PaymentError ? cause.message : t(loc("Terjadi kesalahan. Coba lagi.", "Something went wrong. Try again.")));
@@ -182,7 +182,9 @@ export function GearPayment() {
     setError("");
     setNotice("");
     try {
-      const state = await fetchPaymentState(order.id, ref);
+      let state = await fetchPaymentState(order.id, ref);
+      // QR belum dibayar, tapi admin mungkin sudah menandainya lunas.
+      if (ref && state === "pending") state = await fetchPaymentState(order.id);
       if (state === "paid") setStatus("paid");
       else if (state === "failed") {
         setInfo(null);
@@ -249,9 +251,7 @@ export function GearPayment() {
           onConfirm={check}
           busy={busy}
         >
-          {/* Gambar QR dari Midtrans, alamatnya berubah tiap transaksi. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={info.qrCodeUrl} alt={t(text.qrAlt)} className="mx-auto my-5.5 block aspect-square w-full max-w-68" />
+          <QrisImage info={info} className="max-w-68" />
         </PaymentBox>
       );
     }

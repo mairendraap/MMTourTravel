@@ -3,9 +3,10 @@
 import { UnitStatus } from '@/components/UnitStatus';
 import { useState, useRef, useCallback, useEffect } from 'react';
 import Webcam from 'react-webcam';
-import { Camera, Plus, Trash2, Image as ImageIcon, FileText, RefreshCcw, Send, Search, X, PenTool } from 'lucide-react';
+import { Camera, Plus, Trash2, Image as ImageIcon, FileText, Send, Search, X, PenTool } from 'lucide-react';
 
-import { playBeep, playShutter, playSuccess } from '@/utils/sound';
+import { playBeep, playShutter } from '@/utils/sound';
+import CashierQris from '@/components/CashierQris';
 import Swal from 'sweetalert2';
 import { toJpeg, toPng } from 'html-to-image';
 import { newSignatureSessionId } from '@/utils/signature-store';
@@ -171,10 +172,6 @@ export default function NewOrderPage() {
   }, [isWaitingSignature, signatureSessionId]);
   
 
-  // Dynamic QRIS states
-  const [qrisUrl, setQrisUrl] = useState<string | null>(null);
-  const [qrisLoading, setQrisLoading] = useState(false);
-  const [midtransOrderId, setMidtransOrderId] = useState<string | null>(null);
   
   // Catalog Modal State
   const [isCatalogModalOpen, setIsCatalogModalOpen] = useState(false);
@@ -388,90 +385,6 @@ export default function NewOrderPage() {
     }
   };
 
-  // Reset QRIS if payment method changes
-  useEffect(() => {
-    if (customerInfo.paymentMethod !== 'QRIS') {
-      setQrisUrl(null);
-      setMidtransOrderId(null);
-    }
-  }, [customerInfo.paymentMethod]);
-
-  // Generate QRIS only when payment modal is open (isPaymentMode=true)
-  useEffect(() => {
-    if (!isPaymentMode) return;
-    if (customerInfo.paymentMethod !== 'QRIS') return;
-    if (qrisUrl) return; // already have a QR code
-
-    const needsPayment = customerInfo.paymentStatus === 'Lunas' || customerInfo.paymentStatus === 'DP' || (customerInfo.paymentStatus === 'Booking' && Number(customerInfo.dpNominal) > 0);
-    if (!needsPayment) return;
-
-    const nominal = (customerInfo.paymentStatus === 'DP' || customerInfo.paymentStatus === 'Booking') ? Number(customerInfo.dpNominal) : grandTotal;
-    if (nominal <= 0) return;
-
-    // Reset previous failure state and regenerate
-    const timer = setTimeout(() => {
-      generateQris(Math.round(nominal));
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [isPaymentMode, customerInfo.paymentMethod, customerInfo.paymentStatus, qrisUrl, grandTotal, customerInfo.dpNominal]);
-
-  const generateQris = async (nominal: number) => {
-    setQrisLoading(true);
-    try {
-      const res = await fetch('/api/payment/qris', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          orderId: invoiceId,
-          grossAmount: nominal,
-          customerName: customerInfo.name,
-          customerPhone: customerInfo.phone
-        })
-      });
-      const data = await res.json();
-      if (data.success) {
-        setQrisUrl(data.qrCodeUrl);
-        setMidtransOrderId(data.midtransOrderId);
-      } else {
-        throw new Error(data.error);
-      }
-    } catch (err: any) {
-      if (err.message.includes('orderId') && err.message.includes('grossAmount')) return;
-      Swal.fire('Error', 'Gagal memuat QRIS: ' + err.message, 'error');
-    } finally {
-      setQrisLoading(false);
-    }
-  };
-
-  // Poll for QRIS payment status
-  useEffect(() => {
-    let interval: NodeJS.Timeout;
-    if (qrisUrl && midtransOrderId) {
-      interval = setInterval(async () => {
-        try {
-          const res = await fetch(`/api/payment/status?orderId=${midtransOrderId}`);
-          const data = await res.json();
-          if (data.success && (data.transaction_status === 'settlement' || data.transaction_status === 'capture')) {
-            clearInterval(interval);
-            playSuccess();
-            Swal.fire({
-              title: 'Pembayaran Berhasil!',
-              text: 'Sistem sedang memproses pesanan...',
-              icon: 'success',
-              timer: 1500,
-              showConfirmButton: false
-            }).then(() => {
-              confirmPayment();
-            });
-          }
-        } catch (e) {
-          console.error('Polling error', e);
-        }
-      }, 5000); // Check every 5 seconds
-    }
-    return () => clearInterval(interval);
-  }, [qrisUrl, midtransOrderId]);
-
   const generatePDFAndSave = async () => {
     
     // Form Validation
@@ -494,9 +407,6 @@ export default function NewOrderPage() {
 
     const isPaying = customerInfo.paymentStatus === 'DP' || customerInfo.paymentStatus === 'Lunas' || (customerInfo.paymentStatus === 'Booking' && customerInfo.dpNominal > 0);
     if (isPaying && (customerInfo.paymentMethod === 'Transfer' || customerInfo.paymentMethod === 'QRIS')) {
-      // Reset QRIS state so it can be freshly generated when modal opens
-      setQrisUrl(null);
-      setMidtransOrderId(null);
       setIsPaymentMode(true);
       return;
     }
@@ -690,7 +600,6 @@ export default function NewOrderPage() {
       setPhotoKtp(null);
       setPhotoCustomer(null);
       setPhotoTransfer(null);
-      setQrisUrl(null);
       setSignatureUrl(null);
       setSignatureSessionId(null);
       setIsWaitingSignature(false);
@@ -1102,30 +1011,13 @@ export default function NewOrderPage() {
                   </div>
 
                   {customerInfo.paymentMethod === 'QRIS' && (
-                    <div className="bg-white p-4 rounded-lg border border-sky-200 text-center mb-4">
-                      {qrisLoading ? (
-                        <div className="flex flex-col items-center justify-center h-48 bg-gray-50 rounded-lg border border-gray-100">
-                          <RefreshCcw className="w-8 h-8 animate-spin text-sky-500 mb-2" />
-                          <p className="text-sm text-gray-500 font-medium">Memuat QRIS Midtrans...</p>
-                        </div>
-                      ) : qrisUrl ? (
-                        <>
-                          <img src="/qris-logo.png" alt="QRIS" className="h-6 mx-auto mb-2 object-contain" />
-                          <img src={qrisUrl} alt="QRIS" className="w-48 h-48 object-contain mx-auto border border-gray-100 rounded-lg" onError={(e) => e.currentTarget.style.display = 'none'} />
-                          <div className="flex items-center justify-center gap-2 mt-3 text-sky-600">
-                            <RefreshCcw className="w-4 h-4 animate-spin" />
-                            <span className="text-xs font-bold">Menunggu Pembayaran...</span>
-                          </div>
-                        </>
-                      ) : (
-                        <p className="text-sm text-red-500 font-medium py-10">
-                          {(((customerInfo.paymentStatus === 'DP' || customerInfo.paymentStatus === 'Booking') ? Number(customerInfo.dpNominal) : grandTotal) <= 0) 
-                            ? 'Nominal transaksi Rp 0. Masukkan alat / nominal DP terlebih dahulu.' 
-                            : 'Gagal memuat QRIS.'}
-                        </p>
-                      )}
-                      <p className="text-[10px] text-gray-400 mt-2">Scan QRIS menggunakan Mobile Banking atau e-Wallet.</p>
-                    </div>
+                    <CashierQris
+                      orderId={invoiceId}
+                      amount={Math.round(customerInfo.paymentStatus === 'DP' || customerInfo.paymentStatus === 'Booking' ? Number(customerInfo.dpNominal) : grandTotal)}
+                      customerName={customerInfo.name}
+                      customerPhone={customerInfo.phone}
+                      onPaid={confirmPayment}
+                    />
                   )}
                   
                   {customerInfo.paymentMethod === 'Transfer' && (
