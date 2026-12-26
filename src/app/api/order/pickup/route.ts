@@ -1,8 +1,12 @@
+import { settleItems } from '@/utils/order-utils';
+import { jakartaStamp } from '@/lib/jakarta-time';
 import { google } from 'googleapis';
 import { getSpreadsheetId, googleCredentials } from '@/lib/google-sheets';
 import { saveUpload } from '@/lib/uploads';
 import { NextResponse } from 'next/server';
 import { denyUnlessAdmin } from '@/lib/admin-auth';
+import { textCell } from '@/lib/clean-text';
+import { inTurn } from '@/lib/in-turn';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,7 +23,10 @@ const sheets = google.sheets({ version: 'v4', auth });
 export async function POST(request: Request) {
   const denied = await denyUnlessAdmin();
   if (denied) return denied;
+  return inTurn('orders', () => pickupOrder(request));
+}
 
+async function pickupOrder(request: Request) {
   try {
     const { 
       orderId, 
@@ -80,12 +87,16 @@ export async function POST(request: Request) {
     const orderRowIndex = matchingIndices[matchingIndices.length - 1]; // Use the last (most recent) row as primary
     const rowToUpdate = [...ordersRows[orderRowIndex]];
     while(rowToUpdate.length < 23) rowToUpdate.push(''); // Ensure length up to index 22 (Column W)
+    for (const column of [1, 2, 4]) rowToUpdate[column] = textCell(rowToUpdate[column]);
     rowToUpdate[8] = 'Sedang Disewa';
     if (photoCustomer && photoCustomer.startsWith('data:image')) rowToUpdate[10] = customerLink;
     if (photoKtp && photoKtp.startsWith('data:image')) rowToUpdate[11] = ktpLink;
     if (paymentStatus) rowToUpdate[12] = paymentStatus;
     if (proofLink) rowToUpdate[17] = proofLink;
-    if (paymentStatus === 'Lunas') rowToUpdate[20] = paymentMethod;
+    if (paymentStatus === 'Lunas') {
+      rowToUpdate[20] = paymentMethod;
+      rowToUpdate[21] = settleItems(rowToUpdate[21]);
+    }
     if (signatureUrl) rowToUpdate[22] = signatureUrl;
 
     // Update ALL matching rows (handles duplicates)
@@ -144,9 +155,7 @@ export async function POST(request: Request) {
 
     // 4. Log to Cashflow if there's payment
     if (nominalPaid > 0) {
-      const now = new Date(new Date().toLocaleString("en-US", {timeZone: "Asia/Jakarta"}));
-      const dateStr = now.toISOString().split('T')[0];
-      const timeStr = now.toTimeString().split(' ')[0];
+      const { date: dateStr, time: timeStr } = jakartaStamp();
 
       await sheets.spreadsheets.values.append({
         spreadsheetId: getSpreadsheetId(),

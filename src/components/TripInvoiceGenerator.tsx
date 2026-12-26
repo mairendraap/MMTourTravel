@@ -3,6 +3,7 @@
 import { forwardRef, useImperativeHandle, useRef, useState } from 'react';
 import jsPDF from 'jspdf';
 import { toJpeg } from 'html-to-image';
+import { InvoiceBrand } from '@/components/business-info';
 
 export type TripInvoiceData = {
   id: string;
@@ -104,19 +105,9 @@ const TripInvoiceGenerator = forwardRef<TripInvoiceRef, {}>((props, ref) => {
     <div ref={invoiceRef} style={{ position: 'absolute', top: '-9999px', left: '-9999px', width: '800px', backgroundColor: '#ffffff', color: '#191919', fontFamily: 'sans-serif', zIndex: -1 }}>
       <div id="trip-invoice-page" style={{ padding: '48px', minHeight: '1131px', display: 'flex', flexDirection: 'column', backgroundColor: '#ffffff', position: 'relative' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '2px solid #0284c7', paddingBottom: '24px', marginBottom: '32px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <img src="/logo.png" alt="MM Tour and Travel Logo" style={{ height: '80px', objectFit: 'contain' }} onError={(e) => e.currentTarget.style.display = 'none'} />
-            <div>
-              <h1 style={{ fontSize: '36px', fontWeight: '800', color: '#0284c7', margin: 0 }}>MM TOUR AND TRAVEL</h1>
-              <p style={{ color: '#191919', marginTop: '4px', margin: 0, fontWeight: '600', fontSize: '14px' }}>Camera Rental & Accessories</p>
-              <p style={{ color: '#666666', marginTop: '4px', margin: 0, fontSize: '11px', maxWidth: '350px', lineHeight: '1.4' }}>
-                Jl. Kemuning Perumahan Villa Ijen No.Blok B7, Watubuncul, Boyolangu, Kec. Glagah, Kabupaten Banyuwangi, Jawa Timur 68424<br/>
-                📞 +62 812-4904-4638
-              </p>
-            </div>
-          </div>
+          <InvoiceBrand />
           <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
-            <h2 style={{ fontSize: '30px', fontWeight: 'bold', color: '#191919', margin: 0 }}>INVOICE TRIP</h2>
+            <h2 style={{ fontSize: '19px', fontWeight: 'bold', color: '#191919', margin: 0, whiteSpace: 'nowrap' }}>INVOICE TRIP</h2>
             <p style={{ color: '#666666', fontWeight: '500', margin: 0 }}>{data.id}</p>
             <p style={{ color: '#666666', marginTop: '8px', margin: 0 }}>Tanggal Terbit: {new Date().toLocaleDateString('id-ID')}</p>
           </div>

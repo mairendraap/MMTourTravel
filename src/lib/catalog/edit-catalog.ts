@@ -2,6 +2,7 @@ import { randomInt } from "crypto";
 import { cleanText } from "@/lib/clean-text";
 import { isMediaUrl } from "@/lib/content/fields";
 import { ContentInputError } from "@/lib/content/validate";
+import { inTurn as takeTurn } from "@/lib/in-turn";
 import { getSpreadsheetId, sheetsApi } from "@/lib/google-sheets";
 import { gearKey, isRented, readCatalog, readCatalogRows, type CatalogProduct } from "./sheet-catalog";
 
@@ -106,13 +107,8 @@ const assertFreeName = (products: CatalogProduct[], name: string, except?: Catal
   }
 };
 
-/** Perubahan katalog dikerjakan bergantian, karena nomor baris bisa bergeser saat ada unit yang dihapus. */
-let queue: Promise<unknown> = Promise.resolve();
-const inTurn = <T>(task: () => Promise<T>) => {
-  const result = queue.then(task);
-  queue = result.catch(() => undefined);
-  return result;
-};
+/** Satu antrean dengan pesanan, karena nomor baris bisa bergeser saat ada unit yang dihapus. */
+const inTurn = <T>(task: () => Promise<T>) => takeTurn("orders", task);
 
 export const createGear = (input: Record<string, unknown>) =>
   inTurn(async () => {

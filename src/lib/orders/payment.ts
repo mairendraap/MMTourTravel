@@ -1,3 +1,7 @@
+import { settleItems } from '@/utils/order-utils';
+import { jakartaStamp } from '@/lib/jakarta-time';
+import { readSiteContent } from '@/lib/content/sheet-content';
+import { inTurn } from '@/lib/in-turn';
 import { getSpreadsheetId, sheetsApi } from '@/lib/google-sheets';
 
 // midtrans-client tidak punya tipe TypeScript.
@@ -9,6 +13,8 @@ export type PaymentState = 'paid' | 'pending' | 'failed';
 export interface StoredOrder {
   orderId: string;
   total: number;
+  /** Yang belum dibayar: total dikurangi DP (kolom P) */
+  due: number;
   customerName: string;
   customerPhone: string;
   /** Kolom M: Booking, DP, Lunas, ... */
@@ -37,28 +43,34 @@ const coreApi = () =>
     clientKey: process.env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY || '',
   });
 
-/** Rekening tujuan transfer, dari .env.local. Nomor berisi "isi..." atau kosong dianggap belum diatur. */
-export const bankAccount = () => {
-  const number = process.env.NEXT_PUBLIC_BANK_ACCOUNT?.trim() ?? '';
+/** Rekening tujuan transfer: yang diatur admin (tab Konten), atau dari .env.local. Nomor kosong atau contoh dianggap belum diatur. */
+export const bankAccount = async () => {
+  const saved = (await readSiteContent()).bank;
+  const { bank, number, owner } = saved.number
+    ? saved
+    : {
+        bank: process.env.NEXT_PUBLIC_BANK_NAME?.trim() || '',
+        number: process.env.NEXT_PUBLIC_BANK_ACCOUNT?.trim() || '',
+        owner: process.env.NEXT_PUBLIC_BANK_OWNER?.trim() || '',
+      };
   const ready = /\d/.test(number) && !/^isi/i.test(number) && !/^(\d)\1+$/.test(number.replace(/\D/g, ''));
-  return {
-    ready,
-    bank: process.env.NEXT_PUBLIC_BANK_NAME?.trim() || '',
-    number: ready ? number : '',
-    owner: process.env.NEXT_PUBLIC_BANK_OWNER?.trim() || '',
-  };
+  return { ready, bank, number: ready ? number : '', owner };
 };
 
 export async function readOrder(orderId: string): Promise<StoredOrder | null> {
   const res = await sheetsApi().spreadsheets.values.get({
     spreadsheetId: getSpreadsheetId(),
-    range: 'Orders!A:M',
+    range: 'Orders!A:P',
   });
   const row = (res.data.values || []).find((entry) => entry[0] === orderId);
   if (!row) return null;
+  const rupiah = (value: unknown) => Number(String(value ?? '').replace(/[^\d]/g, '')) || 0;
+  const total = rupiah(row[7]);
+  const paid = String(row[12] ?? '').toLowerCase() === 'lunas' ? total : rupiah(row[15]);
   return {
     orderId,
-    total: Number(String(row[7] ?? '').replace(/[^\d]/g, '')) || 0,
+    total,
+    due: Math.max(0, total - paid),
     customerName: row[3] || '',
     customerPhone: row[4] || '',
     status: row[8] || '',
@@ -73,11 +85,14 @@ export async function readOrder(orderId: string): Promise<StoredOrder | null> {
  * Mencatat pembayaran lunas: kolom M jadi "Lunas" dan satu baris di Cashflow.
  * Aman dipanggil berkali-kali (webhook dan cek status bisa datang bersamaan): order yang sudah lunas dilewati.
  */
-export async function markOrderPaid(orderId: string, nominalPaid: number, method = 'QRIS Midtrans') {
+export const markOrderPaid = (orderId: string, nominalPaid: number, method = 'QRIS Midtrans') =>
+  inTurn('orders', () => recordPayment(orderId, nominalPaid, method));
+
+async function recordPayment(orderId: string, nominalPaid: number, method: string) {
   const sheets = sheetsApi();
   const spreadsheetId = getSpreadsheetId();
 
-  const ordersRes = await sheets.spreadsheets.values.get({ spreadsheetId, range: 'Orders!A:M' });
+  const ordersRes = await sheets.spreadsheets.values.get({ spreadsheetId, range: 'Orders!A:V' });
   const orderRows = ordersRes.data.values || [];
   const orderIndex = orderRows.findIndex((row) => row[0] === orderId);
   if (orderIndex === -1) return false;
@@ -86,17 +101,19 @@ export async function markOrderPaid(orderId: string, nominalPaid: number, method
   const customerName = orderRows[orderIndex][3];
 
   // Status pesanan tidak diubah (tetap Book sampai diambil). Hanya status bayar yang jadi Lunas.
-  await sheets.spreadsheets.values.update({
+  await sheets.spreadsheets.values.batchUpdate({
     spreadsheetId,
-    range: `Orders!M${orderIndex + 1}`,
-    valueInputOption: 'USER_ENTERED',
-    requestBody: { values: [['Lunas']] },
+    requestBody: {
+      valueInputOption: 'USER_ENTERED',
+      data: [
+        { range: `Orders!M${orderIndex + 1}`, values: [['Lunas']] },
+        { range: `Orders!V${orderIndex + 1}`, values: [[settleItems(orderRows[orderIndex][21] || '')]] },
+      ],
+    },
   });
 
   const qris = method === 'QRIS Midtrans';
-  const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Jakarta' }));
-  const dateStr = now.toISOString().split('T')[0];
-  const timeStr = now.toTimeString().split(' ')[0];
+  const { date: dateStr, time: timeStr } = jakartaStamp();
 
   await sheets.spreadsheets.values.append({
     spreadsheetId,

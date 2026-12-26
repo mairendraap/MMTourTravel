@@ -4,8 +4,8 @@ import { getContent } from "@/lib/content/site-content";
 import type { GearBundle, GearId, GearItem, GearKind } from "@/types";
 
 const findGear = (id: string): GearItem | GearBundle | undefined => {
-  const { bundles, gear } = getContent();
-  return bundles.find((bundle) => bundle.id === id) ?? gear.find((item) => item.id === id);
+  const { all, gear } = getContent();
+  return all.bundle.find((bundle) => bundle.id === id) ?? gear.find((item) => item.id === id);
 };
 
 export const isGearId = (id: string): id is GearId => findGear(id) !== undefined;
@@ -20,7 +20,7 @@ export const getGear = (id: GearId) => {
 export const getGearImage = (id: GearId): StaticImageData | string | undefined => {
   const gear = findGear(id);
   if (!gear) return undefined;
-  if ("cover" in gear) return gear.cover;
+  if ("cover" in gear) return gear.cover || undefined;
   return gear.photo || (gear.kind && gearArt[gear.kind].image);
 };
 

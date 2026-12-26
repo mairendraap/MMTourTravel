@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { denyUnlessAdmin } from '@/lib/admin-auth';
 import { google } from 'googleapis';
 import { getSpreadsheetId, googleCredentials } from '@/lib/google-sheets';
+import { randomInt } from 'crypto';
+import { inTurn } from '@/lib/in-turn';
 import { revalidateTag } from 'next/cache';
 import { CATALOG_TAG } from '@/lib/catalog/sheet-catalog';
 
@@ -120,7 +122,7 @@ export async function GET() {
 
     const catalog = dataRows.map((row, index) => {
       let id = row[0] || `CAT-${index}`;
-      let category = row[1] || 'Kamera';
+      let category = row[1] || 'Lainnya';
       let name = row[2] || 'Unknown Item';
       let priceStr = row[3] || '0';
       let stock = row[4] || 'Tersedia';
@@ -168,7 +170,7 @@ export async function POST(request: Request) {
 
     const sheets = google.sheets({ version: 'v4', auth });
     
-    const id = `CAT-${Math.floor(Math.random() * 10000).toString().padStart(4, '0')}`;
+    const id = `CAT-${randomInt(100_000).toString().padStart(5, '0')}`;
 
     await sheets.spreadsheets.values.append({
       spreadsheetId: SPREADSHEET_ID,
@@ -176,7 +178,7 @@ export async function POST(request: Request) {
       valueInputOption: 'USER_ENTERED',
       requestBody: {
         values: [
-          [id, category || 'Kamera', name, pricePerDay, stock || 'Tersedia']
+          [id, category || 'Lainnya', name, pricePerDay, stock || 'Tersedia']
         ]
       }
     });
@@ -194,7 +196,10 @@ export async function POST(request: Request) {
 export async function PUT(request: Request) {
   const denied = await denyUnlessAdmin();
   if (denied) return denied;
+  return inTurn('orders', () => updateItem(request));
+}
 
+async function updateItem(request: Request) {
   try {
     const body = await request.json();
     const { id, name, pricePerDay, category, stock } = body;
@@ -236,7 +241,7 @@ export async function PUT(request: Request) {
       valueInputOption: 'USER_ENTERED',
       requestBody: {
         values: [
-          [id, category || 'Kamera', name, pricePerDay, stock || 'Tersedia']
+          [id, category || 'Lainnya', name, pricePerDay, stock || 'Tersedia']
         ]
       }
     });

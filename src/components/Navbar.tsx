@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Menu, X, Home, PlusSquare, List, Calendar, Box, MessageCircle, RefreshCcw, CheckCircle, Smartphone, Link as LinkIcon, Unlink, Ticket } from 'lucide-react';
+import { Menu, X, Home, PlusSquare, List, Globe, Calendar, Box, MessageCircle, RefreshCcw, CheckCircle, Smartphone, Link as LinkIcon, Unlink, Ticket } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import Image from 'next/image';
 
@@ -13,15 +13,20 @@ const navItems = [
   { name: 'Logs', href: '/admin/active-rentals', icon: <List className="w-5 h-5" /> },
   { name: 'Jadwal', href: '/admin/schedule', icon: <Calendar className="w-5 h-5" /> },
   { name: 'Pesanan Trip', href: '/admin/trip-bookings', icon: <Ticket className="w-5 h-5" /> },
+  { name: 'Isi Website', href: '/admin/website', icon: <Globe className="w-5 h-5" /> },
   { name: 'Rekap Keuangan', href: '/admin/finance', icon: <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg> },
 ];
 
 export default function Navbar() {
   const pathname = usePathname();
+  // Halaman login dan tanda tangan pelanggan tidak memakai menu.
+  if (pathname === '/admin/login' || pathname === '/admin/sign') return null;
+  return <NavbarMenu pathname={pathname} />;
+}
+
+function NavbarMenu({ pathname }: { pathname: string }) {
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
-  if (pathname === '/admin/login' || pathname === '/admin/sign') return null;
 
   // Global Actions State
   const [waStatus, setWaStatus] = useState<'DISCONNECTED'|'QR'|'CONNECTED'|'ERROR'>('ERROR');
@@ -124,8 +129,6 @@ export default function Navbar() {
     return () => clearInterval(interval);
   }, []);
 
-  if (pathname === '/admin/login') return null;
-
   return (
     <>
     <nav className="bg-white border-b border-gray-200 sticky top-0 z-50 shadow-sm">
@@ -142,20 +145,19 @@ export default function Navbar() {
             </Link>
             
             {/* Desktop Menu */}
-            <div className="hidden md:ml-8 md:flex md:space-x-1 lg:space-x-4">
+            <div className="hidden xl:ml-6 xl:flex xl:space-x-1">
               {navItems.map((item) => {
                 const isActive = pathname === item.href;
                 return (
                   <Link
                     key={item.name}
                     href={item.href}
-                    className={`inline-flex items-center px-3 py-2 text-sm font-medium transition-colors ${
+                    className={`inline-flex items-center px-2.5 py-2 text-sm font-medium whitespace-nowrap transition-colors ${
                       isActive
                         ? 'text-sky-600 border-b-2 border-sky-600'
                         : 'text-gray-500 hover:text-gray-900 hover:bg-gray-50 rounded-md'
                     }`}
                   >
-                    <span className="mr-2">{item.icon}</span>
                     {item.name}
                   </Link>
                 );
@@ -196,7 +198,7 @@ export default function Navbar() {
               </button>
             </div>
 
-            <div className="hidden md:flex items-center gap-3 border-l pl-4 border-gray-200">
+            <div className="hidden xl:flex items-center gap-3 border-l pl-4 border-gray-200">
               <button 
                 onClick={async () => {
                   await fetch('/api/auth/logout', { method: 'POST' });
@@ -210,7 +212,7 @@ export default function Navbar() {
             </div>
 
             {/* Mobile menu button */}
-            <div className="flex items-center md:hidden ml-4">
+            <div className="flex items-center xl:hidden ml-4">
               <button
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
                 className="inline-flex items-center justify-center p-2 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100 focus:outline-none"
@@ -224,7 +226,7 @@ export default function Navbar() {
 
       {/* Mobile Menu */}
       {mobileMenuOpen && (
-        <div className="md:hidden border-b border-gray-200 bg-white">
+        <div className="xl:hidden border-b border-gray-200 bg-white">
           <div className="pt-2 pb-3 space-y-1">
             {navItems.map((item) => {
               const isActive = pathname === item.href;

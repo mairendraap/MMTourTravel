@@ -1,5 +1,6 @@
 "use client";
 
+import { useHasGear } from "@/hooks/use-content";
 import { useLang } from "@/hooks/use-lang";
 import { loc } from "@/lib/localized";
 import { GearShelf } from "./gear-shelf";
@@ -14,6 +15,7 @@ const text = {
 
 export function AddGearSection() {
   const { t } = useLang();
+  if (!useHasGear()) return null;
 
   return (
     <section className="px-gutter bg-leaf pt-[clamp(48px,6vw,88px)] pb-[clamp(48px,5vw,72px)]">

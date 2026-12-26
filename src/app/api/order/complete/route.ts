@@ -1,5 +1,8 @@
+import { settleItems } from '@/utils/order-utils';
+import { jakartaStamp } from '@/lib/jakarta-time';
 import { NextResponse } from 'next/server';
 import { denyUnlessAdmin } from '@/lib/admin-auth';
+import { inTurn } from '@/lib/in-turn';
 import { google } from 'googleapis';
 import { getSpreadsheetId, googleCredentials } from '@/lib/google-sheets';
 import { saveUpload } from '@/lib/uploads';
@@ -10,7 +13,10 @@ import path from 'path';
 export async function POST(request: Request) {
   const denied = await denyUnlessAdmin();
   if (denied) return denied;
+  return inTurn('orders', () => completeOrder(request));
+}
 
+async function completeOrder(request: Request) {
   try {
     let { orderId, transType, paymentMethod, nominalPaid, customerName, photoProofUrl, isUnpaidReturn, updatedPaymentStatus, signatureUrl } = await request.json();
     if (!orderId) {
@@ -98,7 +104,8 @@ export async function POST(request: Request) {
       if (catIdx !== -1) {
         catalogRowUpdates.push({
           range: `Catalog!E${catIdx + 1}`, // Column E is Stok_Tersedia / Status
-          values: [['Tersedia']]
+          // Unit yang sudah dipesan orang lain untuk tanggal berikutnya tetap terkunci.
+          values: [[scheduleRows.some(row => row[1] === catId && row[2] !== orderId && row[5] === 'Book') ? 'Book' : 'Tersedia']]
         });
       }
     });
@@ -113,6 +120,10 @@ export async function POST(request: Request) {
       ...scheduleRowUpdates,
       ...catalogRowUpdates
     ];
+
+    if (!isUnpaidReturn && orderRows[orderIndex][21]) {
+      data.push({ range: `Orders!V${orderRowNumber}`, values: [[settleItems(orderRows[orderIndex][21])]] }); // Column V is Items JSON
+    }
 
     if (paymentMethod) {
       data.push({ range: `Orders!U${orderRowNumber}`, values: [[paymentMethod]] }); // Column U is Pelunasan Method
@@ -136,9 +147,7 @@ export async function POST(request: Request) {
 
     // Log to Cashflow if there's payment
     if (nominalPaid > 0) {
-      const now = new Date(new Date().toLocaleString("en-US", {timeZone: "Asia/Jakarta"}));
-      const dateStr = now.toISOString().split('T')[0];
-      const timeStr = now.toTimeString().split(' ')[0];
+      const { date: dateStr, time: timeStr } = jakartaStamp();
 
       await sheets.spreadsheets.values.append({
         spreadsheetId: SPREADSHEET_ID,

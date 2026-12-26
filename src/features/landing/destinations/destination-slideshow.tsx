@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { useContent } from "@/hooks/use-content";
 import { useLang } from "@/hooks/use-lang";
-import { useAdminStore } from "@/stores/admin-store";
+import { useAdminStore, useEditing } from "@/stores/admin-store";
 import { cn } from "@/lib/cn";
 import { loc } from "@/lib/localized";
 import { DestinationCard } from "./destination-card";
@@ -15,10 +15,14 @@ const title = loc("Tempat ikonik di sekitar Banyuwangi", "Iconic places around B
 /** Slideshow tempat ikonik. Foto, papan nama, dan kartu berganti sendiri, jeep tetap melaju di depannya. */
 export function DestinationSlideshow() {
   const { t } = useLang();
-  const { destinations } = useContent();
+  const content = useContent();
+  const editing = useEditing();
+  const destinations = editing ? content.all.destination : content.destinations;
   const sectionRef = useRef<HTMLElement>(null);
   // `step` naik terus tiap ganti slide, supaya jalan dan papan selalu bergerak maju.
-  const [slide, setSlide] = useState({ step: 0, index: 0, previous: -1 });
+  const [current, setSlide] = useState({ step: 0, index: 0, previous: -1 });
+  // Tempat yang sedang tampil bisa saja baru dihapus admin.
+  const slide = current.index < destinations.length ? current : { ...current, index: 0, previous: -1 };
   const [paused, setPaused] = useState(false);
   const [inView, setInView] = useState(false);
   const editorOpen = useAdminStore((state) => state.target !== null);
@@ -68,12 +72,13 @@ export function DestinationSlideshow() {
             />
           );
         })}
-        <RoadScene slide={slide} />
+        <RoadScene slide={slide} destinations={destinations} />
       </div>
 
       <div className="px-gutter relative z-3 -mt-3 pb-14 lg:absolute lg:bottom-8 lg:left-0 lg:mt-0 lg:pb-0">
         <DestinationCard
           slide={slide}
+          destinations={destinations}
           paused={paused}
           playing={inView && !paused && !editorOpen}
           onShow={show}

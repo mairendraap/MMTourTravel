@@ -1,4 +1,5 @@
 import { bankAccount, chargeQris, markOrderPaid, midtransReady, readOrder, syncQrisPayment, type Chargeable } from '@/lib/orders/payment';
+import { calculateDays } from '@/utils/order-utils';
 import { findBooking, isTourCode, markBookingPaid } from '@/lib/tours/bookings';
 
 /**
@@ -54,11 +55,6 @@ const maskName = (name: string) =>
     .join(' ');
 const isGuessable = (code: string) => /^RNT-[\d-]+$/.test(code);
 
-const inclusiveDays = (start: string, end: string) => {
-  const ms = new Date(end).getTime() - new Date(start).getTime();
-  return Number.isFinite(ms) ? Math.max(1, Math.round(ms / 86_400_000) + 1) : 1;
-};
-
 interface Found {
   view: PublicBooking;
   charge: Chargeable;
@@ -109,17 +105,17 @@ async function find(code: string): Promise<Found> {
         status,
         packageName: '',
         packageId: '',
-        date: order.startDate,
-        endDate: order.endDate,
+        date: order.startDate.slice(0, 10),
+        endDate: order.endDate.slice(0, 10),
         pax: 0,
-        days: inclusiveDays(order.startDate, order.endDate),
+        days: calculateDays(order.startDate, order.endDate),
         name: isGuessable(code) ? maskName(order.customerName) : order.customerName,
         gear: order.items,
-        total: order.total,
-        remark: '',
+        total: status === 'unpaid' ? order.due : order.total,
+        remark: status === 'unpaid' && order.due < order.total ? `DP Rp ${(order.total - order.due).toLocaleString('id-ID')} sudah kami terima. Tinggal bayar sisanya.` : '',
         canPay: status === 'unpaid',
       },
-      charge: order,
+      charge: { ...order, total: order.due },
       markPaid: markOrderPaid,
     };
   }
@@ -146,7 +142,7 @@ export async function preparePaymentFor(code: string, method: 'qris' | 'transfer
   const { view, charge } = await find(code);
   if (view.status === 'paid') return { method, total: view.total, paid: true };
   if (!view.canPay) throw new LookupError('Pesanan ini belum bisa dibayar.', 409);
-  if (method === 'transfer') return { method, total: view.total, bank: bankAccount() };
+  if (method === 'transfer') return { method, total: view.total, bank: await bankAccount() };
   if (!midtransReady()) return { method, total: view.total, unavailable: true };
   return { method, total: view.total, ...(await chargeQris(charge)) };
 }

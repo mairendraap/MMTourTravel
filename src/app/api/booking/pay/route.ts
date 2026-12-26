@@ -26,14 +26,14 @@ export async function POST(request: Request) {
     }
 
     if (method === 'transfer') {
-      return NextResponse.json({ success: true, method, total: order.total, bank: bankAccount() });
+      return NextResponse.json({ success: true, method, total: order.due, bank: await bankAccount() });
     }
 
     if (!midtransReady()) {
-      return NextResponse.json({ success: true, method, total: order.total, unavailable: true });
+      return NextResponse.json({ success: true, method, total: order.due, unavailable: true });
     }
-    const qris = await chargeQris(order);
-    return NextResponse.json({ success: true, method, total: order.total, ...qris });
+    const qris = await chargeQris({ ...order, total: order.due });
+    return NextResponse.json({ success: true, method, total: order.due, ...qris });
   } catch (error) {
     console.error('Gagal menyiapkan pembayaran:', error);
     return NextResponse.json({ success: false, error: 'Pembayaran belum bisa disiapkan. Coba lagi sebentar.' }, { status: 502 });

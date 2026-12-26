@@ -1,7 +1,13 @@
 import { unstable_cache } from "next/cache";
+import { inTurn } from "@/lib/in-turn";
 import { getSpreadsheetId, sheetsApi } from "@/lib/google-sheets";
 import { contentSpecs, type ContentRow, type ContentSection, type ContentValues } from "./fields";
-import { buildContent } from "./site-content";
+import { buildContent, type SiteContent } from "./site-content";
+
+interface ContentEntry {
+  id: string;
+  values: ContentValues;
+}
 
 /** Tag cache isi landing dari tab Konten. */
 export const CONTENT_TAG = "content";
@@ -53,23 +59,36 @@ async function ensureTab() {
   });
 }
 
-/** Penyimpanan dikerjakan bergantian, supaya dua admin yang menyimpan bersamaan tidak saling menimpa. */
-let queue: Promise<unknown> = Promise.resolve();
-
-/** Mengganti isi satu bagian. Tanpa `id`, seluruh bagian diganti (dipakai tanya jawab). */
-export function saveContent(section: ContentSection, entries: { id: string; values: ContentValues }[], replaceAll = false) {
+/**
+ * Mengganti isi satu bagian. Dikerjakan bergantian, supaya dua admin yang menyimpan bersamaan tidak saling menimpa. Dengan `replaceAll`, seluruh bagian diganti (dipakai tanya jawab).
+ * `entries` boleh berupa fungsi yang menerima isi terbaru, supaya pemeriksaannya ikut antre.
+ * Data tanpa isian (`values` kosong) dihapus.
+ */
+export function saveContent(section: ContentSection, input: ContentEntry[] | ((current: SiteContent) => ContentEntry[]), replaceAll = false) {
   const save = async () => {
     await ensureTab();
     const spec = contentSpecs[section];
     const existing = await readContentRows();
-    const ids = entries.map((entry) => entry.id);
-    const kept = existing.filter(
-      (row) => row[0].trim().toLowerCase() !== spec.label.toLowerCase() || (!replaceAll && !ids.includes(row[1].trim())),
+    const entries = typeof input === "function" ? input(buildContent({ catalog: [], rows: existing })) : input;
+    const sectionLabel = spec.label.toLowerCase();
+    const rowsOf = new Map(
+      entries.map(({ id, values }) => [
+        id,
+        spec.fields.filter(({ key }) => key in values).map(({ key, label }): ContentRow => [spec.label, id, label, values[key].id, values[key].en]),
+      ]),
     );
-    const added = entries.flatMap(({ id, values }) =>
-      spec.fields.map(({ key, label }): ContentRow => [spec.label, id, label, values[key]?.id ?? "", values[key]?.en ?? ""]),
-    );
-    const next = [HEADER, ...kept, ...added];
+    // Data yang diedit tetap di tempatnya semula, supaya urutan di landing tidak berubah.
+    const next = [HEADER];
+    for (const row of existing) {
+      const id = row[1].trim();
+      const inSection = row[0].trim().toLowerCase() === sectionLabel;
+      if (!inSection || (!replaceAll && !entries.some((entry) => entry.id === id))) next.push(row);
+      else {
+        next.push(...(rowsOf.get(id) ?? []));
+        rowsOf.delete(id);
+      }
+    }
+    next.push(...[...rowsOf.values()].flat());
     // Sisa baris lama ditimpa kosong dalam permintaan yang sama, jadi isinya tidak pernah setengah tersimpan.
     const blanks = Array.from({ length: Math.max(0, existing.length + 21 - next.length) }, () => ["", "", "", "", ""]);
     await sheetsApi().spreadsheets.values.update({
@@ -80,7 +99,5 @@ export function saveContent(section: ContentSection, entries: { id: string; valu
       requestBody: { values: [...next, ...blanks] },
     });
   };
-  const result = queue.then(save);
-  queue = result.catch(() => undefined);
-  return result;
+  return inTurn("content", save);
 }

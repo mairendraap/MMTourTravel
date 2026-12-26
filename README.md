@@ -27,12 +27,12 @@ Dashboard dan API butuh file `.env.local` di akar proyek. File ini tidak ikut ma
 | `SPREADSHEET_ID` | ID Google Sheets yang jadi database (bagian URL di antara `/d/` dan `/edit`) |
 | `GOOGLE_CLIENT_EMAIL`, `GOOGLE_PRIVATE_KEY` | Akun layanan Google. Spreadsheet harus dibagikan ke email ini sebagai Editor |
 | `MIDTRANS_SERVER_KEY`, `NEXT_PUBLIC_MIDTRANS_CLIENT_KEY`, `MIDTRANS_IS_PRODUCTION` | Pembayaran QRIS |
-| `NEXT_PUBLIC_BANK_*` | Rekening bank untuk transfer |
+| `NEXT_PUBLIC_BANK_*` | Opsional. Rekening cadangan kalau rekening di Isi Website belum diisi |
 | `ADMIN_SESSION_SECRET` | Opsional. Kunci tanda tangan sesi admin; kalau kosong, diturunkan dari `GOOGLE_PRIVATE_KEY`. Menggantinya mengeluarkan semua admin |
 
 Pengaturan Google ada di `src/lib/google-sheets.ts`. Kalau `GOOGLE_CLIENT_EMAIL` dan `GOOGLE_PRIVATE_KEY` kosong, backend memakai file kunci lama `mmtourandtravel-dashboard-*.json`.
 
-Spreadsheet butuh tab Orders, Catalog, Schedule, Cashflow, Vouchers, Trips, Credentials, Bookings, dan Kuota. Tab Konten dibuat otomatis saat admin pertama kali menyimpan dari landing. PIN login admin ada di Credentials (A2 dan B2).
+Spreadsheet butuh tab Orders, Catalog, Schedule, Cashflow, Vouchers, Trips, Credentials, Bookings, dan Kuota. Tab Konten dibuat otomatis saat admin pertama kali menyimpan isi website. Tab `Cadangan Catalog 2026-12-26` berisi daftar alat lama yang sudah dikosongkan dari Catalog, dan tidak dibaca aplikasi. PIN login admin ada di Credentials (A2 dan B2).
 
 Tanpa `.env.local` landing tetap jalan, tapi login admin dan `/api/*` akan gagal.
 
@@ -76,7 +76,8 @@ Foto KTP, wajah, bukti transfer, dan tanda tangan disimpan di folder `uploads/` 
 | `/admin/new-order` | Kasir: pesanan baru, foto KTP, voucher, QRIS, tanda tangan, nota |
 | `/admin/active-rentals` | Sewa yang sedang jalan |
 | `/admin/schedule` | Jadwal alat dan trip |
-| `/admin/catalog` | Katalog alat dan harga |
+| `/admin/catalog` | Katalog alat, harga, dan voucher |
+| `/admin/website` | Isi website: paket wisata, alat, paket alat, tempat ikonik, tanya jawab, rekening, kontak, ulasan |
 | `/admin/finance` | Arus kas dan laporan |
 | `/admin/trip-bookings` | Pesanan paket wisata: terima, tolak, tandai lunas, dan atur kuota pax |
 | `/admin/sign` | Halaman tanda tangan pelanggan (tanpa login) |
@@ -118,10 +119,13 @@ Komponen yang dipakai di satu fitur ditaruh di folder fitur itu. Kalau mulai dip
 
 | Mau mengubah | Buka |
 | --- | --- |
-| Harga, jadwal, nama paket | Mode admin di landing. Isi awalnya di `src/content/packages.ts` |
+| Paket wisata (tambah, ubah, sembunyikan, hapus) | `/admin/website` atau mode admin di landing. Isi awalnya di `src/content/packages.ts` |
 | Daftar, harga, dan stok alat | Tab **Catalog** di Google Sheets (atau mode admin di landing, atau `/admin/catalog`). Landing ikut berubah paling lambat 60 detik |
 | Foto alat dan paket bundel | Mode admin di landing. Gambar bawaan di `src/content/gear.ts` |
-| Nomor WhatsApp, email, alamat | Mode admin di landing (footer). Isi awalnya di `src/content/site.ts` |
+| Rekening transfer dan ulasan Google Maps | `/admin/website` atau mode admin di landing |
+| Voucher | `/admin/catalog` |
+| PIN admin | Tab **Credentials** di Google Sheets. Hanya ada satu PIN dengan satu tingkat akses |
+| Nomor WhatsApp, email, alamat | `/admin/website` atau mode admin di landing (footer). Isi awalnya di `src/content/site.ts` |
 | Slideshow tempat ikonik (foto, teks, jarak) | Mode admin di landing. Warna dan isi awal di `src/content/destinations.ts` |
 | Menu navbar | `src/content/navigation.ts` |
 | Tanya jawab | Mode admin di landing. Isi awalnya di `src/content/faq.ts` |
@@ -135,12 +139,12 @@ Teks ditulis berpasangan, `loc("Indonesia", "Inggris")`, dan ditampilkan dengan 
 ## Mode admin di landing
 
 1. Klik ikon gembok di navbar, lalu masukkan PIN yang sama dengan dashboard. Sesinya juga sama, jadi sekali masuk berlaku untuk `/admin`.
-2. Bilah *Mode admin* muncul di atas dan tiap bagian mendapat tombol edit: paket wisata, alat, paket alat, tempat ikonik, tanya jawab, dan kontak.
+2. Bilah *Mode admin* muncul di atas dan tiap bagian mendapat tombol edit: paket wisata, alat, paket alat, tempat ikonik, tanya jawab, ulasan, rekening, dan kontak. Isi yang sama bisa diubah dari dashboard di `/admin/website`.
 3. *Lihat hasil* menampilkan halaman seperti yang dilihat pengunjung. *Keluar* mengakhiri sesi.
 
 Perubahan alat ditulis ke tab **Catalog**, yang lain ke tab **Konten** (kolom Bagian, ID, Isian, Indonesia, Inggris). Bagian yang belum pernah diedit memakai isi awal di `src/content/`. Foto disimpan di `uploads/site` dan dibuka lewat `/api/media/...`.
 
-Alat yang sedang disewa atau dipesan tidak bisa dihapus. Menambah atau menghapus paket wisata, gambar poster, dan teks hero masih lewat kode.
+Alat yang sedang disewa atau dipesan tidak bisa dihapus. Yang disembunyikan tidak tampil di halaman pengunjung, tapi datanya masih ada di sumber halaman, jadi jangan menaruh hal rahasia di sana. Teks hero masih diubah lewat kode.
 
 Kodenya ada di `src/features/admin/` (tampilan), `src/lib/content/` dan `src/lib/catalog/edit-catalog.ts` (penyimpanan), dan `src/app/api/admin/`.
 
@@ -191,6 +195,12 @@ Karena kode adalah satu-satunya kunci, kode dari website dibuat acak (`src/lib/b
 
 Browser mengingat kode terakhir (`src/lib/saved-lookup.ts`), jadi di kunjungan berikutnya isiannya sudah terisi.
 
+## Uang dan stok sewa alat
+
+- Lama sewa dihitung per 24 jam (`calculateDays` di `src/utils/order-utils.ts`), minimal 1 hari. Dipakai di landing, kasir, dan nota.
+- Sudah dibayar dan sisa tagihan hanya dihitung di `parseOrderItems`. Jangan menulis rumus baru di komponen.
+- Semua penulisan pesanan lewat antrean `inTurn` (`src/lib/in-turn.ts`), supaya dua pesanan bersamaan tidak mendapat unit yang sama. Antrean ini ada di memori, jadi aplikasi harus jalan sebagai satu proses.
+
 ## Belum tersambung
 
 Cari `TODO` di folder `src` untuk daftar lengkapnya.
@@ -199,9 +209,10 @@ Cari `TODO` di folder `src` untuk daftar lengkapnya.
 - **Batas permintaan** (rate limit) API pesanan dan cek pesanan disimpan di memori server, jadi ter-reset saat server mulai ulang.
 - **Paket bundel alat** isinya bisa diedit, tapi saat dipesan bundel dicatat sebagai item khusus tanpa unit katalog.
 - **Ketersediaan** dihitung dari status unit saat ini, belum per tanggal.
-- **Nomor rekening** dan **kunci Midtrans** di `.env.local` masih contoh.
+- **Nomor rekening** diisi lewat `/admin/website`. Selama kosong, pilihan transfer mengarahkan pelanggan ke WhatsApp.
+- **Kunci Midtrans** di `.env.local` masih contoh.
 - **Jadwal, harga paket wisata, dan nomor WhatsApp** menunggu data asli dari klien. Jarak dan tips di slideshow tempat ikonik juga perlu dicek klien.
 
 ## Sumber foto
 
-Foto dari Unsplash: Rowan Heuvel, Zongnan Bao, Rahul Bhosale, Yulia Agnis, Andiko Baskoro, Ace Lang, Aang Irawan, Axel Bimashanda, Rewardy Fahmi, Satryatama, Jimmy Liu, said alamri, Jesse Gardner, Felix M. Dorn, Ali Kazal, Bulbul Ahmed, HEAD Accessories, iuliu illes, Daniel Lincoln, Alireza Shojaei, Clay Banks (jeep).
+Foto tempat ikonik di `src/assets/images/destinations/` dari klien. Sisanya dari Unsplash: Rowan Heuvel, Zongnan Bao, Rahul Bhosale, Yulia Agnis, Andiko Baskoro, Ace Lang, Aang Irawan, Axel Bimashanda, Rewardy Fahmi, Satryatama, Jimmy Liu, said alamri, Jesse Gardner, Felix M. Dorn, Ali Kazal, Bulbul Ahmed, HEAD Accessories, iuliu illes, Daniel Lincoln, Alireza Shojaei, Clay Banks (jeep).

@@ -3,8 +3,8 @@
 import Image from "next/image";
 import { useEffect, useRef } from "react";
 import jeep from "@/assets/images/sections/car-jeep.webp";
-import { useContent } from "@/hooks/use-content";
 import { useLang } from "@/hooks/use-lang";
+import type { Destination } from "@/content/destinations";
 import { cn } from "@/lib/cn";
 
 /** Jarak marka jalan bergeser tiap ganti slide. Kelipatan 88px, panjang satu marka dan jaraknya. */
@@ -12,12 +12,12 @@ const ROAD_SHIFT = 88 * 9;
 
 interface Props {
   slide: { step: number; index: number; previous: number };
+  destinations: Destination[];
 }
 
 /** Jalan, papan nama tempat, dan jeep. Papan baru datang dari kanan, seperti dilihat dari mobil yang melaju. */
-export function RoadScene({ slide }: Props) {
+export function RoadScene({ slide, destinations }: Props) {
   const { t } = useLang();
-  const { destinations } = useContent();
   const jeepRef = useRef<HTMLDivElement>(null);
   const { step, index, previous } = slide;
 
@@ -65,7 +65,7 @@ export function RoadScene({ slide }: Props) {
               className="rounded-2xl border-4 border-white px-5 pt-3 pb-4 md:rounded-3xl md:border-[6px] md:px-8 md:pt-4 md:pb-6"
               style={{ backgroundColor: destination.colors.background, color: destination.colors.text }}
             >
-              <p className="font-display text-[clamp(40px,12vw,56px)]/[1.05] font-extrabold tracking-[-.045em] whitespace-nowrap md:text-[clamp(52px,5.6vw,88px)]/[1.05]">
+              <p className="font-display text-[clamp(32px,10vw,56px)]/[1.05] font-extrabold tracking-[-.045em] whitespace-nowrap md:text-[clamp(44px,5vw,80px)]/[1.05]">
                 {t(destination.name)}
               </p>
             </div>

@@ -3,7 +3,6 @@
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from "react";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { TextField } from "@/components/ui/text-field";
-import { isPackageId } from "@/content/packages";
 import { BookingNav } from "@/features/booking/shared/booking-nav";
 import { bookingStatus } from "@/features/booking/shared/booking-status";
 import { Scenery } from "@/features/booking/shared/scenery";
@@ -132,7 +131,7 @@ export function LookupView({ initialCode }: { initialCode: string }) {
         </div>
         <TicketCard
           mode={booking.kind}
-          packageId={isPackageId(booking.packageId) ? booking.packageId : "ijen"}
+          packageId={booking.packageId}
           title={booking.kind === "tour" ? booking.packageName : t(text.gearTitle)}
           facts={facts}
           status={booking.status}

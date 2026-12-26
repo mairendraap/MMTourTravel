@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useId, useState, type ChangeEvent } from "react";
 import { cn } from "@/lib/cn";
 import { isBilingual, type ContentField } from "@/lib/content/fields";
+import { VISIBILITY } from "@/lib/content/site-content";
 import type { Localized } from "@/types";
 import { adminRequest } from "./request";
 import { resizeImage } from "./resize-image";
@@ -203,6 +204,24 @@ export function PhotoInput({ id, value, onChange, emptyLabel }: { id: string; va
   );
 }
 
+/** Sakelar tampil atau disembunyikan. */
+function VisibleInput({ id, value, onChange }: { id: string; value: string; onChange: (value: string) => void }) {
+  const on = value !== VISIBILITY.hidden;
+  return (
+    <span className="flex min-h-11 items-center gap-3">
+      <input
+        id={id}
+        type="checkbox"
+        role="switch"
+        checked={on}
+        onChange={(event) => onChange(event.target.checked ? VISIBILITY.shown : VISIBILITY.hidden)}
+        className="relative h-8 w-14 flex-none cursor-pointer appearance-none rounded-full bg-field transition-colors duration-200 before:absolute before:top-1 before:left-1 before:size-6 before:rounded-full before:bg-white before:transition-[translate] before:duration-200 checked:bg-ocean checked:before:translate-x-6"
+      />
+      <span>{on ? "Tampil" : "Disembunyikan"}</span>
+    </span>
+  );
+}
+
 /** Satu isian di formulir edit, bentuknya mengikuti jenis datanya. */
 export function FieldInput({ field, value, onChange }: { field: ContentField; value: Localized; onChange: (value: Localized) => void }) {
   const id = useId();
@@ -213,7 +232,9 @@ export function FieldInput({ field, value, onChange }: { field: ContentField; va
       case "schedule":
         return <ScheduleInput value={value} onChange={onChange} />;
       case "photo":
-        return <PhotoInput id={id} value={value.id} onChange={setPlain} emptyLabel="Foto bawaan" />;
+        return <PhotoInput id={id} value={value.id} onChange={setPlain} emptyLabel="Belum diganti" />;
+      case "visible":
+        return <VisibleInput id={id} value={value.id} onChange={setPlain} />;
       case "number":
       case "rupiah":
         return <NumberInput id={id} value={value.id} onChange={setPlain} prefix={field.kind === "rupiah" ? "Rp" : undefined} />;

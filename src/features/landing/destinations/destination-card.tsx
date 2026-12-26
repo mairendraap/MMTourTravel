@@ -2,8 +2,9 @@
 
 import { Pause, Play } from "lucide-react";
 import { SmoothSwap } from "@/components/ui/smooth-swap";
+import type { Destination } from "@/content/destinations";
 import { EditButton } from "@/features/admin/edit-button";
-import { useContent } from "@/hooks/use-content";
+import { HiddenBadge } from "@/features/admin/hidden-badge";
 import { useLang } from "@/hooks/use-lang";
 import { cn } from "@/lib/cn";
 import { loc } from "@/lib/localized";
@@ -17,6 +18,7 @@ const text = {
 
 interface Props {
   slide: { step: number; index: number };
+  destinations: Destination[];
   paused: boolean;
   /** Slideshow sedang jalan: tidak dijeda dan terlihat di layar. */
   playing: boolean;
@@ -53,9 +55,8 @@ function KilometreStone({ distance, className }: { distance: number; className?:
 }
 
 /** Papan informasi tempat yang sedang tampil. Warnanya ikut tempatnya, garis rutenya mengatur slideshow. */
-export function DestinationCard({ slide, paused, playing, onShow, onPausedChange, className }: Props) {
+export function DestinationCard({ slide, destinations, paused, playing, onShow, onPausedChange, className }: Props) {
   const { t } = useLang();
-  const { destinations } = useContent();
   const { colors } = destinations[slide.index];
   const Icon = paused ? Play : Pause;
 
@@ -69,7 +70,7 @@ export function DestinationCard({ slide, paused, playing, onShow, onPausedChange
     >
       <div className="flex items-start gap-2">
         {/* Garis rute: tiap titik satu tempat. */}
-        <div role="group" aria-label={t(text.choose)} className="grid min-w-0 flex-1 grid-cols-[1fr_1fr_auto] md:grid-cols-3">
+        <div role="group" aria-label={t(text.choose)} className="grid min-w-0 flex-1 auto-cols-fr grid-flow-col">
           {destinations.map(({ id, name }, index) => {
             const active = index === slide.index;
             return (
@@ -103,7 +104,14 @@ export function DestinationCard({ slide, paused, playing, onShow, onPausedChange
                     backgroundColor: active ? colors.accent : colors.background,
                   }}
                 />
-                <span className={cn("transition-opacity duration-300", !active && "opacity-80 group-hover:opacity-100")}>
+                {/* Nama di papan sudah besar, jadi di layar sempit cukup titiknya. */}
+                <span
+                  className={cn(
+                    "transition-opacity duration-300",
+                    !active && "opacity-80 group-hover:opacity-100",
+                    destinations.length > 4 ? "sr-only" : destinations.length > 2 && "max-md:sr-only",
+                  )}
+                >
                   {t(name)}
                 </span>
               </button>
@@ -122,12 +130,16 @@ export function DestinationCard({ slide, paused, playing, onShow, onPausedChange
 
       <EditButton target={{ section: "destination", id: destinations[slide.index].id }} className="mt-4">
         Edit tempat ini
+      </EditButton>{" "}
+      <EditButton target={{ section: "destination" }} className="mt-4">
+        Tambah tempat
       </EditButton>
+      {destinations[slide.index].hidden && <HiddenBadge className="mt-3 block" />}
 
       <div className="mt-5" aria-live={playing ? "off" : "polite"}>
         <SmoothSwap id={slide.index}>
           {(index) => {
-            const place = destinations[index];
+            const place = destinations[index] ?? destinations[0];
             return (
               <div className="grid grid-cols-[minmax(0,1fr)_88px] items-end gap-x-4 md:grid-cols-[minmax(0,1fr)_148px] md:gap-x-7">
                 <div className="max-md:col-span-2">

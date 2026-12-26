@@ -15,6 +15,9 @@ type Transaction = {
   proofUrl: string | null;
 };
 
+/** Trip agen dari menu Jadwal ("Trip") dan pesanan paket wisata dari website ("Pelunasan Trip"). */
+const isTripIncome = (trx: { type: string }) => /trip/i.test(trx.type);
+
 export default function FinancePage() {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [orders, setOrders] = useState<any[]>([]);
@@ -32,14 +35,14 @@ export default function FinancePage() {
 
   const filteredData = transactions.filter(t => {
     const matchSearch = t.customerName.toLowerCase().includes(searchTerm.toLowerCase()) || t.orderId.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchMethod = filterMethod === 'Semua' || t.paymentMethod === filterMethod;
+    const matchMethod = filterMethod === 'Semua' || String(t.paymentMethod).startsWith(filterMethod);
     const matchMonth = filterMonth === '' || t.date.substring(0, 7) === filterMonth;
     return matchSearch && matchMethod && matchMonth;
   });
 
   const totalIncome = filteredData.reduce((acc, curr) => acc + curr.amount, 0);
-  const sewaAlatIncome = filteredData.filter(t => t.type !== 'Trip').reduce((acc, curr) => acc + curr.amount, 0);
-  const tripIncome = filteredData.filter(t => t.type === 'Trip').reduce((acc, curr) => acc + curr.amount, 0);
+  const sewaAlatIncome = filteredData.filter(t => !isTripIncome(t)).reduce((acc, curr) => acc + curr.amount, 0);
+  const tripIncome = filteredData.filter(isTripIncome).reduce((acc, curr) => acc + curr.amount, 0);
   
   const cashIncome = filteredData.filter(t => t.paymentMethod === 'Cash').reduce((acc, curr) => acc + curr.amount, 0);
   const transferIncome = filteredData.filter(t => t.paymentMethod === 'Transfer').reduce((acc, curr) => acc + curr.amount, 0);
@@ -120,7 +123,7 @@ export default function FinancePage() {
             <h3 className="text-2xl font-bold text-gray-900 mt-1">Rp {totalIncome.toLocaleString('id-ID')}</h3>
           </div>
           <div className="mt-4 pt-4 border-t border-gray-100 text-xs text-sky-600 font-medium flex items-center gap-1">
-            <TrendingUp className="w-3 h-3" /> Sewa Alat + Trip Agen
+            <TrendingUp className="w-3 h-3" /> Sewa Alat + Trip
           </div>
         </div>
         
@@ -265,9 +268,9 @@ export default function FinancePage() {
               const customerName = selectedTrx[0]?.customerName || '-';
               
               const orderDetails = orders.find(o => o.id === selectedOrderId);
-              const isTrip = selectedTrx.some(t => t.type === 'Trip');
+              const isTrip = selectedTrx.some(isTripIncome);
               const originalTotal = isTrip ? totalPaid : (orderDetails ? Number(orderDetails.total || 0) : 0);
-              const currentStatus = isTrip ? 'Selesai (Trip)' : (orderDetails ? `${orderDetails.status} (${orderDetails.paymentStatus})` : '-');
+              const currentStatus = isTrip ? 'Trip' : (orderDetails ? `${orderDetails.status} (${orderDetails.paymentStatus})` : '-');
               
               return (
                 <>

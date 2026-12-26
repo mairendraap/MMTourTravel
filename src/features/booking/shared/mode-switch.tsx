@@ -1,6 +1,7 @@
 "use client";
 
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import { useHasGear } from "@/hooks/use-content";
 import { useLang } from "@/hooks/use-lang";
 import { loc } from "@/lib/localized";
 import { useBookingStore } from "@/stores/booking-store";
@@ -15,6 +16,8 @@ export function ModeSwitch({ className }: { className?: string }) {
   const { t } = useLang();
   const mode = useBookingStore((state) => state.mode);
   const setMode = useBookingStore((state) => state.setMode);
+  const hasGear = useHasGear();
+  if (!hasGear && mode === "tour") return null;
 
   return (
     <SegmentedControl

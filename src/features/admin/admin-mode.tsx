@@ -10,8 +10,8 @@ const LoginDialog = dynamic(() => import("./login-dialog").then((module) => modu
 const AdminBar = dynamic(() => import("./admin-bar").then((module) => module.AdminBar), { ssr: false });
 const EditorSheet = dynamic(() => import("./editor-sheet").then((module) => module.EditorSheet), { ssr: false });
 
-/** Mode admin di landing: login, bilah admin, dan panel edit. */
-export function AdminMode() {
+/** Mode admin: login, bilah admin, dan panel edit. Halaman Isi website punya kepala sendiri, jadi memakai `bar={false}`. */
+export function AdminMode({ bar = true }: { bar?: boolean }) {
   const { admin, loginOpen, target } = useAdminStore();
 
   useEffect(() => {
@@ -24,7 +24,7 @@ export function AdminMode() {
 
   return (
     <>
-      {admin && <AdminBar />}
+      {admin && bar && <AdminBar />}
       {target && <EditorSheet key={`${target.section}-${target.id}`} target={target} />}
       {loginOpen && <LoginDialog />}
     </>

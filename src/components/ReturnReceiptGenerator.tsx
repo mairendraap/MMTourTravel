@@ -1,8 +1,10 @@
 'use client';
 
+import { calculateDays, parseOrderItems } from '@/utils/order-utils';
 import { forwardRef, useImperativeHandle, useRef, useState, useEffect } from 'react';
 import jsPDF from 'jspdf';
 import { toJpeg } from 'html-to-image';
+import { AdminSignature, InvoiceBrand, RentalTerms, genderLabel } from '@/components/business-info';
 
 export type PickupInvoiceData = {
   id: string;
@@ -169,24 +171,14 @@ const ReturnReceiptGenerator = forwardRef<ReturnReceiptRef, {}>((props, ref) => 
     return <div ref={invoiceRef} style={{ position: 'absolute', top: '-9999px', left: '-9999px', width: '800px', backgroundColor: '#ffffff', color: '#191919', fontFamily: 'sans-serif', zIndex: -1 }}></div>;
   }
 
-  const itemsParsed = (() => {
-    try {
-      if (data.itemsJson) {
-        return JSON.parse(data.itemsJson);
-      }
-    } catch (e) {}
-    return [];
-  })();
-
-  const originalItems = itemsParsed.length > 0 ? itemsParsed.filter((i:any) => !i.isAdded) : data.items ? data.items.split(/,\s*(?![^()]*\))/g).map(i => {
-    const match = i.match(/(.+?)\s*\((\d+)x\)$/);
-    if (match) {
-      return { name: match[1].trim(), qty: match[2], pricePerDay: 0 };
-    }
-    return { name: i, qty: 1, pricePerDay: 0 };
-  }) : [];
-  
-  const addedItems = itemsParsed.length > 0 ? itemsParsed.filter((i:any) => i.isAdded) : [];
+  const {
+    originalItems, addedItems, hasParsedItems, globalDays, originalSubtotal, addedTotalCalc,
+    subTotal, discountAmount, newGrandTotal, originalPaid, additionalPaid, sisaTagihan,
+  } = parseOrderItems(data);
+  const allItems = hasParsedItems ? [...originalItems, ...addedItems] : [];
+  const paidOff = data.paymentStatus === 'Lunas' && sisaTagihan === 0;
+  // Sewa awal lunas, tapi masih ada alat tambahan yang belum dibayar.
+  const payStatus = data.paymentStatus === 'Lunas' && !paidOff ? 'Belum Lunas' : data.paymentStatus;
 
   const getProxiedUrl = (url: string | null | undefined) => {
     if (!url) return undefined;
@@ -207,54 +199,6 @@ const ReturnReceiptGenerator = forwardRef<ReturnReceiptRef, {}>((props, ref) => 
     return `/api/proxy-image?url=${encodeURIComponent(url)}`;
   };
 
-  const calculateDays = (start: string, end: string) => {
-    if (!start || !end) return 1;
-    const s = new Date(start);
-    const e = new Date(end);
-    if (e > s) {
-      return Math.max(1, Math.ceil((e.getTime() - s.getTime()) / (1000 * 60 * 60 * 24)));
-    }
-    return 1;
-  };
-
-  const globalDays = calculateDays(data.startDate, data.endDate);
-  
-  const originalTotalCalc = originalItems.reduce((acc: number, item: any) => acc + (Number(item.pricePerDay || 0) * item.qty), 0) * globalDays;
-  const originalSubtotal = itemsParsed.length > 0 ? originalTotalCalc : 0;
-  
-  const addedTotalCalc = addedItems.reduce((acc: number, item: any) => {
-    const isOneTimeFee = item.isCustom && item.isOneTimeFee;
-    const days = isOneTimeFee ? 1 : calculateDays(item.startDate, item.endDate);
-    return acc + (Number(item.pricePerDay || 0) * item.qty * days);
-  }, 0);
-
-  const subTotal = itemsParsed.length > 0 ? originalSubtotal + addedTotalCalc : Number(data.total || 0) + Number(data.discountAmount || 0);
-  const discountAmount = Number(data.discountAmount || 0);
-  const newGrandTotal = Math.max(0, subTotal - discountAmount);
-
-  // Calculate how much has already been paid
-  let originalPaid = 0;
-  if (data.paymentStatus === 'Lunas') {
-    originalPaid = itemsParsed.length > 0 ? Math.max(0, originalSubtotal - discountAmount) : Number(data.total || 0);
-  } else if (Number(data.dpNominal || 0) > 0) {
-    // Covers both 'DP' and 'Booking' with DP payment
-    originalPaid = Number(data.dpNominal);
-  }
-  let additionalPaid = 0;
-  if (itemsParsed.length > 0) {
-    addedItems.forEach((item: any) => {
-      if (item.additionalPaymentStatus === 'Lunas') {
-        const isOneTimeFee = item.isCustom && item.isOneTimeFee;
-        const days = isOneTimeFee ? 1 : calculateDays(item.startDate, item.endDate);
-        additionalPaid += Number(item.pricePerDay || 0) * item.qty * days;
-      } else if (item.additionalPaymentStatus === 'DP') {
-        additionalPaid += Number(item.additionalDpNominal || 0);
-      }
-    });
-  }
-  
-  const sisaTagihan = itemsParsed.length > 0 ? Math.max(0, newGrandTotal - originalPaid - additionalPaid) : Math.max(0, Number(data.total || 0) - originalPaid);
-
   return (
     <div ref={invoiceRef} style={{ position: 'absolute', top: '-9999px', left: '-9999px', width: '800px', backgroundColor: '#ffffff', color: '#191919', fontFamily: 'sans-serif', zIndex: -1 }}>
       
@@ -262,28 +206,18 @@ const ReturnReceiptGenerator = forwardRef<ReturnReceiptRef, {}>((props, ref) => 
       <div id="invoice-page-1" style={{ padding: '48px', minHeight: '1131px', display: 'flex', flexDirection: 'column', backgroundColor: '#ffffff', position: 'relative' }}>
         
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '2px solid #0284c7', paddingBottom: '24px', marginBottom: '32px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <img src="/logo.png" alt="MM Tour and Travel Logo" style={{ height: '80px', objectFit: 'contain' }} onError={(e) => e.currentTarget.style.display = 'none'} />
-            <div>
-              <h1 style={{ fontSize: '36px', fontWeight: '800', color: '#0284c7', margin: 0 }}>MM TOUR AND TRAVEL</h1>
-              <p style={{ color: '#191919', marginTop: '4px', margin: 0, fontWeight: '600', fontSize: '14px' }}>Camera Rental & Accessories</p>
-              <p style={{ color: '#666666', marginTop: '4px', margin: 0, fontSize: '11px', maxWidth: '350px', lineHeight: '1.4' }}>
-                Jl. Kemuning Perumahan Villa Ijen No.Blok B7, Watubuncul, Boyolangu, Kec. Glagah, Kabupaten Banyuwangi, Jawa Timur 68424<br/>
-                📞 +62 812-4904-4638
-              </p>
-            </div>
-          </div>
+          <InvoiceBrand />
           <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <h2 style={{ fontSize: '30px', fontWeight: 'bold', color: '#191919', margin: 0 }}>NOTA PENGEMBALIAN</h2>
-              {data.paymentStatus === 'Lunas' ? (
+              <h2 style={{ fontSize: '19px', fontWeight: 'bold', color: '#191919', margin: 0, whiteSpace: 'nowrap' }}>NOTA PENGEMBALIAN</h2>
+              {paidOff ? (
                 <span style={{ backgroundColor: '#22c55e', color: '#ffffff', padding: '2px 6px', borderRadius: '4px', fontSize: '14px', fontWeight: '600' }}>LUNAS</span>
-              ) : data.paymentStatus === 'Belum Lunas' ? (
+              ) : sisaTagihan > 0 ? (
                 <span style={{ backgroundColor: '#ef4444', color: '#ffffff', padding: '2px 6px', borderRadius: '4px', fontSize: '14px', fontWeight: '600' }}>BELUM LUNAS</span>
               ) : null}
             </div>
             <p style={{ color: '#666666', fontWeight: '500', margin: 0 }}>{data.id}</p>
-            <p style={{ color: '#666666', marginTop: '8px', margin: 0 }}>Tanggal Ambil: {data.startDate ? data.startDate.replace('T', ' ') : '-'}</p>
+            <p style={{ color: '#666666', marginTop: '8px', margin: 0 }}>Ambil: {data.startDate ? data.startDate.replace('T', ' ') : '-'}<br />Kembali: {data.endDate ? data.endDate.replace('T', ' ') : '-'}</p>
           </div>
         </div>
 
@@ -318,7 +252,7 @@ const ReturnReceiptGenerator = forwardRef<ReturnReceiptRef, {}>((props, ref) => 
             </tr>
           </thead>
           <tbody>
-            {itemsParsed.slice(0, 6).map((item:any, i:number) => {
+            {allItems.slice(0, 6).map((item:any, i:number) => {
               const isAddedItem = !!item.isAddedItem;
               const isOneTimeFee = item.isCustom && item.isOneTimeFee;
               const itemDays = isAddedItem ? (isOneTimeFee ? 1 : calculateDays(item.startDate, item.endDate)) : globalDays;
@@ -348,7 +282,7 @@ const ReturnReceiptGenerator = forwardRef<ReturnReceiptRef, {}>((props, ref) => 
             })}
           </tbody>
         </table>
-        {itemsParsed.length > 6 && (
+        {allItems.length > 6 && (
           <p style={{ color: '#0284c7', fontStyle: 'italic', fontSize: '12px', margin: 0, marginBottom: '16px' }}>*Daftar barang berlanjut ke halaman berikutnya...</p>
         )}
 
@@ -357,7 +291,7 @@ const ReturnReceiptGenerator = forwardRef<ReturnReceiptRef, {}>((props, ref) => 
           <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '20px', marginBottom: '16px' }}>
             <p style={{ margin: '0 0 12px 0', fontSize: '13px', fontWeight: '700', color: '#334155', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Rincian Pembayaran</p>
             
-            {itemsParsed.length > 0 && addedItems.length > 0 ? (
+            {hasParsedItems && addedItems.length > 0 ? (
               <>
                 {/* Sewa Awal Section */}
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', backgroundColor: '#ffffff', borderRadius: '8px', border: '1px solid #e5e7eb', marginBottom: '8px' }}>
@@ -383,7 +317,7 @@ const ReturnReceiptGenerator = forwardRef<ReturnReceiptRef, {}>((props, ref) => 
                   </div>
                   {discountAmount > 0 && (
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', color: '#059669', marginBottom: '4px' }}>
-                      <span>Diskon Merger</span>
+                      <span>Diskon</span>
                       <span style={{ fontWeight: '600' }}>- Rp {discountAmount.toLocaleString('id-ID')}</span>
                     </div>
                   )}
@@ -434,18 +368,18 @@ const ReturnReceiptGenerator = forwardRef<ReturnReceiptRef, {}>((props, ref) => 
 
           {/* GRAND TOTAL / SISA TAGIHAN BOX */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px' }}>
-            <div style={{ padding: '12px 20px', borderRadius: '8px', backgroundColor: data.paymentStatus === 'Lunas' ? '#dcfce7' : data.paymentStatus === 'DP' ? '#fef9c3' : data.paymentStatus === 'Booking' ? '#f3f4f6' : '#fee2e2', border: `1px solid ${data.paymentStatus === 'Lunas' ? '#86efac' : data.paymentStatus === 'DP' ? '#fde047' : data.paymentStatus === 'Booking' ? '#e5e7eb' : '#fca5a5'}` }}>
+            <div style={{ padding: '12px 20px', borderRadius: '8px', backgroundColor: payStatus === 'Lunas' ? '#dcfce7' : payStatus === 'DP' ? '#fef9c3' : payStatus === 'Booking' ? '#f3f4f6' : '#fee2e2', border: `1px solid ${payStatus === 'Lunas' ? '#86efac' : payStatus === 'DP' ? '#fde047' : payStatus === 'Booking' ? '#e5e7eb' : '#fca5a5'}` }}>
               <p style={{ margin: 0, fontSize: '11px', color: '#4b5563', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Status Pembayaran</p>
-              <p style={{ margin: '4px 0 0 0', fontSize: '20px', fontWeight: '900', color: data.paymentStatus === 'Booking' ? '#4b5563' : data.paymentStatus === 'Lunas' ? '#16a34a' : data.paymentStatus === 'DP' ? '#d97706' : '#dc2626' }}>
-                {data.paymentStatus}
+              <p style={{ margin: '4px 0 0 0', fontSize: '20px', fontWeight: '900', color: payStatus === 'Booking' ? '#4b5563' : payStatus === 'Lunas' ? '#16a34a' : payStatus === 'DP' ? '#d97706' : '#dc2626' }}>
+                {payStatus}
               </p>
             </div>
             
             <div style={{ backgroundColor: '#f0f9ff', padding: '16px 24px', borderRadius: '8px', border: '1px solid #e0f2fe', textAlign: 'right' }}>
               <p style={{ margin: 0, fontSize: '11px', fontWeight: '700', color: '#374151', textTransform: 'uppercase' }}>
-                {data.paymentStatus === 'Lunas' ? 'GRAND TOTAL' : (itemsParsed.length > 0 && addedItems.length > 0 ? 'SISA TAGIHAN TAMBAHAN' : (data.paymentStatus === 'DP' ? 'SISA TAGIHAN' : 'GRAND TOTAL'))}
+                {paidOff ? 'GRAND TOTAL' : (hasParsedItems && addedItems.length > 0 ? 'SISA TAGIHAN TAMBAHAN' : (data.paymentStatus === 'DP' ? 'SISA TAGIHAN' : 'GRAND TOTAL'))}
               </p>
-              <p style={{ margin: '4px 0 0 0', fontSize: '24px', fontWeight: '900', color: '#0369a1' }}>Rp {(data.paymentStatus === 'Lunas' ? newGrandTotal : sisaTagihan).toLocaleString('id-ID')}</p>
+              <p style={{ margin: '4px 0 0 0', fontSize: '24px', fontWeight: '900', color: '#0369a1' }}>Rp {(paidOff ? newGrandTotal : sisaTagihan).toLocaleString('id-ID')}</p>
             </div>
           </div>
 
@@ -468,10 +402,10 @@ const ReturnReceiptGenerator = forwardRef<ReturnReceiptRef, {}>((props, ref) => 
       </div>
 
       {/* PAGE 1 CONTINUATIONS (DYNAMIC) */}
-      {Array.from({ length: Math.ceil(Math.max(0, itemsParsed.length - 6) / 12) }).map((_, pageIndex) => {
+      {Array.from({ length: Math.ceil(Math.max(0, allItems.length - 6) / 12) }).map((_, pageIndex) => {
         const startIdx = 6 + (pageIndex * 12);
         const endIdx = startIdx + 12;
-        const pageItems = itemsParsed.slice(startIdx, endIdx);
+        const pageItems = allItems.slice(startIdx, endIdx);
         
         return (
           <div key={`cont-${pageIndex}`} id={`invoice-page-1-cont-${pageIndex}`} style={{ padding: '48px', minHeight: '1131px', display: 'flex', flexDirection: 'column', backgroundColor: '#ffffff', position: 'relative', borderTop: '8px solid #0284c7' }}>
@@ -531,61 +465,10 @@ const ReturnReceiptGenerator = forwardRef<ReturnReceiptRef, {}>((props, ref) => 
           <h2 style={{ fontSize: '30px', fontWeight: 'bold', color: '#0369a1', borderBottom: '2px solid #bae6fd', display: 'inline-block', paddingBottom: '8px', paddingLeft: '32px', paddingRight: '32px', margin: 0 }}>SYARAT & KETENTUAN SEWA</h2>
         </div>
 
-        <div style={{ flex: 1, color: '#374151', fontSize: '14px', lineHeight: '1.6' }}>
-          <div style={{ marginBottom: '16px' }}>
-            <h4 style={{ fontWeight: 'bold', color: '#111827', marginBottom: '4px', fontSize: '14px' }}>1. Persyaratan Identitas</h4>
-            <ul style={{ paddingLeft: '16px', margin: 0 }}>
-              <li>Penyewa wajib menitipkan KTP/SIM/Paspor asli yang masih berlaku selama masa sewa.</li>
-              <li>Identitas yang dititipkan harus milik penyewa yang mengambil alat atau terdaftar dalam nota.</li>
-            </ul>
-          </div>
-          
-          <div style={{ marginBottom: '16px' }}>
-            <h4 style={{ fontWeight: 'bold', color: '#111827', marginBottom: '4px', fontSize: '14px' }}>2. Pengembalian dan Keterlambatan</h4>
-            <ul style={{ paddingLeft: '16px', margin: 0 }}>
-              <li>Alat dikembalikan sesuai dengan waktu yang tertera pada nota.</li>
-              <li>Keterlambatan pengembalian akan dikenakan denda sesuai tarif harian alat per hari keterlambatan.</li>
-              <li>Toleransi keterlambatan maksimal 2 jam dari waktu pengembalian. Lebih dari itu dihitung denda 1 hari.</li>
-            </ul>
-          </div>
-          
-          <div style={{ marginBottom: '16px' }}>
-            <h4 style={{ fontWeight: 'bold', color: '#111827', marginBottom: '4px', fontSize: '14px' }}>3. Kerusakan dan Kehilangan</h4>
-            <ul style={{ paddingLeft: '16px', margin: 0 }}>
-              <li>Penyewa wajib memeriksa kondisi alat saat pengambilan. Komplain setelah meninggalkan lokasi tidak dilayani.</li>
-              <li>Jika terjadi kerusakan, penyewa wajib menanggung biaya perbaikan fisik/mesin atau mengganti sparepart yang rusak (misal: layar pecah, body penyok, lensa baret).</li>
-              <li>Jika terjadi kehilangan barang/aksesoris, penyewa wajib mengganti rugi senilai harga barang baru yang sepadan di pasaran saat itu.</li>
-            </ul>
-          </div>
-          
-          <div style={{ marginBottom: '16px' }}>
-            <h4 style={{ fontWeight: 'bold', color: '#111827', marginBottom: '4px', fontSize: '14px' }}>4. Larangan</h4>
-            <ul style={{ paddingLeft: '16px', margin: 0 }}>
-              <li>Dilarang membongkar, memodifikasi, atau memperbaiki alat sendiri tanpa izin MM Tour and Travel.</li>
-              <li>Dilarang menyewakan kembali (sub-rental) alat kepada pihak ketiga.</li>
-              <li>Dilarang membawa alat ke area ekstrem (air laut, hujan lebat) tanpa pelindung memadai (underwater case/rain cover).</li>
-            </ul>
-          </div>
-          
-          <div style={{ marginBottom: '16px' }}>
-            <h4 style={{ fontWeight: 'bold', color: '#111827', marginBottom: '4px', fontSize: '14px' }}>5. Tanggung Jawab Data</h4>
-            <ul style={{ paddingLeft: '16px', margin: 0 }}>
-              <li>Penyewa wajib mem-backup mandiri seluruh file/data sebelum memori dikembalikan.</li>
-              <li>MM Tour and Travel akan melakukan format memori seketika saat alat dikembalikan. MM Tour and Travel TIDAK bertanggung jawab atas hilangnya data yang belum dipindahkan.</li>
-            </ul>
-          </div>
-        </div>
+        <RentalTerms />
         
         <div style={{ marginTop: 'auto', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-          <div style={{ textAlign: 'center', width: '250px', position: 'relative' }}>
-            <p style={{ marginBottom: '10px', color: '#4b5563', fontSize: '14px' }}>Hormat Kami, Pihak MM Tour and Travel</p>
-            <div style={{ height: '70px', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '10px' }}>
-              <img src="/admin-signature.png" alt="Admin Signature" style={{ maxHeight: '70px', maxWidth: '150px', objectFit: 'contain' }} onError={(e) => { e.currentTarget.style.display = 'none'; }} />
-            </div>
-            <div style={{ borderBottom: '1px solid #9ca3af', width: '200px', margin: '0 auto' }}></div>
-            <p style={{ marginTop: '8px', fontWeight: 'bold', color: '#111827', fontSize: '14px', marginBottom: '2px' }}>ANANDA ALDIANSYAH</p>
-            <p style={{ margin: 0, color: '#4b5563', fontSize: '12px' }}>MM Tour and Travel Team</p>
-          </div>
+          <AdminSignature />
           <div style={{ textAlign: 'center', width: '250px' }}>
             <p style={{ marginBottom: '10px', color: '#4b5563', fontSize: '14px' }}>Yang Menyerahkan, Penyewa</p>
             <div style={{ height: '70px', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '10px' }}>
@@ -649,7 +532,7 @@ const ReturnReceiptGenerator = forwardRef<ReturnReceiptRef, {}>((props, ref) => 
               </div>
               <div>
                 <p style={{ color: '#0284c7', fontWeight: '600', fontSize: '14px', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '4px', margin: 0 }}>Jenis Kelamin</p>
-                <p style={{ fontWeight: 'bold', color: '#111827', borderBottom: '1px solid #e5e7eb', paddingBottom: '8px', margin: 0, marginTop: '4px' }}>{data.gender === 'L' ? 'Laki-laki' : data.gender === 'P' ? 'Perempuan' : '-'}</p>
+                <p style={{ fontWeight: 'bold', color: '#111827', borderBottom: '1px solid #e5e7eb', paddingBottom: '8px', margin: 0, marginTop: '4px' }}>{genderLabel(data.gender)}</p>
               </div>
               <div style={{ gridColumn: 'span 2' }}>
                 <p style={{ color: '#0284c7', fontWeight: '600', fontSize: '14px', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '4px', margin: 0 }}>Alamat</p>

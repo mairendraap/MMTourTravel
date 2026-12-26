@@ -1,3 +1,4 @@
+import { jakartaStamp } from '@/lib/jakarta-time';
 import { revalidateTag } from 'next/cache';
 import { CATALOG_TAG, readCatalog } from '@/lib/catalog/sheet-catalog';
 import { LIMITS } from '@/lib/booking';
@@ -5,6 +6,7 @@ import { newBookingCode } from '@/lib/booking-code';
 import { readSiteContent } from '@/lib/content/sheet-content';
 import { cleanPhone, cleanText } from '@/lib/clean-text';
 import { fromIsoDate, toIsoDate } from '@/lib/date';
+import { inTurn } from '@/lib/in-turn';
 import { createDashboardOrder } from '@/lib/orders/dashboard-order';
 import { readOrder } from '@/lib/orders/payment';
 
@@ -54,7 +56,7 @@ const newOrderId = async () => {
 };
 
 const todayInJakarta = () =>
-  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
+  jakartaStamp().date;
 
 const addDays = (iso: string, days: number) => {
   const date = fromIsoDate(iso);
@@ -91,6 +93,11 @@ function validate(input: WebGearOrderInput) {
  */
 export async function createWebGearOrder(input: WebGearOrderInput): Promise<WebGearOrder> {
   const entries = validate(input);
+  // Baca stok dan catat pesanan dalam satu giliran, supaya satu unit tidak dipesan dua orang.
+  return inTurn('orders', () => placeOrder(input, entries));
+}
+
+async function placeOrder(input: WebGearOrderInput, entries: [string, number][]): Promise<WebGearOrder> {
   const [products, { bundles }] = await Promise.all([readCatalog(), readSiteContent()]);
   const items: DashboardItem[] = [];
 
@@ -137,7 +144,7 @@ export async function createWebGearOrder(input: WebGearOrderInput): Promise<WebG
     .filter(Boolean)
     .join(' ');
 
-  // Dashboard menghitung lama sewa termasuk hari pertama dan terakhir, jadi tanggal kembali = mulai + (hari - 1).
+  // Dashboard menghitung lama sewa per 24 jam, jadi tanggal kembali = mulai + jumlah hari.
   const response = await createDashboardOrder(
     new Request('http://localhost/api/order', {
       method: 'POST',
@@ -146,8 +153,7 @@ export async function createWebGearOrder(input: WebGearOrderInput): Promise<WebG
         orderId,
         customerInfo: {
           name: contact.name,
-          // Tanda petik membuat Google Sheets menyimpannya sebagai teks, jadi angka 0 di depan tidak hilang.
-          phone: `'${contact.phone}`,
+          phone: contact.phone,
           gender: '-',
           address: '-',
           dpNominal: 0,
@@ -155,7 +161,7 @@ export async function createWebGearOrder(input: WebGearOrderInput): Promise<WebG
         },
         items,
         startDate: date,
-        endDate: addDays(date, days - 1),
+        endDate: addDays(date, days),
         paymentStatus: 'Booking',
         grandTotal: total,
         notes,

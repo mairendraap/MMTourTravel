@@ -8,6 +8,11 @@ export const calculateDays = (start: string, end: string) => {
   return 1;
 };
 
+/** Harga satu alat tambahan untuk seluruh masa sewanya. */
+const addedItemTotal = (item: any) =>
+  Number(item.pricePerDay || 0) * item.qty * (item.isCustom && item.isOneTimeFee ? 1 : calculateDays(item.startDate, item.endDate));
+
+/** Rincian alat dan uang satu pesanan. Satu-satunya tempat menghitung sudah dibayar dan sisa tagihan. */
 export const parseOrderItems = (data: any) => {
   const itemsParsed = (() => {
     try {
@@ -18,58 +23,42 @@ export const parseOrderItems = (data: any) => {
     return [];
   })();
 
-  const originalItems = itemsParsed.length > 0 ? itemsParsed.filter((i:any) => !i.isAdded) : data.items ? data.items.split(/,\s*(?![^()]*\))/g).map((i: string) => {
+  const hasParsedItems = itemsParsed.length > 0;
+  const originalItems = hasParsedItems ? itemsParsed.filter((i: any) => !i.isAdded) : data.items ? data.items.split(/,\s*(?![^()]*\))/g).map((i: string) => {
     const match = i.match(/(.+?)\s*\((\d+)x\)$/);
     if (match) {
       return { name: match[1].trim(), qty: Number(match[2]), pricePerDay: 0 };
     }
     return { name: i, qty: 1, pricePerDay: 0 };
   }) : [];
-  
-  const addedItems = itemsParsed.length > 0 ? itemsParsed.filter((i:any) => i.isAdded) : [];
-  const hasParsedItems = itemsParsed.length > 0;
+  const addedItems = hasParsedItems ? itemsParsed.filter((i: any) => i.isAdded) : [];
 
   const globalDays = calculateDays(data.startDate, data.endDate);
-  
-  const originalTotalCalc = originalItems.reduce((acc: number, item: any) => acc + (Number(item.pricePerDay || 0) * item.qty), 0) * globalDays;
-  const originalSubtotal = hasParsedItems ? originalTotalCalc : 0;
-  
-  const addedTotalCalc = addedItems.reduce((acc: number, item: any) => {
-    const isOneTimeFee = item.isCustom && item.isOneTimeFee;
-    const days = isOneTimeFee ? 1 : calculateDays(item.startDate, item.endDate);
-    return acc + (Number(item.pricePerDay || 0) * item.qty * days);
-  }, 0);
+  const originalSubtotal = originalItems.reduce((acc: number, item: any) => acc + (Number(item.pricePerDay || 0) * item.qty), 0) * globalDays;
+  const addedTotalCalc = addedItems.reduce((acc: number, item: any) => acc + addedItemTotal(item), 0);
 
-  const subTotal = hasParsedItems ? originalSubtotal + addedTotalCalc : Number(data.total || 0) + Number(data.discountAmount || 0);
-  const discountAmount = Number(data.discountAmount || 0);
-  const newGrandTotal = Math.max(0, subTotal - discountAmount);
+  // Total di sheet yang jadi patokan, karena kasir bisa mengubah grand total secara manual.
+  const computed = Math.max(0, originalSubtotal + addedTotalCalc - Number(data.discountAmount || 0));
+  const newGrandTotal = hasParsedItems && (data.total === undefined || data.total === '') ? computed : Number(data.total || 0);
+  const subTotal = hasParsedItems ? originalSubtotal + addedTotalCalc : newGrandTotal + Number(data.discountAmount || 0);
+  const discountAmount = Math.max(0, subTotal - newGrandTotal);
 
-  // Calculate how much has already been paid
-  // - Lunas: paid full originalSubtotal minus discount
-  // - DP or Booking with dpNominal: paid the dpNominal amount
-  // - Otherwise: nothing paid yet
   let originalPaid = 0;
-  if (data.paymentStatus === 'Lunas') {
-    originalPaid = hasParsedItems ? Math.max(0, originalSubtotal - discountAmount) : Number(data.total || 0);
-  } else if (Number(data.dpNominal || 0) > 0) {
-    // Covers both 'DP' status and 'Booking' status with DP payment
-    originalPaid = Number(data.dpNominal);
-  }
-  
   let additionalPaid = 0;
-  if (hasParsedItems) {
-    addedItems.forEach((item: any) => {
-      if (item.additionalPaymentStatus === 'Lunas') {
-        const isOneTimeFee = item.isCustom && item.isOneTimeFee;
-        const days = isOneTimeFee ? 1 : calculateDays(item.startDate, item.endDate);
-        additionalPaid += Number(item.pricePerDay || 0) * item.qty * days;
-      } else if (item.additionalPaymentStatus === 'DP') {
-        additionalPaid += Number(item.additionalDpNominal || 0);
-      }
-    });
+  let sisaTagihan = 0;
+  if (data.paymentStatus === 'Lunas') {
+    // Sewa awal sudah lunas. Yang bisa tersisa hanya alat tambahan yang belum dibayar.
+    additionalPaid = addedItems.reduce((acc: number, item: any) => {
+      if (item.additionalPaymentStatus === 'Lunas') return acc + addedItemTotal(item);
+      return item.additionalPaymentStatus === 'DP' ? acc + Number(item.additionalDpNominal || 0) : acc;
+    }, 0);
+    sisaTagihan = Math.max(0, addedTotalCalc - additionalPaid);
+    originalPaid = Math.max(0, newGrandTotal - sisaTagihan - additionalPaid);
+  } else {
+    // Semua uang yang sudah masuk, termasuk untuk alat tambahan, dijumlahkan di kolom DP.
+    originalPaid = Number(data.dpNominal || 0);
+    sisaTagihan = Math.max(0, newGrandTotal - originalPaid);
   }
-  
-  const sisaTagihan = hasParsedItems ? Math.max(0, newGrandTotal - originalPaid - additionalPaid) : Math.max(0, Number(data.total || 0) - originalPaid);
 
   return {
     originalItems,
@@ -85,4 +74,15 @@ export const parseOrderItems = (data: any) => {
     additionalPaid,
     sisaTagihan
   };
+};
+
+/** Items_JSON setelah pesanan dilunasi: semua alat tambahan ikut ditandai lunas. */
+export const settleItems = (itemsJson: string) => {
+  try {
+    const items = JSON.parse(itemsJson || '[]');
+    if (!Array.isArray(items) || !items.some((item: any) => item.isAdded)) return itemsJson;
+    return JSON.stringify(items.map((item: any) => (item.isAdded ? { ...item, additionalPaymentStatus: 'Lunas' } : item)));
+  } catch {
+    return itemsJson;
+  }
 };

@@ -7,3 +7,9 @@ export const useContent = () => {
   if (!content) throw new Error("useContent harus dipakai di dalam ContentProvider.");
   return content;
 };
+
+/** false selama katalog masih kosong. Pilihan sewa alat disembunyikan dari pemesanan. */
+export const useHasGear = () => {
+  const { gear, bundles } = useContent();
+  return gear.length + bundles.length > 0;
+};

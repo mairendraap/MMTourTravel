@@ -19,7 +19,7 @@ interface Piece {
 const island =
   "-right-35 -bottom-27.5 w-[86%] min-w-140 md:-right-[12%] md:-bottom-[16%] md:min-w-180";
 
-const pieces: Record<PackageId | "gear", Piece[]> = {
+const pieces: Record<string, Piece[]> = {
   ijen: [
     {
       image: sunriseFront,
@@ -61,7 +61,7 @@ const pieces: Record<PackageId | "gear", Piece[]> = {
 interface Props {
   className?: string;
   /** Tanpa ini, mengikuti pesanan yang sedang dibuat */
-  place?: PackageId | "gear";
+  place?: PackageId;
 }
 
 /** Pemandangan di dasar halaman. Berganti sesuai tujuan. */
@@ -75,7 +75,8 @@ export function Scenery({ className, place }: Props) {
       {scene === "gear" && (
         <div className="absolute inset-x-0 bottom-0 h-27.5 bg-forest md:h-[17%]" />
       )}
-      {pieces[scene].map((piece) => (
+      {/* Paket buatan admin memakai pemandangan gunung. */}
+      {(pieces[scene] ?? pieces.ijen).map((piece) => (
         <Image
           key={`${scene}-${piece.image.src}`}
           src={piece.image}

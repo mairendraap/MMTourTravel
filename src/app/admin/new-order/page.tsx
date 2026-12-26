@@ -1,5 +1,6 @@
 'use client';
 
+import { UnitStatus } from '@/components/UnitStatus';
 import { useState, useRef, useCallback, useEffect } from 'react';
 import Webcam from 'react-webcam';
 import { Camera, Plus, Trash2, Image as ImageIcon, FileText, RefreshCcw, Send, Search, X, PenTool } from 'lucide-react';
@@ -9,6 +10,7 @@ import Swal from 'sweetalert2';
 import { toJpeg, toPng } from 'html-to-image';
 import { newSignatureSessionId } from '@/utils/signature-store';
 import jsPDF from 'jspdf';
+import { AdminSignature, BankAccount, InvoiceBrand, RentalTerms, bankMessage, useBusinessInfo } from '@/components/business-info';
 
 type OrderItem = {
   id: string;
@@ -25,6 +27,17 @@ type CatalogItem = {
   name: string;
   pricePerDay: number;
   category: string;
+  stock: string;
+};
+
+/** Nomor pesanan kasir, misalnya RNT-1234567-2612. */
+const newInvoiceId = () => {
+  const now = new Date();
+  const yy = String(now.getFullYear()).slice(2);
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const unique = Math.floor(Date.now() / 1000).toString().slice(-4);
+  const rand = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
+  return `RNT-${unique}${rand}-${yy}${mm}`;
 };
 
 export default function NewOrderPage() {
@@ -106,14 +119,7 @@ export default function NewOrderPage() {
   const [manualGrandTotal, setManualGrandTotal] = useState<number | null>(null);
   
   const [isGenerating, setIsGenerating] = useState(false);
-  const [invoiceId, setInvoiceId] = useState<string>(() => {
-    const now = new Date();
-    const yy = String(now.getFullYear()).slice(2);
-    const mm = String(now.getMonth() + 1).padStart(2, '0');
-    const unique = Math.floor(Date.now() / 1000).toString().slice(-4);
-    const rand = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
-    return `RNT-${unique}${rand}-${yy}${mm}`;
-  });
+  const [invoiceId, setInvoiceId] = useState<string>(newInvoiceId);
   const [invoiceQrCode, setInvoiceQrCode] = useState<string>('');
 
   useEffect(() => {
@@ -174,6 +180,7 @@ export default function NewOrderPage() {
   const [isCatalogModalOpen, setIsCatalogModalOpen] = useState(false);
   const [catalogSearch, setCatalogSearch] = useState('');
   
+  const business = useBusinessInfo();
   const webcamRef = useRef<Webcam>(null);
   const invoiceRef = useRef<HTMLDivElement>(null);
 
@@ -271,6 +278,8 @@ export default function NewOrderPage() {
   };
 
   const sendBillingWA = async () => {
+    const rekening = bankMessage(business);
+    if (!rekening) return;
     try {
       const el = document.getElementById('billing-capture-area');
       if (!el) return Swal.fire('Error', 'Elemen tagihan tidak ditemukan', 'error');
@@ -294,7 +303,7 @@ export default function NewOrderPage() {
         
         const nominal = (customerInfo.paymentStatus === 'DP' || customerInfo.paymentStatus === 'Booking') ? Number(customerInfo.dpNominal || 0) : Math.max(0, grandTotal);
         
-        const message = `Halo *${customerInfo.name}*, berikut rincian tagihan pesanan alat Anda.\n\nSilakan lakukan transfer sebesar *Rp ${nominal.toLocaleString('id-ID')}* ke:\n🏦 *BCA 1801390523*\n👤 a.n. *Ananda Aldiansyah*\n\nMohon kirimkan bukti transfer/pembayaran jika sudah selesai. Terima kasih!`;
+        const message = `Halo *${customerInfo.name}*, berikut rincian tagihan pesanan alat Anda.\n\nSilakan lakukan transfer sebesar *Rp ${nominal.toLocaleString('id-ID')}* ke:\n${rekening}\n\nMohon kirimkan bukti transfer/pembayaran jika sudah selesai. Terima kasih!`;
         
         formData.append('phone', formattedPhone);
         formData.append('message', message);
@@ -687,7 +696,7 @@ export default function NewOrderPage() {
       setIsWaitingSignature(false);
       
       if (!isEditMode) {
-        setInvoiceId(`RNT-${Math.floor(Math.random() * 10000).toString().padStart(4, '0')}`);
+        setInvoiceId(newInvoiceId());
       }
       
     } catch (error: any) {
@@ -1121,10 +1130,7 @@ export default function NewOrderPage() {
                   
                   {customerInfo.paymentMethod === 'Transfer' && (
                     <div className="bg-white p-4 rounded-lg border border-sky-200 text-center mb-4 space-y-1">
-                      <p className="text-sm text-gray-500 font-medium">Transfer ke Rekening:</p>
-                      <p className="font-bold text-gray-900 text-lg">BCA 1801390523</p>
-                      <p className="font-medium text-gray-700 mb-2">a.n. Ananda Aldiansyah</p>
-                      <img src="/bca-logo.png" alt="BCA" className="h-8 mx-auto object-contain mt-2" />
+                      <BankAccount />
                     </div>
                   )}
                 </div>
@@ -1258,21 +1264,11 @@ export default function NewOrderPage() {
         <div id="invoice-page-1" style={{ padding: '48px', minHeight: '1131px', display: 'flex', flexDirection: 'column', backgroundColor: '#ffffff', position: 'relative' }}>
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '2px solid #0284c7', paddingBottom: '24px', marginBottom: '32px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-              <img src="/logo.png" alt="MM Tour and Travel Logo" style={{ height: '80px', objectFit: 'contain' }} onError={(e) => e.currentTarget.style.display = 'none'} />
-              <div>
-                <h1 style={{ fontSize: '36px', fontWeight: '800', color: '#0284c7', margin: 0 }}>MM TOUR AND TRAVEL</h1>
-                <p style={{ color: '#191919', marginTop: '4px', margin: 0, fontWeight: '600', fontSize: '14px' }}>Camera Rental & Accessories</p>
-                <p style={{ color: '#666666', marginTop: '4px', margin: 0, fontSize: '11px', maxWidth: '350px', lineHeight: '1.4' }}>
-                  Jl. Kemuning Perumahan Villa Ijen No.Blok B7, Watubuncul, Boyolangu, Kec. Glagah, Kabupaten Banyuwangi, Jawa Timur 68424<br/>
-                  📞 +62 812-4904-4638
-                </p>
-              </div>
-            </div>
+            <InvoiceBrand />
             <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
-              <h2 style={{ fontSize: '30px', fontWeight: 'bold', color: '#191919', margin: 0 }}>INVOICE</h2>
+              <h2 style={{ fontSize: '24px', fontWeight: 'bold', color: '#191919', margin: 0 }}>INVOICE</h2>
               <p style={{ color: '#666666', fontWeight: '500', margin: 0 }}>{invoiceId}</p>
-              <p style={{ color: '#666666', marginTop: '8px', margin: 0 }}>Tanggal: {customerInfo.startDate ? customerInfo.startDate.replace('T', ' ') : new Date().toLocaleDateString('id-ID')}</p>
+              <p style={{ color: '#666666', marginTop: '8px', margin: 0 }}>Ambil: {customerInfo.startDate.replace('T', ' ') || '-'}<br />Kembali: {customerInfo.endDate.replace('T', ' ') || '-'}</p>
             </div>
           </div>
 
@@ -1311,7 +1307,7 @@ export default function NewOrderPage() {
                 <tr key={i} style={{ borderBottom: '1px solid #e5e7eb' }}>
                   <td style={{ padding: '16px', fontWeight: '500', color: '#1f2937' }}>
                     <div style={{ marginBottom: '4px' }}>{item.name}</div>
-                    <div style={{ fontSize: '11px', color: '#6b7280', fontWeight: 'normal' }}>ID: {item.catalogId || 'CUSTOM'}</div>
+                    <div style={{ fontSize: '11px', color: '#6b7280', fontWeight: 'normal' }}>ID: {item.isCustom ? 'CUSTOM' : item.catalogId || item.id}</div>
                   </td>
                   <td style={{ padding: '16px', color: '#4b5563' }}>{item.qty}</td>
                   <td style={{ padding: '16px', color: '#4b5563' }}>Rp {Number(item.pricePerDay).toLocaleString('id-ID')}</td>
@@ -1380,7 +1376,7 @@ export default function NewOrderPage() {
                     <tr key={i} style={{ borderBottom: '1px solid #e5e7eb' }}>
                       <td style={{ padding: '16px', fontWeight: '500', color: '#1f2937' }}>
                         <div style={{ marginBottom: '4px' }}>{item.name}</div>
-                        <div style={{ fontSize: '11px', color: '#6b7280', fontWeight: 'normal' }}>ID: {item.catalogId || 'CUSTOM'}</div>
+                        <div style={{ fontSize: '11px', color: '#6b7280', fontWeight: 'normal' }}>ID: {item.isCustom ? 'CUSTOM' : item.catalogId || item.id}</div>
                       </td>
                       <td style={{ padding: '16px', color: '#4b5563' }}>{item.qty}</td>
                       <td style={{ padding: '16px', color: '#4b5563' }}>Rp {Number(item.pricePerDay).toLocaleString('id-ID')}</td>
@@ -1454,61 +1450,10 @@ export default function NewOrderPage() {
             <h2 style={{ fontSize: '30px', fontWeight: 'bold', color: '#0369a1', borderBottom: '2px solid #bae6fd', display: 'inline-block', paddingBottom: '8px', paddingLeft: '32px', paddingRight: '32px', margin: 0 }}>SYARAT & KETENTUAN SEWA</h2>
           </div>
 
-          <div style={{ flex: 1, color: '#374151', fontSize: '14px', lineHeight: '1.6' }}>
-            <div style={{ marginBottom: '16px' }}>
-              <h4 style={{ fontWeight: 'bold', color: '#111827', marginBottom: '4px', fontSize: '14px' }}>1. Persyaratan Identitas</h4>
-              <ul style={{ paddingLeft: '16px', margin: 0 }}>
-                <li>Penyewa wajib menitipkan KTP/SIM/Paspor asli yang masih berlaku selama masa sewa.</li>
-                <li>Identitas yang dititipkan harus milik penyewa yang mengambil alat atau terdaftar dalam nota.</li>
-              </ul>
-            </div>
-            
-            <div style={{ marginBottom: '16px' }}>
-              <h4 style={{ fontWeight: 'bold', color: '#111827', marginBottom: '4px', fontSize: '14px' }}>2. Pengembalian dan Keterlambatan</h4>
-              <ul style={{ paddingLeft: '16px', margin: 0 }}>
-                <li>Alat dikembalikan sesuai dengan waktu yang tertera pada nota.</li>
-                <li>Keterlambatan pengembalian akan dikenakan denda sesuai tarif harian alat per hari keterlambatan.</li>
-                <li>Toleransi keterlambatan maksimal 2 jam dari waktu pengembalian. Lebih dari itu dihitung denda 1 hari.</li>
-              </ul>
-            </div>
-            
-            <div style={{ marginBottom: '16px' }}>
-              <h4 style={{ fontWeight: 'bold', color: '#111827', marginBottom: '4px', fontSize: '14px' }}>3. Kerusakan dan Kehilangan</h4>
-              <ul style={{ paddingLeft: '16px', margin: 0 }}>
-                <li>Penyewa wajib memeriksa kondisi alat saat pengambilan. Komplain setelah meninggalkan lokasi tidak dilayani.</li>
-                <li>Jika terjadi kerusakan, penyewa wajib menanggung biaya perbaikan fisik/mesin atau mengganti sparepart yang rusak (misal: layar pecah, body penyok, lensa baret).</li>
-                <li>Jika terjadi kehilangan barang/aksesoris, penyewa wajib mengganti rugi senilai harga barang baru yang sepadan di pasaran saat itu.</li>
-              </ul>
-            </div>
-            
-            <div style={{ marginBottom: '16px' }}>
-              <h4 style={{ fontWeight: 'bold', color: '#111827', marginBottom: '4px', fontSize: '14px' }}>4. Larangan</h4>
-              <ul style={{ paddingLeft: '16px', margin: 0 }}>
-                <li>Dilarang membongkar, memodifikasi, atau memperbaiki alat sendiri tanpa izin MM Tour and Travel.</li>
-                <li>Dilarang menyewakan kembali (sub-rental) alat kepada pihak ketiga.</li>
-                <li>Dilarang membawa alat ke area ekstrem (air laut, hujan lebat) tanpa pelindung memadai (underwater case/rain cover).</li>
-              </ul>
-            </div>
-            
-            <div style={{ marginBottom: '16px' }}>
-              <h4 style={{ fontWeight: 'bold', color: '#111827', marginBottom: '4px', fontSize: '14px' }}>5. Tanggung Jawab Data</h4>
-              <ul style={{ paddingLeft: '16px', margin: 0 }}>
-                <li>Penyewa wajib mem-backup mandiri seluruh file/data sebelum memori dikembalikan.</li>
-                <li>MM Tour and Travel akan melakukan format memori seketika saat alat dikembalikan. MM Tour and Travel TIDAK bertanggung jawab atas hilangnya data yang belum dipindahkan.</li>
-              </ul>
-            </div>
-          </div>
+          <RentalTerms />
           
           <div style={{ marginTop: 'auto', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-            <div style={{ textAlign: 'center', width: '250px', position: 'relative' }}>
-              <p style={{ marginBottom: '10px', color: '#4b5563', fontSize: '14px' }}>Hormat Kami, Pihak MM Tour and Travel</p>
-              <div style={{ height: '70px', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '10px' }}>
-                <img src="/admin-signature.png" alt="Admin Signature" style={{ maxHeight: '70px', maxWidth: '150px', objectFit: 'contain' }} onError={(e) => { e.currentTarget.style.display = 'none'; }} />
-              </div>
-              <div style={{ borderBottom: '1px solid #9ca3af', width: '200px', margin: '0 auto' }}></div>
-              <p style={{ marginTop: '8px', fontWeight: 'bold', color: '#111827', fontSize: '14px', marginBottom: '2px' }}>ANANDA ALDIANSYAH</p>
-            <p style={{ margin: 0, color: '#4b5563', fontSize: '12px' }}>MM Tour and Travel Team</p>
-            </div>
+            <AdminSignature />
             <div style={{ textAlign: 'center', width: '250px' }}>
               <p style={{ marginBottom: '10px', color: '#4b5563', fontSize: '14px' }}>Yang Menerima, Penyewa</p>
               <div style={{ height: '70px', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '10px' }}>
@@ -1555,7 +1500,7 @@ export default function NewOrderPage() {
                   <Search className="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
                   <input
                     type="text"
-                    placeholder="Cari kamera, lensa, alat..."
+                    placeholder="Cari alat..."
                     value={catalogSearch}
                     onChange={(e) => setCatalogSearch(e.target.value)}
                     autoFocus
@@ -1582,7 +1527,10 @@ export default function NewOrderPage() {
                       }}
                       className="w-full text-left p-4 hover:bg-sky-50 rounded-lg flex justify-between items-center transition-colors border-b border-transparent hover:border-sky-100"
                     >
-                      <span className="font-medium text-gray-900">{cat.name}</span>
+                      <span className="min-w-0">
+                        <span className="font-medium text-gray-900">{cat.name}</span>
+                        <UnitStatus id={cat.id} stock={cat.stock} />
+                      </span>
                       <span className="text-sky-700 font-semibold text-sm whitespace-nowrap ml-2">Rp {cat.pricePerDay.toLocaleString('id-ID')}</span>
                     </button>
                   ))

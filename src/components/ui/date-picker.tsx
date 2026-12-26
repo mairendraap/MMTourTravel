@@ -19,6 +19,13 @@ const text = {
   full: loc("penuh", "full"),
 };
 
+const monthsFromNow = (iso: string) => {
+  const [year, month] = iso.split("-").map(Number);
+  const now = new Date();
+  const ahead = (year - now.getFullYear()) * 12 + month - 1 - now.getMonth();
+  return ahead > 0 ? Math.min(MAX_MONTHS_AHEAD, ahead) : 0;
+};
+
 interface Props {
   value: string;
   onChange: (iso: string) => void;
@@ -29,7 +36,8 @@ interface Props {
 
 export function DatePicker({ value, onChange, className, isFull }: Props) {
   const { lang, t } = useLang();
-  const [month, setMonth] = useState(0);
+  // Dibuka di bulan tanggal yang sudah dipilih.
+  const [month, setMonth] = useState(() => monthsFromNow(value));
   const { first, days } = getCalendarMonth(month);
   const arrow = "size-11 rounded-full bg-mist text-[22px] leading-none";
 

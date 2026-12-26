@@ -83,6 +83,9 @@ export function SiteFooter() {
         </div>
         <EditButton target={{ section: "contact", id: "utama" }} className="mt-8">
           Edit kontak
+        </EditButton>{" "}
+        <EditButton target={{ section: "bank", id: "utama" }} className="mt-8">
+          Edit rekening transfer
         </EditButton>
       </div>
     </footer>

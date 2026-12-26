@@ -16,7 +16,7 @@ export async function PATCH(request: Request) {
     if (order.paymentStatus !== 'Booking' || order.status !== 'Book') {
       return NextResponse.json({ success: false, error: 'Pesanan ini sudah dibayar atau sudah diproses. Muat ulang halaman.' }, { status: 409 });
     }
-    await markOrderPaid(order.orderId, order.total, 'Transfer Bank');
+    await markOrderPaid(order.orderId, order.due, 'Transfer Bank');
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error('Gagal mencatat transfer sewa alat:', error);

@@ -8,7 +8,7 @@ import tent from "@/assets/images/gear/tent.webp";
 import trekkingPole from "@/assets/images/gear/trekking-pole.webp";
 import type { StaticImageData } from "next/image";
 import { loc } from "@/lib/localized";
-import type { CatalogGear, GearBundle, GearItem, GearKind, Localized } from "@/types";
+import type { CatalogGear, GearItem, GearKind, Localized } from "@/types";
 
 /** Gambar tiap jenis alat. Alat dari katalog backend dicocokkan ke sini lewat namanya. */
 export const gearArt: Record<GearKind, { image: StaticImageData; alt: Localized }> = {
@@ -50,31 +50,3 @@ export const toGearItem = (gear: CatalogGear): GearItem => ({
   photo: gear.photo,
   kind: gearKindFor(gear.name),
 });
-
-/** Paket alat bawaan. Nama, harga, stok, dan isinya bisa diganti admin dari landing. */
-export const defaultBundles: GearBundle[] = [
-  {
-    id: "ijen-kit",
-    name: loc("Paket Ijen Semalam", "One Night on Ijen"),
-    description: loc(
-      "Masker gas, headlamp, jaket gunung, dan trekking pole untuk satu orang.",
-      "Gas mask, headlamp, mountain jacket and trekking poles for one person.",
-    ),
-    pricePerDay: 60_000,
-    saving: 10_000,
-    stock: 8,
-    cover: gasMask,
-  },
-  {
-    id: "camping-kit",
-    name: loc("Paket Kemah Berempat", "Camping for Four"),
-    description: loc(
-      "Tenda 4P, empat sleeping bag, serta kompor dan nesting.",
-      "4-person tent, four sleeping bags, plus stove and cookset.",
-    ),
-    pricePerDay: 90_000,
-    saving: 15_000,
-    stock: 3,
-    cover: tent,
-  },
-];

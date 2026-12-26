@@ -1,5 +1,7 @@
 'use client';
 
+import { calculateDays, parseOrderItems } from '@/utils/order-utils';
+import { UnitStatus } from '@/components/UnitStatus';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { X, Search, Plus, Trash2, Save, ShoppingCart, Camera, Image as ImageIcon, RefreshCcw, CheckCircle } from 'lucide-react';
 import Swal from 'sweetalert2';
@@ -86,17 +88,8 @@ export default function EditOrderModal({ order, onClose, onSuccess }: EditOrderM
     setIsCatalogOpen(false);
   };
 
-  const calculateDays = (start: string, end: string) => {
-    if (!start || !end) return 1;
-    const s = new Date(start);
-    const e = new Date(end);
-    if (e > s) {
-      return Math.max(1, Math.ceil((e.getTime() - s.getTime()) / (1000 * 60 * 60 * 24)));
-    }
-    return 1;
-  };
-
-  const originalTotal = originalItems.reduce((acc, item) => acc + (Number(item.pricePerDay) * item.qty), 0) * calculateDays(order.startDate, order.endDate);
+  const current = parseOrderItems(order);
+  const originalTotal = current.subTotal;
   
   const addedTotal = addedItems.reduce((acc, item) => {
     const isOneTimeFee = item.isCustom && item.isOneTimeFee;
@@ -106,12 +99,10 @@ export default function EditOrderModal({ order, onClose, onSuccess }: EditOrderM
 
   const subTotal = originalTotal + addedTotal;
   
-  // Calculate discount: always use the original fixed discount nominal, subtracted from combined grand total
-  const discountAmount = Number(order.discountAmount || 0);
-  const newGrandTotal = Math.max(0, subTotal - discountAmount);
-
-  const alreadyPaid = (order.paymentStatus === 'Lunas' ? (originalTotal - Number(order.discountAmount || 0)) : Number(order.dpNominal || 0));
-  
+  // Potongan tetap sebesar potongan pesanan awal.
+  const discountAmount = current.discountAmount;
+  const newGrandTotal = current.newGrandTotal + addedTotal;
+  const alreadyPaid = current.originalPaid + current.additionalPaid;
   const sisaTagihan = Math.max(0, newGrandTotal - alreadyPaid);
 
   useEffect(() => {
@@ -194,13 +185,16 @@ export default function EditOrderModal({ order, onClose, onSuccess }: EditOrderM
 
     setIsSaving(true);
     try {
+      // Lunas menutup semua tambahan, termasuk yang dulu belum dibayar. DP dicatat sekali, di alat pertama.
       const allItems = [
-        ...originalItems, 
-        ...addedItems.map(item => ({
+        ...originalItems.map(item => (
+          item.isAdded && additionalPaymentStatus === 'Lunas' ? { ...item, additionalPaymentStatus: 'Lunas' } : item
+        )),
+        ...addedItems.map((item, index) => ({
           ...item,
-          additionalPaymentStatus: additionalPaymentStatus,
-          additionalPaymentMethod: additionalPaymentMethod,
-          additionalDpNominal: additionalPaymentStatus === 'DP' ? additionalDpNominal : 0
+          additionalPaymentStatus,
+          additionalPaymentMethod,
+          additionalDpNominal: additionalPaymentStatus === 'DP' && index === 0 ? additionalDpNominal : 0
         }))
       ];
       
@@ -355,7 +349,7 @@ export default function EditOrderModal({ order, onClose, onSuccess }: EditOrderM
                 </div>
                 {discountAmount > 0 && (
                   <div className="flex justify-between text-sm text-green-600 mb-2">
-                    <span>Diskon Merger (Voucher {order.voucherCode || ''}):</span>
+                    <span>Diskon{order.voucherCode ? ` (${order.voucherCode})` : ''}:</span>
                     <span>- Rp {discountAmount.toLocaleString('id-ID')}</span>
                   </div>
                 )}
@@ -504,7 +498,10 @@ export default function EditOrderModal({ order, onClose, onSuccess }: EditOrderM
             <div className="overflow-y-auto p-2 flex-1">
               {catalog.filter(c => c.name.toLowerCase().includes(catalogSearch.toLowerCase())).map(c => (
                 <button key={c.id} onClick={() => addCatalogItem(c)} className="w-full text-left p-3 hover:bg-sky-50 rounded-lg flex justify-between items-center border-b border-transparent">
-                  <span className="font-medium text-sm text-gray-800">{c.name}</span>
+                  <span className="min-w-0">
+                    <span className="font-medium text-sm text-gray-800">{c.name}</span>
+                    <UnitStatus id={c.id} stock={c.stock} />
+                  </span>
                   <span className="text-sky-600 text-sm font-semibold">Rp {c.pricePerDay.toLocaleString()}</span>
                 </button>
               ))}

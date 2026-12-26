@@ -17,8 +17,8 @@ import { SummaryTicket } from "./summary-ticket";
 const text = {
   title: loc("Atur perjalanan Anda", "Plan your trip"),
   intro: loc(
-    "Empat langkah singkat. Di akhir, pesanan Anda terkirim ke WhatsApp kami.",
-    "Four short steps. At the end, your booking goes to our WhatsApp.",
+    "Empat langkah singkat. Di akhir, Anda dapat kode booking untuk cek status dan bayar.",
+    "Four short steps. At the end you get a booking code to check the status and pay.",
   ),
   back: loc("Kembali", "Back"),
   next: loc("Lanjut", "Next"),

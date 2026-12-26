@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { getGear, isGearId } from "@/lib/gear";
-import { isPackageId } from "@/content/packages";
+import { getContent, isPackageId } from "@/lib/content/site-content";
 import { LIMITS } from "@/lib/booking";
 import { isBookableDate, isoDaysFromToday } from "@/lib/date";
 import type {
@@ -139,9 +139,13 @@ export const useBookingStore = create<BookingState>()(
         // Alat di pesanan yang sudah dibuat berstatus Book, jadi stoknya terbaca 0.
         // Keranjang pesanan itu jangan dipotong mengikuti stok, cukup buang alat yang sudah tidak ada.
         const placed = !!data.order && data.order.key === orderKey(draft);
+        const { gear, bundles } = getContent();
         return {
           ...draft,
-          packageId: isPackageId(data.packageId) ? data.packageId : current.packageId,
+          // Katalog yang sedang kosong tidak punya alat untuk dipesan.
+          mode: !placed && gear.length + bundles.length === 0 ? "tour" : draft.mode,
+          // Paket yang sudah tidak dijual diganti paket pertama.
+          packageId: [data.packageId, current.packageId].find((id) => isPackageId(id)) ?? getContent().packages[0].id,
           cart: placed ? knownGear(draft.cart) : cleanCart(data.cart),
         };
       },

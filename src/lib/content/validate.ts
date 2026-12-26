@@ -1,5 +1,6 @@
 import { cleanPhone, cleanText } from "@/lib/clean-text";
 import { contentSpecs, isMediaUrl, parseScheduleLine, type ContentField, type ContentSection, type ContentValues } from "./fields";
+import { cleanRating, VISIBILITY } from "./site-content";
 
 /** Kesalahan isian yang ditampilkan ke admin. */
 export class ContentInputError extends Error {}
@@ -56,6 +57,18 @@ function cleanField(field: ContentField, value: { id?: unknown; en?: unknown } |
       const url = URL.parse(String(id ?? "").trim());
       if (url?.protocol !== "https:" || url.href.length > max) throw new ContentInputError(`${label} harus diawali https://`);
       return { id: url.href, en: "" };
+    }
+    case "visible":
+      return { id: id === VISIBILITY.hidden ? VISIBILITY.hidden : VISIBILITY.shown, en: "" };
+    case "rating": {
+      const rating = cleanRating(String(id ?? ""));
+      if (!rating) throw new ContentInputError(`${label}: isi 1,0 sampai 5,0.`);
+      return { id: rating, en: "" };
+    }
+    case "account": {
+      const account = String(id ?? "").replace(/[^\d -]/g, "").trim().slice(0, max);
+      if (account.replace(/\D/g, "").length < 6) throw new ContentInputError(`${label} belum benar.`);
+      return { id: account, en: "" };
     }
     case "schedule":
       return cleanSchedule(id, value?.en, max);

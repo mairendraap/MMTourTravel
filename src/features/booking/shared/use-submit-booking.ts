@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useBooking } from "@/hooks/use-booking";
 import { useLang } from "@/hooks/use-lang";
 import { loc } from "@/lib/localized";
@@ -28,6 +28,8 @@ export const useSubmitBooking = () => {
   const { booking, errors, whatsappUrl } = useBooking();
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState("");
+  // Klik kedua bisa datang sebelum tombol sempat nonaktif.
+  const inFlight = useRef(false);
 
   const toTicket = () => router.push("/pesan/tiket", { transitionTypes: ["nav-forward"] });
 
@@ -37,6 +39,8 @@ export const useSubmitBooking = () => {
       setStatus("waiting");
       return toTicket();
     }
+    if (inFlight.current) return;
+    inFlight.current = true;
     setSending(true);
     setSendError("");
     try {
@@ -47,6 +51,7 @@ export const useSubmitBooking = () => {
       toTicket();
     } catch (cause) {
       setSendError(cause instanceof PaymentError ? cause.message : t(text.failed));
+      inFlight.current = false;
       setSending(false);
     }
   };

@@ -1,6 +1,6 @@
 /**
- * Simulasi bintang yang jatuh, menumpuk di angka 4,9, dan bisa dilempar.
- * Tidak memakai React supaya 34 bintang bisa bergerak tanpa render ulang.
+ * Simulasi bintang yang jatuh, menumpuk di angka nilai ulasan, dan bisa dilempar.
+ * Tidak memakai React supaya puluhan bintang bisa bergerak tanpa render ulang.
  */
 
 interface Star {
@@ -19,7 +19,7 @@ interface Star {
   touching: boolean;
 }
 
-/** Garis tebal berujung bulat. Angka 4,9 disusun dari beberapa kapsul ini. */
+/** Garis tebal berujung bulat. Angka disusun dari beberapa kapsul ini. */
 interface Capsule {
   x1: number;
   y1: number;
@@ -27,6 +27,21 @@ interface Capsule {
   y2: number;
   radius: number;
 }
+
+/** Bentuk tiap angka: x1, y1, x2, y2 (0 sampai 1 di dalam kotaknya), lalu tebal terhadap ukuran huruf. */
+const digitShapes: Record<string, [number, number, number, number, number][]> = {
+  "0": [[0.5, 0.35, 0.5, 0.65, 0.25]],
+  "1": [[0.5, 0.08, 0.5, 0.92, 0.08]],
+  "2": [[0.26, 0.22, 0.5, 0.1, 0.07], [0.5, 0.1, 0.74, 0.28, 0.07], [0.74, 0.28, 0.24, 0.88, 0.07], [0.24, 0.9, 0.82, 0.9, 0.07]],
+  "3": [[0.5, 0.28, 0.5, 0.28, 0.2], [0.5, 0.68, 0.5, 0.68, 0.23]],
+  "4": [[0.56, 0.08, 0.16, 0.66, 0.07], [0.63, 0.08, 0.63, 0.92, 0.08], [0.14, 0.7, 0.88, 0.7, 0.075]],
+  "5": [[0.3, 0.09, 0.78, 0.09, 0.07], [0.27, 0.09, 0.24, 0.45, 0.07], [0.49, 0.66, 0.49, 0.66, 0.24]],
+  "6": [[0.51, 0.65, 0.51, 0.65, 0.25], [0.26, 0.5, 0.54, 0.06, 0.08]],
+  "7": [[0.15, 0.09, 0.85, 0.09, 0.07], [0.82, 0.12, 0.42, 0.92, 0.08]],
+  "8": [[0.5, 0.27, 0.5, 0.27, 0.2], [0.5, 0.69, 0.5, 0.69, 0.24]],
+  "9": [[0.49, 0.35, 0.49, 0.35, 0.25], [0.74, 0.5, 0.46, 0.94, 0.08]],
+};
+const commaShape: [number, number, number, number, number][] = [[0.5, 0.93, 0.4, 1.1, 0.07]];
 
 interface Grab {
   star: Star;
@@ -170,7 +185,7 @@ export class StarField {
     return { x: event.clientX - box.left, y: event.clientY - box.top };
   }
 
-  /** Ukur arena, bintang, dan bentuk angka 4,9. */
+  /** Ukur arena, bintang, dan bentuk angkanya. */
   private measure() {
     this.width = this.arena.offsetWidth;
     this.height = this.arena.offsetHeight;
@@ -187,43 +202,26 @@ export class StarField {
     const fontSize = parseFloat(getComputedStyle(score).fontSize);
     const capHeight = fontSize * 0.71;
     const arenaBox = this.arena.getBoundingClientRect();
-    const glyph = (name: string) => {
-      const box = score.querySelector(`[data-glyph="${name}"]`)!.getBoundingClientRect();
+    const glyphs = [...score.querySelectorAll<HTMLElement>("[data-glyph]")].map((node) => {
+      const box = node.getBoundingClientRect();
       return {
+        shape: digitShapes[node.textContent ?? ""] ?? commaShape,
         x: box.left - arenaBox.left,
         width: box.width + fontSize * 0.05,
         middle: box.top + box.height / 2 - arenaBox.top,
       };
-    };
-
-    const four = glyph("4");
-    const comma = glyph("comma");
-    const nine = glyph("9");
-    const top = four.middle - capHeight * 0.5 + fontSize * 0.015;
-
-    const capsule = (
-      box: { x: number; width: number },
-      x1: number,
-      y1: number,
-      x2: number,
-      y2: number,
-      thickness: number,
-    ): Capsule => ({
-      x1: box.x + box.width * x1,
-      y1: top + capHeight * y1,
-      x2: box.x + box.width * x2,
-      y2: top + capHeight * y2,
-      radius: fontSize * thickness,
     });
+    const top = glyphs[0].middle - capHeight * 0.5 + fontSize * 0.015;
 
-    this.capsules = [
-      capsule(four, 0.56, 0.08, 0.16, 0.66, 0.07),
-      capsule(four, 0.63, 0.08, 0.63, 0.92, 0.08),
-      capsule(four, 0.14, 0.7, 0.88, 0.7, 0.075),
-      capsule(comma, 0.5, 0.93, 0.4, 1.1, 0.07),
-      capsule(nine, 0.49, 0.35, 0.49, 0.35, 0.25),
-      capsule(nine, 0.74, 0.5, 0.46, 0.94, 0.08),
-    ];
+    this.capsules = glyphs.flatMap((box) =>
+      box.shape.map(([x1, y1, x2, y2, thickness]) => ({
+        x1: box.x + box.width * x1,
+        y1: top + capHeight * y1,
+        x2: box.x + box.width * x2,
+        y2: top + capHeight * y2,
+        radius: fontSize * thickness,
+      })),
+    );
   }
 
   /** Hitung posisi akhir tanpa animasi. */

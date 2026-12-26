@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { denyUnlessAdmin } from '@/lib/admin-auth';
+import { textCell } from '@/lib/clean-text';
 import { google } from 'googleapis';
 import { getSpreadsheetId, googleCredentials } from '@/lib/google-sheets';
 
@@ -70,7 +71,7 @@ export async function POST(req: Request) {
       range: 'Trips!A:G',
       valueInputOption: 'USER_ENTERED',
       requestBody: {
-        values: [[tripId, agen, whatsapp, keterangan, mulai, selesai, 'Aktif']],
+        values: [[tripId, agen, textCell(whatsapp), keterangan, textCell(mulai), textCell(selesai), 'Aktif']],
       },
     });
 
@@ -103,7 +104,7 @@ export async function PUT(req: Request) {
       range: `Trips!B${rowIndex}:G${rowIndex}`,
       valueInputOption: 'USER_ENTERED',
       requestBody: {
-        values: [[agen, whatsapp, keterangan, mulai, selesai, status]],
+        values: [[agen, textCell(whatsapp), keterangan, textCell(mulai), textCell(selesai), status]],
       },
     });
 

@@ -1,6 +1,9 @@
+import { jakartaStamp } from '@/lib/jakarta-time';
 import { NextResponse } from 'next/server';
 import { google } from 'googleapis';
 import { getSpreadsheetId, googleCredentials } from '@/lib/google-sheets';
+import { textCell } from '@/lib/clean-text';
+import { calculateDays } from '@/utils/order-utils';
 import { saveUpload } from '@/lib/uploads';
 import { revalidateTag } from 'next/cache';
 import { CATALOG_TAG } from '@/lib/catalog/sheet-catalog';
@@ -58,18 +61,10 @@ export async function createDashboardOrder(request: Request) {
     }
 
     // Calculate total duration
-    let durationDays = 1;
-    if (startDate && endDate) {
-        const start = new Date(startDate);
-        const end = new Date(endDate);
-        const diffTime = Math.abs(end.getTime() - start.getTime());
-        durationDays = Math.max(1, Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1); // +1 inclusive
-    }
+    const durationDays = calculateDays(startDate, endDate);
     
     const totalPrice = grandTotal !== undefined ? grandTotal : (totalPerDay * durationDays);
 
-    const today = new Date(new Date().toLocaleString("en-US", {timeZone: "Asia/Jakarta"}));
-    const startDateTime = new Date(startDate || today.toISOString());
     const isBookingStatus = paymentStatus === 'Booking';
     const scheduleStatus = isBookingStatus ? 'Book' : 'Active';
 
@@ -79,6 +74,7 @@ export async function createDashboardOrder(request: Request) {
     const paymentMethod = customerInfo.paymentMethod || 'Cash';
     
     const itemsJson = JSON.stringify(items);
+    let newItems = isEditMode ? items.filter((item: any) => item.isAdded) : items;
     
     if (isEditMode && frontendOrderId) {
       // Edit mode: We must find the row and update it.
@@ -97,12 +93,20 @@ export async function createDashboardOrder(request: Request) {
         const originalInstitution = existingRow[19] || '';                 // Column T
         const originalPelunasanMethod = existingRow[20] || '';             // Column U
 
+        // Alat yang sudah tercatat di edit sebelumnya tidak dijadwalkan dua kali.
+        try {
+          const saved = JSON.parse(existingRow[21] || '[]').map((item: any) => item.id);
+          newItems = newItems.filter((item: any) => !saved.includes(item.id));
+        } catch {}
+
         let newDpNominal = originalDpNominal;
         let newPaymentStatus = originalPaymentStatus;
 
         if (additionalPayment && additionalPayment.nominal) {
           newDpNominal += Number(additionalPayment.nominal);
-          if (originalPaymentStatus === 'Belum Lunas') {
+          if (additionalPayment.status === 'Lunas') {
+            newPaymentStatus = 'Lunas';
+          } else if (originalPaymentStatus === 'Belum Lunas') {
             newPaymentStatus = 'DP';
           }
         }
@@ -110,10 +114,10 @@ export async function createDashboardOrder(request: Request) {
         // Prepare updated row - preserve original payment data, only update items/total/dp
         const rowData = [
           frontendOrderId,
-          existingRow[1] || startDate || new Date().toISOString().split('T')[0],  // Keep original start date
-          existingRow[2] || endDate || new Date().toISOString().split('T')[0],    // Keep original end date
+          textCell(existingRow[1] || startDate || jakartaStamp().date),  // Keep original start date
+          textCell(existingRow[2] || endDate || jakartaStamp().date),    // Keep original end date
           existingRow[3] || customerInfo.name,    // Keep original customer name
-          existingRow[4] || customerInfo.phone,    // Keep original phone
+          textCell(existingRow[4] || customerInfo.phone),    // Keep original phone
           existingRow[5] || customerInfo.gender,   // Keep original gender
           existingRow[6] || customerInfo.address,  // Keep original address
           totalPrice,                               // Updated grand total
@@ -151,10 +155,10 @@ export async function createDashboardOrder(request: Request) {
     } else {
       const appendData = [
         orderId,
-        startDate || new Date().toISOString().split('T')[0],
-        endDate || new Date().toISOString().split('T')[0],
+        textCell(startDate || jakartaStamp().date),
+        textCell(endDate || jakartaStamp().date),
         customerInfo.name,
-        customerInfo.phone,
+        textCell(customerInfo.phone),
         customerInfo.gender,
         customerInfo.address,
         totalPrice,
@@ -200,9 +204,7 @@ export async function createDashboardOrder(request: Request) {
       const nominalPaid = paymentStatus === 'Lunas' ? totalPrice : dpNominal;
       const transType = paymentStatus === 'Lunas' ? 'Lunas Awal' : 'DP Booking';
       
-      const now = new Date(new Date().toLocaleString("en-US", {timeZone: "Asia/Jakarta"}));
-      const dateStr = now.toISOString().split('T')[0];
-      const timeStr = now.toTimeString().split(' ')[0];
+      const { date: dateStr, time: timeStr } = jakartaStamp();
 
       await sheets.spreadsheets.values.append({
         spreadsheetId: SPREADSHEET_ID,
@@ -230,9 +232,7 @@ export async function createDashboardOrder(request: Request) {
       const nominalPaid = additionalPayment.nominal;
       const paymentMethod = additionalPayment.method || 'Cash';
       
-      const now = new Date(new Date().toLocaleString("en-US", {timeZone: "Asia/Jakarta"}));
-      const dateStr = now.toISOString().split('T')[0];
-      const timeStr = now.toTimeString().split(' ')[0];
+      const { date: dateStr, time: timeStr } = jakartaStamp();
 
       await sheets.spreadsheets.values.append({
         spreadsheetId: SPREADSHEET_ID,
@@ -258,15 +258,15 @@ export async function createDashboardOrder(request: Request) {
 
     // 2. Append to Schedule Sheet for each item
     // In edit mode, only schedule NEWLY ADDED items to avoid duplicates
-    const itemsToSchedule = isEditMode ? items.filter((item: any) => item.isAdded) : items;
+    const itemsToSchedule = newItems;
     
     if (itemsToSchedule.length > 0) {
       const scheduleValues = itemsToSchedule.map((item: any) => [
         `BKG-${Math.floor(Math.random() * 10000)}`,
         item.catalogId || item.id || 'CUSTOM',
         orderId,
-        item.startDate || startDate || new Date().toISOString().split('T')[0],
-        item.endDate || endDate || new Date().toISOString().split('T')[0],
+        textCell(item.startDate || startDate || jakartaStamp().date),
+        textCell(item.endDate || endDate || jakartaStamp().date),
         scheduleStatus
       ]);
 
@@ -291,7 +291,7 @@ export async function createDashboardOrder(request: Request) {
       const statusToSet = isBookingStatus ? 'Book' : 'Disewa';
 
       // In edit mode, only update catalog status for newly added items
-      const itemsToUpdateCatalog = isEditMode ? items.filter((item: any) => item.isAdded) : items;
+      const itemsToUpdateCatalog = newItems;
       itemsToUpdateCatalog.forEach((item: any) => {
         const catId = item.catalogId || item.id;
         if (!item.isCustom && catId) {

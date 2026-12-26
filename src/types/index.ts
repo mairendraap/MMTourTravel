@@ -5,7 +5,8 @@ export type Lang = "id" | "en";
 /** Teks dua bahasa. Ditampilkan lewat `t()` dari `useLang()`. */
 export type Localized = Record<Lang, string>;
 
-export type PackageId = "ijen" | "baluran" | "pulau-merah" | "dua-hari";
+/** ID paket bawaan (mis. "ijen") atau paket buatan admin (mis. "paket-3f9a2c"). */
+export type PackageId = string;
 
 /** Jenis alat yang punya gambar dan bentuk kartu sendiri di landing. */
 export type GearKind =
@@ -21,7 +22,8 @@ export type GearKind =
 /** ID alat dari katalog backend, dibuat dari nama barang (mis. "tenda-4p"). */
 export type GearItemId = string;
 
-export type GearBundleId = "ijen-kit" | "camping-kit";
+/** ID paket alat buatan admin */
+export type GearBundleId = string;
 
 /** Satu alat seperti yang dikirim server dari tab Catalog di Google Sheets. */
 export interface CatalogGear {
@@ -37,7 +39,13 @@ export interface CatalogGear {
 
 export type GearId = GearItemId | GearBundleId;
 
-export interface TourPackage {
+/** Data yang bisa disembunyikan admin tanpa dihapus. */
+interface Hideable {
+  /** true berarti hanya terlihat oleh admin */
+  hidden?: boolean;
+}
+
+export interface TourPackage extends Hideable {
   id: PackageId;
   name: Localized;
   /** Nama tempat di kalimat "Saya mau ke …" */
@@ -58,7 +66,9 @@ export interface TourPackage {
   images: {
     /** Potongan gambar tanpa latar. Urutan pertama paling belakang. */
     poster: StaticImageData[];
-    photo: StaticImageData;
+    /** Foto dari admin (/api/media/...). Kalau ada, poster memakai foto ini satu layar penuh. */
+    cover?: string;
+    photo: StaticImageData | string;
     alt: Localized;
   };
   colors: {
@@ -84,12 +94,12 @@ export interface GearItem extends GearBase {
   photo?: string;
 }
 
-export interface GearBundle extends GearBase {
+export interface GearBundle extends GearBase, Hideable {
   id: GearBundleId;
   description: Localized;
   saving: number;
-  /** Gambar yang mewakili paket di daftar kecil */
-  cover: StaticImageData;
+  /** Foto dari admin, kosong kalau belum diunggah */
+  cover: string;
 }
 
 /** Jumlah tiap alat di keranjang. Alat yang tidak dipilih tidak punya entri. */

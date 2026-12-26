@@ -2,19 +2,19 @@
 
 import Image from "next/image";
 import { gearArt } from "@/content/gear";
-import { getPackage } from "@/lib/content/site-content";
+import { getTicketPackage } from "@/lib/content/site-content";
 import { useLang } from "@/hooks/use-lang";
 import { cn } from "@/lib/cn";
 import { loc } from "@/lib/localized";
 import type { BookingMode, PackageId } from "@/types";
 import { getBookingColors } from "./booking-theme";
-import { PosterArt } from "./poster-art";
+import { PosterArt, posterWordColor } from "./poster-art";
 
 const text = { gear: loc("Sewa\nalat", "Gear\nrental") };
 
 interface PosterVariant {
   root: string;
-  word: Record<PackageId, string>;
+  word: Record<string, string>;
   image: { single: string; layered: string };
   gearImage: string;
 }
@@ -62,7 +62,8 @@ interface Props {
 
 export function TicketPoster({ variant, mode, packageId }: Props) {
   const { t } = useLang();
-  const colors = getBookingColors(mode, packageId);
+  const tour = getTicketPackage(packageId);
+  const colors = mode === "gear" ? getBookingColors(mode, packageId) : tour.colors;
   const style = variants[variant];
 
   return (
@@ -72,7 +73,7 @@ export function TicketPoster({ variant, mode, packageId }: Props) {
         "@container relative isolate overflow-hidden transition-colors duration-600",
         style.root,
       )}
-      style={{ backgroundColor: colors.background, color: colors.posterWord }}
+      style={{ backgroundColor: colors.background, color: mode === "gear" ? colors.posterWord : posterWordColor(tour) }}
     >
       {mode === "gear" ? (
         <>
@@ -88,10 +89,10 @@ export function TicketPoster({ variant, mode, packageId }: Props) {
         </>
       ) : (
         <PosterArt
-          tour={getPackage(packageId)}
+          tour={tour}
           sizes="600px"
           imageClassName={style.image}
-          wordClassName={style.word[packageId]}
+          word={{ classes: style.word }}
           decorative
         />
       )}

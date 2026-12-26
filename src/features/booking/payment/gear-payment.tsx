@@ -156,7 +156,11 @@ export function GearPayment() {
     setNotice("");
   };
 
+  // Klik kedua bisa datang sebelum tombol sempat nonaktif.
+  const placing = useRef(false);
   const place = async () => {
+    if (placing.current) return;
+    placing.current = true;
     setBusy(t(text.placing));
     setError("");
     try {
@@ -167,6 +171,8 @@ export function GearPayment() {
     } catch (cause) {
       showError(cause);
       setBusy(false);
+    } finally {
+      placing.current = false;
     }
   };
 

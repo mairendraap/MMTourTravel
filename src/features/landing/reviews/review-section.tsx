@@ -1,25 +1,23 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { EditButton } from "@/features/admin/edit-button";
 import { useContent } from "@/hooks/use-content";
 import { useLang } from "@/hooks/use-lang";
 import { loc } from "@/lib/localized";
 import { StarField } from "./star-field";
 
-const STAR_COUNT = 34;
+/** Satu bintang per ulasan. Dibatasi supaya halaman tetap ringan. */
+const MAX_STARS = 60;
 
 const text = {
-  title: loc("34 ulasan, 34 bintang", "34 reviews, 34 stars"),
   hint: loc(
     "Satu bintang untuk tiap ulasan. Ambil satu, lalu lempar.",
     "One star for every review. Grab one and throw it.",
   ),
+  hintMany: loc("Ambil satu bintang, lalu lempar.", "Grab a star and throw it."),
   dropAgain: loc("Jatuhkan lagi", "Drop them again"),
   readMore: loc("Baca di Google Maps", "Read them on Google Maps"),
-  quote: loc(
-    "“Driver amanah dan mobil bersih wangi.. jangan di ragukan lagi.”",
-    "“Trustworthy driver and a clean, fresh car. No doubt about it.”",
-  ),
   source: loc(
     "Ulasan pelanggan di Google Maps",
     "Customer review on Google Maps, translated",
@@ -34,8 +32,16 @@ const starColor = (index: number) => {
 };
 
 export function ReviewSection() {
-  const { t } = useLang();
-  const { contact } = useContent();
+  const { lang, t } = useLang();
+  const { contact, review } = useContent();
+  const { count } = review;
+  const stars = Math.min(MAX_STARS, count);
+  const [whole, decimal] = review.rating.split(",");
+  const amount = count.toLocaleString(lang === "id" ? "id-ID" : "en-US");
+  const title =
+    lang === "id"
+      ? `${amount} ulasan, ${count > MAX_STARS ? "nilai " + review.rating : `${amount} bintang`}`
+      : `${amount} ${count === 1 ? "review" : "reviews"}, ${count > MAX_STARS ? "rated " + review.rating.replace(",", ".") : `${amount} ${count === 1 ? "star" : "stars"}`}`;
   const arenaRef = useRef<HTMLDivElement>(null);
   const fieldRef = useRef<StarField | null>(null);
 
@@ -44,7 +50,7 @@ export function ReviewSection() {
     const field = new StarField(arenaRef.current);
     fieldRef.current = field;
     return () => field.destroy();
-  }, []);
+  }, [stars, review.rating]);
 
   const textLink = "link inline-flex min-h-11 items-center font-sans font-semibold";
 
@@ -56,9 +62,9 @@ export function ReviewSection() {
       <div className="px-gutter pointer-events-none relative z-2 grid gap-x-[clamp(32px,6vw,96px)] gap-y-6 pt-[clamp(48px,5vw,80px)] md:grid-cols-2">
         <div>
           <h2 className="mb-3 text-[clamp(28px,3.2vw,46px)]/[1.06] font-extrabold tracking-[-.035em]">
-            {t(text.title)}
+            {title}
           </h2>
-          <p className="mb-3 max-w-[30em]">{t(text.hint)}</p>
+          <p className="mb-3 max-w-[30em]">{count <= MAX_STARS ? t(text.hint) : t(text.hintMany)}</p>
           <div className="pointer-events-auto flex w-fit flex-wrap gap-x-6 gap-y-1">
             <button type="button" onClick={() => fieldRef.current?.drop()} className={textLink}>
               {t(text.dropAgain)}
@@ -70,24 +76,27 @@ export function ReviewSection() {
         </div>
         <figure>
           <blockquote className="font-display text-[clamp(22px,2.5vw,36px)]/[1.2] font-bold tracking-[-.025em] text-balance">
-            {t(text.quote)}
+            “{t(review.quote)}”
           </blockquote>
           <figcaption className="mt-3">{t(text.source)}</figcaption>
+          <EditButton target={{ section: "review", id: "utama" }} className="pointer-events-auto mt-4">
+            Edit ulasan
+          </EditButton>
         </figure>
       </div>
 
       <div
         data-score
         role="img"
-        aria-label={`4${t(text.decimal)}9 / 5`}
+        aria-label={`${whole}${t(text.decimal)}${decimal} / 5`}
         className="pointer-events-none absolute bottom-0 left-0 z-1 font-display text-[60vw]/[.94] font-extrabold tracking-[-.07em] whitespace-nowrap text-ocean select-none md:left-[max(clamp(8px,4vw,64px),calc(50vw-700px))] md:text-[clamp(210px,31vw,470px)]/[.94]"
       >
-        <span data-glyph="4">4</span>
-        <span data-glyph="comma">{t(text.decimal)}</span>
-        <span data-glyph="9">9</span>
+        <span data-glyph>{whole}</span>
+        <span data-glyph>{t(text.decimal)}</span>
+        <span data-glyph>{decimal}</span>
       </div>
 
-      {Array.from({ length: STAR_COUNT }, (_, index) => (
+      {Array.from({ length: stars }, (_, index) => (
         <svg
           key={index}
           data-star

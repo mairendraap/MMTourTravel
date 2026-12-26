@@ -1,7 +1,7 @@
 "use client";
 
 import type { CSSProperties } from "react";
-import { PosterArt, posterFocus, posterWordClass } from "@/features/booking/shared/poster-art";
+import { PosterArt, posterFocus, posterWordColor } from "@/features/booking/shared/poster-art";
 import { useContent } from "@/hooks/use-content";
 import { useLang } from "@/hooks/use-lang";
 import { cn } from "@/lib/cn";
@@ -9,18 +9,19 @@ import { formatRupiah } from "@/lib/format";
 import { useBookingStore } from "@/stores/booking-store";
 import type { TourPackage } from "@/types";
 
-/** Empat poster paket. Di layar lebar, poster yang dipilih melebar. */
+/** Poster paket. Di layar lebar, poster yang dipilih melebar. Lebih dari empat paket disusun jadi kotak-kotak. */
 export function PackageOptions() {
   const { packages } = useContent();
   const packageId = useBookingStore((state) => state.packageId);
   const setPackage = useBookingStore((state) => state.setPackage);
 
   return (
-    <div className="grid grid-cols-2 gap-2.5 md:gap-3 lg:flex lg:h-105">
+    <div className={cn("grid grid-cols-2 gap-2.5 md:gap-3", packages.length > 4 ? "lg:grid-cols-3" : "lg:flex lg:h-105")}>
       {packages.map((tour) => (
         <PosterOption
           key={tour.id}
           tour={tour}
+          grid={packages.length > 4}
           selected={tour.id === packageId}
           onSelect={() => setPackage(tour.id)}
         />
@@ -31,11 +32,13 @@ export function PackageOptions() {
 
 interface OptionProps {
   tour: TourPackage;
+  /** Kartu pendek di susunan kotak-kotak */
+  grid: boolean;
   selected: boolean;
   onSelect: () => void;
 }
 
-function PosterOption({ tour, selected, onSelect }: OptionProps) {
+function PosterOption({ tour, grid, selected, onSelect }: OptionProps) {
   const { t } = useLang();
 
   return (
@@ -44,16 +47,16 @@ function PosterOption({ tour, selected, onSelect }: OptionProps) {
       onClick={onSelect}
       aria-pressed={selected}
       className={cn(
-        "group relative isolate flex h-[min(74vw,330px)] min-w-0 flex-col justify-end overflow-hidden rounded-2xl text-left font-sans transition-[flex-grow] duration-700 ease-glide lg:h-full lg:flex-[1_1_0]",
+        "group relative isolate flex h-[min(74vw,330px)] min-w-0 flex-col justify-end overflow-hidden rounded-2xl text-left font-sans transition-[flex-grow] duration-700 ease-glide lg:h-full lg:min-h-65 lg:flex-[1_1_0]",
         selected && "lg:flex-[2.15_1_0]",
       )}
-      style={{ backgroundColor: tour.colors.background, color: tour.colors.posterWord } as CSSProperties}
+      style={{ backgroundColor: tour.colors.background, color: posterWordColor(tour) } as CSSProperties}
     >
       {/* Lebar gambar tetap di layar lebar, jadi tidak ikut tertarik saat poster melebar. */}
       <span
         className="@container absolute inset-y-0 left-0 w-full transition-[left,translate,scale] duration-700 ease-glide group-hover:scale-103 lg:left-(--at) lg:w-65 lg:-translate-x-(--focus) xl:w-85"
         style={
-          { "--at": "50%", "--focus": `${(selected ? 0.5 : posterFocus[tour.id]) * 100}%` } as CSSProperties
+          { "--at": "50%", "--focus": `${(selected ? 0.5 : posterFocus(tour.id)) * 100}%` } as CSSProperties
         }
       >
         <PosterArt
@@ -62,13 +65,14 @@ function PosterOption({ tour, selected, onSelect }: OptionProps) {
           sizes="(max-width: 1180px) 50vw, 340px"
           imageClassName={{
             single: "inset-0 size-full object-cover object-[50%_30%] lg:object-bottom",
-            layered: "top-[26%] -left-[32%] w-[150%] -rotate-8",
+            layered: cn("top-[26%] -left-[32%] w-[150%] -rotate-8", grid && "lg:-top-[8%]"),
           }}
-          wordClassName={cn(
-            posterWordClass[tour.id],
-            "transition-[opacity,translate] duration-700",
-            selected ? "lg:delay-150" : "lg:translate-y-[40%] lg:opacity-0 lg:duration-250",
-          )}
+          word={{
+            className: cn(
+              "transition-[opacity,translate] duration-700",
+              selected ? "lg:delay-150" : "lg:translate-y-[40%] lg:opacity-0 lg:duration-250",
+            ),
+          }}
         />
       </span>
 

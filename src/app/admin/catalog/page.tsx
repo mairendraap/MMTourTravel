@@ -1,7 +1,8 @@
 'use client';
 
+import { VoucherSection } from '@/components/VoucherSection';
 import { useState, useEffect } from 'react';
-import { Search, Plus, Edit2, Camera, Battery, Maximize, Activity, RefreshCcw, X, Save, Box, TrendingUp, CalendarDays, ChevronDown, ChevronUp, Banknote } from 'lucide-react';
+import { Search, Plus, Edit2, RefreshCcw, X, Save, Box, TrendingUp, CalendarDays, ChevronDown, ChevronUp, Banknote } from 'lucide-react';
 
 type CatalogItem = {
   id: string;
@@ -25,7 +26,7 @@ export default function CatalogPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
-  const [newItem, setNewItem] = useState({ name: '', pricePerDay: '', category: 'Kamera', stock: 'Tersedia' });
+  const [newItem, setNewItem] = useState({ name: '', pricePerDay: '', category: '', stock: 'Tersedia' });
   
   // Monthly breakdown expand state
   const [expandedMonthly, setExpandedMonthly] = useState<string | null>(null);
@@ -54,14 +55,6 @@ export default function CatalogPage() {
   useEffect(() => {
     fetchCatalog();
   }, []);
-
-  const getIcon = (category: string) => {
-    if (category.toLowerCase().includes('kamera')) return <Camera className="w-5 h-5 text-sky-500" />;
-    if (category.toLowerCase().includes('lensa')) return <Maximize className="w-5 h-5 text-sky-500" />;
-    if (category.toLowerCase().includes('baterai')) return <Battery className="w-5 h-5 text-sky-500" />;
-    if (category.toLowerCase().includes('audio') || category.toLowerCase().includes('mic')) return <Activity className="w-5 h-5 text-sky-500" />;
-    return <Camera className="w-5 h-5 text-sky-500" />;
-  };
 
   const filteredCatalog = catalog.filter(item => {
     const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
@@ -97,7 +90,7 @@ export default function CatalogPage() {
       if (data.success) {
         alert(`Berhasil ${editingItemId ? 'memperbarui' : 'menambahkan'} alat!`);
         setIsModalOpen(false);
-        setNewItem({ name: '', pricePerDay: '', category: 'Kamera', stock: 'Tersedia' });
+        setNewItem({ name: '', pricePerDay: '', category: '', stock: 'Tersedia' });
         setEditingItemId(null);
         fetchCatalog(); // Refresh list
       } else {
@@ -115,7 +108,7 @@ export default function CatalogPage() {
       <header className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Katalog Alat</h1>
-          <p className="text-gray-500 text-sm mt-1">Data ditarik secara dinamis dari Google Sheets Anda.</p>
+          <p className="text-gray-500 text-sm mt-1">Semua unit alat sewa. Foto dan hapus alat ada di Isi Website.</p>
         </div>
         <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
           <div className="relative flex-1 sm:w-64">
@@ -143,7 +136,7 @@ export default function CatalogPage() {
             <button onClick={fetchCatalog} className="p-2 bg-gray-50 text-gray-600 hover:text-sky-600 border border-gray-200 rounded-lg transition-colors">
                <RefreshCcw className={`w-5 h-5 ${isLoading ? 'animate-spin text-sky-600' : ''}`} />
             </button>
-            <button onClick={() => { setEditingItemId(null); setNewItem({ name: '', pricePerDay: '', category: 'Kamera', stock: 'Tersedia' }); setIsModalOpen(true); }} className="flex items-center gap-2 px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-sm font-medium transition-colors shadow-sm">
+            <button onClick={() => { setEditingItemId(null); setNewItem({ name: '', pricePerDay: '', category: '', stock: 'Tersedia' }); setIsModalOpen(true); }} className="flex items-center gap-2 px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-sm font-medium transition-colors shadow-sm">
               <Plus className="w-4 h-4" /> Tambah Alat
             </button>
           </div>
@@ -190,7 +183,7 @@ export default function CatalogPage() {
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-2">
                           <div className="p-1.5 bg-sky-50 rounded-md">
-                            {getIcon(item.category)}
+                            <Box className="w-5 h-5 text-sky-500" />
                           </div>
                           <span className="text-sm text-gray-600">{item.category}</span>
                         </div>
@@ -300,7 +293,7 @@ export default function CatalogPage() {
                   value={newItem.name} 
                   onChange={(e) => setNewItem({...newItem, name: e.target.value})}
                   className="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none text-gray-900 text-sm"
-                  placeholder="Contoh: Sony A7III Body Only"
+                  placeholder="Contoh: Tenda 4P"
                 />
               </div>
               
@@ -314,7 +307,7 @@ export default function CatalogPage() {
                     value={newItem.pricePerDay} 
                     onChange={(e) => setNewItem({...newItem, pricePerDay: e.target.value})}
                     className="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none text-gray-900 text-sm"
-                    placeholder="Contoh: 150000"
+                    placeholder="Contoh: 45000"
                   />
                 </div>
                 <div>
@@ -334,18 +327,20 @@ export default function CatalogPage() {
               
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Kategori</label>
-                <select 
-                  value={newItem.category} 
+                <input
+                  required
+                  list="kategori-alat"
+                  maxLength={40}
+                  value={newItem.category}
                   onChange={(e) => setNewItem({...newItem, category: e.target.value})}
+                  placeholder="Misal: Tenda"
                   className="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none text-gray-900 text-sm bg-white"
-                >
-                  <option value="Kamera">Kamera</option>
-                  <option value="Lensa">Lensa</option>
-                  <option value="Baterai">Baterai / Power</option>
-                  <option value="Audio / Mic">Audio / Mic</option>
-                  <option value="Lighting">Lighting</option>
-                  <option value="Aksesoris">Aksesoris Lainnya</option>
-                </select>
+                />
+                <datalist id="kategori-alat">
+                  {[...new Set([...catalog.map((item) => item.category), 'Tenda', 'Tas', 'Perlengkapan Tidur', 'Pakaian', 'Penerangan', 'Trekking', 'Alat Masak', 'Keselamatan'])].map((category) => (
+                    <option key={category} value={category} />
+                  ))}
+                </datalist>
               </div>
 
               <div className="pt-4 flex gap-3">
@@ -373,6 +368,7 @@ export default function CatalogPage() {
         </div>
       )}
 
+      <VoucherSection />
     </div>
   );
 }

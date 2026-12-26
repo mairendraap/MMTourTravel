@@ -7,7 +7,7 @@ const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
 
 export const metadata: Metadata = {
   title: 'MM Tour and Travel Dashboard',
-  description: 'Camera Rental Management System',
+  description: 'Dashboard admin MM Tour Banyuwangi',
 };
 
 export default function RootLayout({

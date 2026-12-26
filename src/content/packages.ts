@@ -1,18 +1,18 @@
 import baluranPoster from "@/assets/images/packages/baluran-poster.webp";
-import pulauMerahPhoto from "@/assets/images/packages/pulau-merah-photo.jpg";
 import ijenPhoto from "@/assets/images/packages/ijen-photo.jpg";
 import ijenPoster from "@/assets/images/packages/ijen-poster.webp";
 import pulauMerahPoster from "@/assets/images/packages/pulau-merah-poster.webp";
 import tabuhanIsland from "@/assets/images/packages/tabuhan-island.webp";
-import tabuhanPhoto from "@/assets/images/packages/tabuhan-photo.jpg";
 import tabuhanSea from "@/assets/images/packages/tabuhan-sea.webp";
-import savannaPhoto from "@/assets/images/hero/savanna.jpg";
+import baluranPhoto from "@/assets/images/destinations/baluran.jpg";
+import djawatanPhoto from "@/assets/images/destinations/djawatan-jalan.jpg";
+import tabuhanPhoto from "@/assets/images/destinations/tabuhan.jpg";
 import { loc } from "@/lib/localized";
-import type { PackageId, TourPackage } from "@/types";
+import type { TourPackage } from "@/types";
 
 /**
- * Paket bawaan. Nama, harga, jadwal, dan teks lain bisa diganti admin dari landing (tersimpan di tab Konten),
- * jadi komponen membaca paket lewat `useContent()`. Gambar, warna, dan ID hanya diatur di sini.
+ * Paket bawaan. Admin bisa mengubah, menyembunyikan, menghapus, dan menambah paket (tersimpan di tab Konten),
+ * jadi komponen membaca paket lewat `useContent()`. Warna dan potongan gambar poster hanya diatur di sini.
  * Harga dan jadwalnya masih contoh.
  */
 export const defaultPackages: TourPackage[] = [
@@ -77,8 +77,8 @@ export const defaultPackages: TourPackage[] = [
     includedGear: [],
     images: {
       poster: [baluranPoster],
-      photo: savannaPhoto,
-      alt: loc("Pohon tunggal di savana Baluran", "A lone tree on the Baluran savanna"),
+      photo: baluranPhoto,
+      alt: loc("Savana Baluran dengan gunung di belakangnya", "Baluran savanna with the mountain behind it"),
     },
     colors: {
       background: "var(--color-sky)",
@@ -114,8 +114,8 @@ export const defaultPackages: TourPackage[] = [
     includedGear: [],
     images: {
       poster: [pulauMerahPoster],
-      photo: pulauMerahPhoto,
-      alt: loc("Bukit Pulau Merah di tepi pantai", "Red Island hill by the beach"),
+      photo: djawatanPhoto,
+      alt: loc("Jalan setapak di hutan trembesi Djawatan", "A path through the Djawatan rain-tree forest"),
     },
     colors: {
       background: "var(--color-cream)",
@@ -163,5 +163,19 @@ export const defaultPackages: TourPackage[] = [
   },
 ];
 
-export const isPackageId = (id: unknown): id is PackageId =>
-  defaultPackages.some((item) => item.id === id);
+/** Dasar untuk paket buatan admin. Isinya diganti dengan isian admin, warnanya tetap. */
+export const blankPackage: Omit<TourPackage, "id"> = {
+  name: loc("Paket wisata", "Tour package"),
+  destination: loc("Banyuwangi", "Banyuwangi"),
+  farewell: loc("Banyuwangi", "Banyuwangi"),
+  posterWord: loc("Trip", "Trip"),
+  highlights: loc("", ""),
+  duration: loc("Satu hari", "One day"),
+  days: 1,
+  pricePerPerson: 0,
+  itinerary: [{ time: "", activity: loc("", "") }],
+  included: loc("", ""),
+  includedGear: [],
+  images: { poster: [], photo: tabuhanPhoto, alt: loc("Paket wisata Banyuwangi", "Banyuwangi tour package") },
+  colors: { background: "var(--color-ocean)", text: "#ffffff", heading: "#ffffff", posterWord: "var(--color-sand)" },
+};

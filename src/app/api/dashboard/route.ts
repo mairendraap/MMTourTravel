@@ -93,6 +93,7 @@ export async function GET() {
         endDate,
         customer: customerName,
         phone: row[4] || '-',
+        gender: row[5] || '',
         address: row[6] || '-',
         total: row[7] || 0,
         status: status,

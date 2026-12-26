@@ -3,7 +3,7 @@
 import Image from "next/image";
 import type { CSSProperties } from "react";
 import gearPhoto from "@/assets/images/sections/gear-photo.jpg";
-import { defaultPackages } from "@/content/packages";
+import { useContent } from "@/hooks/use-content";
 import { useBooking } from "@/hooks/use-booking";
 import { useLang } from "@/hooks/use-lang";
 import { cn } from "@/lib/cn";
@@ -23,15 +23,15 @@ const text = {
   noGear: loc("belum ada", "nothing yet"),
 };
 
-const photos = [
-  ...defaultPackages.map((tour) => ({ id: tour.id, src: tour.images.photo, position: photoPosition[tour.id] })),
-  { id: "gear", src: gearPhoto, position: "" },
-];
-
 export function SummaryTicket() {
   const { lang, t } = useLang();
   const { booking, summary, code } = useBooking();
   const { isGear, tour } = summary;
+  const { packages } = useContent();
+  const photos = [
+    ...packages.map(({ id, images }) => ({ id, src: images.photo, position: photoPosition(id) })),
+    { id: "gear", src: gearPhoto, position: "" },
+  ];
 
   const facts = [
     code && { label: text.code, value: code },

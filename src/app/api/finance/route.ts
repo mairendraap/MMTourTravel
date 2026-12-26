@@ -1,9 +1,15 @@
+import { jakartaStamp } from '@/lib/jakarta-time';
 import { NextResponse } from 'next/server';
 import { denyUnlessAdmin } from '@/lib/admin-auth';
 import { google } from 'googleapis';
 import { getSpreadsheetId, googleCredentials } from '@/lib/google-sheets';
 
 export const dynamic = 'force-dynamic';
+
+/** Google Sheets menyimpan tanggal sebagai jumlah hari sejak 30 Desember 1899, dan jam sebagai pecahan hari. */
+const fromSerial = (value: unknown) => (typeof value === 'number' ? new Date(Math.round(value * 86_400) * 1000 + Date.UTC(1899, 11, 30)).toISOString() : null);
+const sheetDate = (value: unknown) => fromSerial(value)?.slice(0, 10) ?? String(value ?? '');
+const sheetTime = (value: unknown) => fromSerial(value)?.slice(11, 19) ?? String(value ?? '');
 
 export async function GET() {
   const denied = await denyUnlessAdmin();
@@ -22,6 +28,8 @@ export async function GET() {
     const res = await sheets.spreadsheets.values.get({
       spreadsheetId: SPREADSHEET_ID,
       range: 'Cashflow!A:H',
+      // Nilai asli, supaya tanggal tidak bergantung pada format sel di sheet.
+      valueRenderOption: 'UNFORMATTED_VALUE',
     });
 
     const rows = res.data.values || [];
@@ -32,14 +40,15 @@ export async function GET() {
       if (!row || row.length === 0 || !row[0]) continue;
       
       transactions.push({
-        date: row[0],
-        time: row[1],
-        orderId: row[2],
-        customerName: row[3],
+        date: sheetDate(row[0]),
+        time: sheetTime(row[1]),
+        orderId: String(row[2] ?? ''),
+        customerName: String(row[3] ?? ''),
         type: row[4], // DP, Pelunasan, Lunas Awal
         paymentMethod: row[5], // Cash, Transfer, QRIS
         amount: Number(row[6]) || 0,
-        proofUrl: row[7] || null
+        // Kolom ini juga berisi keterangan seperti "Dikonfirmasi admin", yang bukan tautan.
+        proofUrl: /^(\/|https?:)/.test(String(row[7] ?? '')) ? row[7] : null
       });
     }
 
@@ -74,9 +83,7 @@ export async function POST(req: Request) {
 
     const sheets = google.sheets({ version: 'v4', auth });
     
-    const now = new Date();
-    const date = now.toLocaleDateString('id-ID', { year: 'numeric', month: 'short', day: '2-digit' });
-    const time = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+    const { date, time } = jakartaStamp();
     
     await sheets.spreadsheets.values.append({
       spreadsheetId: SPREADSHEET_ID,

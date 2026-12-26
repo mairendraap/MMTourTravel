@@ -43,12 +43,12 @@ export async function GET() {
       if (status !== 'Sedang Disewa' && status !== 'Sedang Dipinjam' && status !== 'Book') continue;
 
       if (itemsString) {
-        // Parse "1x Sony A7III, 1x Baterai" into individual items
-        const itemsList = itemsString.split(',').map((s: string) => s.trim());
+        // "Tenda 4P (1x), Headlamp (2x)" dipecah per alat. Koma di dalam kurung bukan pemisah.
+        const itemsList = itemsString.split(/,\s*(?![^()]*\))/g).map((s: string) => s.trim());
         
         for (const rawItem of itemsList) {
-           // Strip the quantity (e.g. "1x ", "2 x ") to group by the underlying item name
-           let itemName = rawItem.replace(/^\d+\s*x\s*/i, '').trim();
+           // Jumlahnya dibuang, supaya satu alat jadi satu baris berapa pun jumlah yang disewa.
+           let itemName = rawItem.replace(/^\d+\s*x\s*/i, '').replace(/\s*\(\d+x\)$/i, '').trim();
            if (!itemName) continue;
            
            if (!itemMap.has(itemName)) {

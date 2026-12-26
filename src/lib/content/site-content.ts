@@ -1,18 +1,21 @@
-import { destinations, type Destination } from "@/content/destinations";
+import { blankDestination, destinations, type Destination } from "@/content/destinations";
 import { faq, type FaqEntry } from "@/content/faq";
-import { defaultBundles, toGearItem } from "@/content/gear";
-import { defaultPackages } from "@/content/packages";
+import { toGearItem } from "@/content/gear";
+import { blankPackage, defaultPackages } from "@/content/packages";
 import { site } from "@/content/site";
 import { loc } from "@/lib/localized";
 import type { GearBundle, GearItem, Localized, PackageId, TourPackage } from "@/types";
 import {
   contentSpecs,
+  isListSection,
   isMediaUrl,
+  LISTS,
   parseScheduleLine,
   type ContentRow,
   type ContentSection,
   type ContentSource,
   type ContentValues,
+  type ListSection,
 } from "./fields";
 
 export interface SiteContact {
@@ -20,6 +23,8 @@ export interface SiteContact {
   email: string;
   address: string;
   mapsUrl: string;
+  /** Nama di kolom tanda tangan nota sewa */
+  signer: string;
 }
 
 /** Semua isi landing yang berasal dari backend: alat dari tab Catalog, sisanya dari tab Konten. */
@@ -30,6 +35,12 @@ export interface SiteContent {
   destinations: Destination[];
   faq: FaqEntry[];
   contact: SiteContact;
+  /** Ringkasan ulasan. `rating` ditulis dengan koma, misalnya "4,9". */
+  review: { count: number; rating: string; quote: Localized };
+  /** Rekening tujuan transfer yang diatur admin. Kosong berarti memakai .env.local. */
+  bank: { bank: string; number: string; owner: string };
+  /** Termasuk yang disembunyikan. Untuk admin dan untuk pesanan lama. */
+  all: { package: TourPackage[]; bundle: GearBundle[]; destination: Destination[] };
   /** false selama harga dan jadwal paket masih contoh dari kode */
   packagesEdited: boolean;
 }
@@ -79,45 +90,88 @@ const reader = (rows: ContentRow[], section: ContentSection, id: string) => {
   };
 };
 
-const hasRows = (rows: ContentRow[], section: ContentSection) =>
-  rows.some((row) => row[0].trim().toLowerCase() === contentSpecs[section].label.toLowerCase());
-
-const faqIds = (rows: ContentRow[]) => [
-  ...new Set(rows.filter((row) => row[0].trim().toLowerCase() === contentSpecs.faq.label.toLowerCase()).map((row) => row[1].trim())),
+/** ID yang ada di tab Konten untuk satu bagian, urut dari atas. */
+const sectionIds = (rows: ContentRow[], section: ContentSection) => [
+  ...new Set(
+    rows.filter((row) => row[0].trim().toLowerCase() === contentSpecs[section].label.toLowerCase() && row[1].trim()).map((row) => row[1].trim()),
+  ),
 ];
+
+/** "4.9" atau "4,9" menjadi "4,9". Di luar 1 sampai 5 dianggap salah. */
+export const cleanRating = (value: string) => {
+  const rating = Number(value.trim().replace(",", "."));
+  return rating >= 1 && rating <= 5 ? rating.toFixed(1).replace(".", ",") : null;
+};
+
+const blankBundle: Omit<GearBundle, "id"> = { name: loc("", ""), description: loc("", ""), pricePerDay: 0, saving: 0, stock: 1, cover: "" };
+
+/** Status di isian "Tampil di web". Data bawaan yang dihapus tetap dicatat, supaya tidak muncul lagi. */
+export const VISIBILITY = { shown: "Ya", hidden: "Tidak", deleted: "Dihapus" } as const;
+
+/** Data bawaan yang belum dihapus, lalu data buatan admin sesuai urutan di sheet. */
+function mergeList<T extends { id: string; hidden?: boolean }>(
+  rows: ContentRow[],
+  section: ListSection,
+  defaults: T[],
+  blank: (index: number) => Omit<T, "id" | "hidden">,
+  fill: (item: T, entry: ReturnType<typeof reader>) => T,
+): T[] {
+  const added = sectionIds(rows, section).filter((id) => defaults.every((item) => item.id !== id));
+  const items = [...defaults, ...added.map((id, index) => ({ ...blank(defaults.length + index), id }) as T)];
+  return items.flatMap((item) => {
+    const entry = reader(rows, section, item.id);
+    const status = entry.plain("visible", VISIBILITY.shown).toLowerCase();
+    if (status === VISIBILITY.deleted.toLowerCase()) return [];
+    return [{ ...fill(item, entry), hidden: status === VISIBILITY.hidden.toLowerCase() }];
+  });
+}
+
+/** Yang tampil ke pengunjung. Landing butuh minimal satu, jadi kalau semuanya disembunyikan yang pertama tetap tampil. */
+const shown = <T extends { hidden?: boolean }>(items: T[], min: number) => {
+  const visible = items.filter((item) => !item.hidden);
+  return visible.length >= min ? visible : items.slice(0, min);
+};
 
 /** Menggabungkan nilai bawaan di `src/content` dengan perubahan admin. Dipakai di server dan browser. */
 export function buildContent({ catalog, rows }: ContentSource): SiteContent {
   const contact = reader(rows, "contact", "utama");
+  const review = reader(rows, "review", "utama");
+  const bank = reader(rows, "bank", "utama");
   const number = contact.plain("whatsapp", "").replace(/\D/g, "") || site.whatsapp.number;
   const mapsUrl = contact.plain("mapsUrl", site.mapsUrl);
-  const questions = faqIds(rows)
+  const questions = sectionIds(rows, "faq")
     .map((id) => {
       const entry = reader(rows, "faq", id);
       return { question: entry.text("question", loc("", "")), answer: entry.text("answer", loc("", "")) };
     })
     .filter((entry) => entry.question.id && entry.answer.id);
 
-  return {
-    gear: catalog.map(toGearItem),
-    packages: defaultPackages.map((tour) => {
-      const entry = reader(rows, "package", tour.id);
+  const all: SiteContent["all"] = {
+    package: mergeList<TourPackage>(rows, "package", defaultPackages, () => blankPackage, (tour, entry) => {
+      const photo = entry.plain("photo", "");
+      const cover = isMediaUrl(photo) ? photo : undefined;
+      const name = entry.text("name", tour.name);
+      const destination = entry.text("destination", tour.destination);
       return {
         ...tour,
-        name: entry.text("name", tour.name),
+        name,
+        destination,
+        farewell: destination.id === tour.destination.id ? tour.farewell : destination,
+        posterWord: entry.text("posterWord", tour.posterWord),
         pricePerPerson: entry.number("price", tour.pricePerPerson),
         highlights: entry.phrase("highlights", tour.highlights),
         duration: entry.phrase("duration", tour.duration),
         days: Math.max(1, entry.number("days", tour.days)),
         itinerary: entry.schedule("itinerary", tour.itinerary),
         included: entry.text("included", tour.included),
+        images: cover ? { ...tour.images, cover, photo: cover, alt: name } : tour.images,
       };
     }),
-    packagesEdited: hasRows(rows, "package"),
-    bundles: defaultBundles.map((bundle) => {
-      const entry = reader(rows, "bundle", bundle.id);
+    bundle: mergeList<GearBundle>(rows, "bundle", [], () => blankBundle, (bundle, entry) => {
+      const photo = entry.plain("photo", "");
       return {
         ...bundle,
+        cover: isMediaUrl(photo) ? photo : "",
         name: entry.text("name", bundle.name),
         pricePerDay: entry.number("price", bundle.pricePerDay),
         saving: entry.number("saving", bundle.saving),
@@ -125,8 +179,7 @@ export function buildContent({ catalog, rows }: ContentSource): SiteContent {
         description: entry.text("description", bundle.description),
       };
     }),
-    destinations: destinations.map((place) => {
-      const entry = reader(rows, "destination", place.id);
+    destination: mergeList<Destination>(rows, "destination", destinations, blankDestination, (place, entry) => {
       const photo = entry.plain("photo", "");
       return {
         ...place,
@@ -139,13 +192,29 @@ export function buildContent({ catalog, rows }: ContentSource): SiteContent {
         distanceKm: entry.number("distance", place.distanceKm),
       };
     }),
+  };
+
+  return {
+    all,
+    gear: catalog.map(toGearItem),
+    packages: shown(all.package, LISTS.package.min),
+    packagesEdited: sectionIds(rows, "package").length > 0,
+    bundles: shown(all.bundle, LISTS.bundle.min),
+    destinations: shown(all.destination, LISTS.destination.min),
     faq: questions.length > 0 ? questions : faq,
     contact: {
       whatsapp: { number, label: phoneLabel(number) },
       email: contact.plain("email", site.email),
       address: contact.plain("address", site.address),
       mapsUrl: mapsUrl.startsWith("https://") ? mapsUrl : site.mapsUrl,
+      signer: contact.plain("signer", site.signer),
     },
+    review: {
+      count: Math.max(1, review.number("count", site.review.count)),
+      rating: cleanRating(review.plain("rating", "")) ?? site.review.rating,
+      quote: review.text("quote", site.review.quote),
+    },
+    bank: { bank: bank.plain("bank", ""), number: bank.plain("number", ""), owner: bank.plain("owner", "") },
   };
 }
 
@@ -153,12 +222,24 @@ const plain = (value: string | number) => ({ id: String(value), en: "" });
 const scheduleText = (itinerary: TourPackage["itinerary"], lang: "id" | "en") =>
   itinerary.map((stop) => `${stop.time} ${stop.activity[lang]}`).join("\n");
 
-/** Isi formulir edit untuk satu bagian. Untuk tanya jawab, `id` adalah urutannya. */
-export function contentValues(content: SiteContent, section: ContentSection, id: string): ContentValues {
+const visibility = (item: { hidden?: boolean }) => plain(item.hidden ? VISIBILITY.hidden : VISIBILITY.shown);
+/** Angka 0 di data baru ditampilkan kosong, supaya admin mengisinya sendiri. */
+const amount = (value: number) => plain(value || "");
+
+/** Isi formulir edit untuk satu bagian. Untuk tanya jawab, `id` adalah urutannya. Tanpa `id` berarti data baru. */
+export function contentValues(content: SiteContent, section: ContentSection, id?: string): ContentValues {
+  if (id === undefined && isListSection(section)) {
+    const empty = Object.fromEntries(contentSpecs[section].fields.map((field) => [field.key, loc("", "")]));
+    return { ...empty, visible: plain(VISIBILITY.shown), ...(section === "package" && { days: plain(1) }), ...(section === "bundle" && { stock: plain(1), saving: plain(0) }) };
+  }
   switch (section) {
     case "package": {
-      const tour = getFrom(content.packages, id);
+      const tour = getFrom(content.all.package, id);
       return {
+        visible: visibility(tour),
+        photo: plain(tour.images.cover ?? ""),
+        posterWord: loc(tour.posterWord.id.replace("\n", " "), tour.posterWord.en.replace("\n", " ")),
+        destination: tour.destination,
         name: tour.name,
         price: plain(tour.pricePerPerson),
         highlights: tour.highlights,
@@ -169,8 +250,10 @@ export function contentValues(content: SiteContent, section: ContentSection, id:
       };
     }
     case "bundle": {
-      const bundle = getFrom(content.bundles, id);
+      const bundle = getFrom(content.all.bundle, id);
       return {
+        visible: visibility(bundle),
+        photo: plain(bundle.cover),
         name: bundle.name,
         price: plain(bundle.pricePerDay),
         saving: plain(bundle.saving),
@@ -179,14 +262,15 @@ export function contentValues(content: SiteContent, section: ContentSection, id:
       };
     }
     case "destination": {
-      const place = getFrom(content.destinations, id);
+      const place = getFrom(content.all.destination, id);
       return {
+        visible: visibility(place),
         photo: plain(typeof place.photo === "string" ? place.photo : ""),
         name: place.name,
         headline: place.headline,
         story: place.story,
         tip: place.tip,
-        distance: plain(place.distanceKm),
+        distance: amount(place.distanceKm),
       };
     }
     case "faq":
@@ -197,11 +281,16 @@ export function contentValues(content: SiteContent, section: ContentSection, id:
         email: plain(content.contact.email),
         address: plain(content.contact.address),
         mapsUrl: plain(content.contact.mapsUrl),
+        signer: plain(content.contact.signer),
       };
+    case "review":
+      return { count: plain(content.review.count), rating: plain(content.review.rating), quote: content.review.quote };
+    case "bank":
+      return { bank: plain(content.bank.bank), number: plain(content.bank.number), owner: plain(content.bank.owner) };
   }
 }
 
-const getFrom = <T extends { id: string }>(items: T[], id: string) => {
+const getFrom = <T extends { id: string }>(items: T[], id: string | undefined) => {
   const item = items.find((entry) => entry.id === id);
   if (!item) throw new Error(`Data tidak dikenal: ${id}`);
   return item;
@@ -217,7 +306,14 @@ export const setContent = (content: SiteContent) => {
   current = content;
 };
 
-export const findPackage = (packages: TourPackage[], id: PackageId) =>
-  packages.find((item) => item.id === id) ?? packages[0];
+/** Paket yang masih bisa dipesan pengunjung. */
+export const isPackageId = (id: unknown, content = getContent()): id is PackageId => content.packages.some((item) => item.id === id);
 
-export const getPackage = (id: PackageId) => findPackage(getContent().packages, id);
+/** Paket untuk ditampilkan. Paket yang sudah dihapus diganti paket pertama, supaya halaman tetap terbuka. */
+export const getPackage = (id: PackageId): TourPackage => {
+  const { all, packages } = getContent();
+  return all.package.find((item) => item.id === id) ?? packages[0];
+};
+
+/** Paket untuk tiket pesanan. Pesanan lama yang paketnya sudah dihapus memakai poster polos, bukan poster paket lain. */
+export const getTicketPackage = (id: PackageId): TourPackage => getContent().all.package.find((item) => item.id === id) ?? { ...blankPackage, id };

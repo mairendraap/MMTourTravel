@@ -32,8 +32,8 @@ export const faq: FaqEntry[] = [
   {
     question: loc("Bisa sewa alat saja tanpa ikut tour?", "Can I rent gear without joining a tour?"),
     answer: loc(
-      "Bisa. Pilih alatnya di bagian sewa, lalu kirim pesannya. Jadwal ambil dan kembali kita atur lewat WhatsApp.",
-      "Yes. Choose your gear in the rental section and send the message. We arrange pick-up and return on WhatsApp.",
+      "Bisa. Pilih alatnya di bagian sewa, lalu bayar. Jam ambil dan kembali kita atur lewat WhatsApp.",
+      "Yes. Choose your gear in the rental section and pay online. We arrange pick-up and return times on WhatsApp.",
     ),
   },
 ];

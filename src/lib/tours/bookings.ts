@@ -1,12 +1,12 @@
+import { jakartaStamp } from '@/lib/jakarta-time';
 import { gearKindFor } from '@/content/gear';
-import { isPackageId } from '@/content/packages';
 import { readSiteContent } from '@/lib/content/sheet-content';
-import { findPackage } from '@/lib/content/site-content';
 import type { TourPackage } from '@/types';
 import { LIMITS } from '@/lib/booking';
 import { newBookingCode } from '@/lib/booking-code';
 import { cleanPhone, cleanText } from '@/lib/clean-text';
 import { readCatalog } from '@/lib/catalog/sheet-catalog';
+import { inTurn } from '@/lib/in-turn';
 import { getSpreadsheetId, sheetsApi } from '@/lib/google-sheets';
 import { ALL_PACKAGES, remainingSeats, type QuotaLimit } from './quota';
 
@@ -73,11 +73,10 @@ const statusKey = (value: string): BookingStatusKey =>
     | BookingStatusKey
     | undefined) ?? 'waiting';
 
-const jakartaNow = () => new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Jakarta' }));
-const todayInJakarta = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
+const todayInJakarta = () => jakartaStamp().date;
 const timestamp = () => {
-  const now = jakartaNow();
-  return `${now.toISOString().slice(0, 10)} ${now.toTimeString().slice(0, 8)}`;
+  const { date, time } = jakartaStamp();
+  return `${date} ${time}`;
 };
 
 export const isTourCode = (code: string) => /^TRP-[A-Z0-9]{6}$/.test(code);
@@ -185,7 +184,6 @@ async function priceExtraGear(tour: TourPackage, cart: Record<string, number>) {
 export async function createTourBooking(input: TourBookingInput) {
   const { packageId, date, people, cart = {}, contact } = input ?? ({} as TourBookingInput);
 
-  if (!isPackageId(packageId)) throw new BookingInputError('Paket tidak dikenal.');
   if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date <= todayInJakarta()) {
     throw new BookingInputError('Tanggal paling cepat besok.');
   }
@@ -198,7 +196,14 @@ export async function createTourBooking(input: TourBookingInput) {
     throw new BookingInputError('Nama dan nomor WhatsApp wajib diisi.');
   }
 
+  // Cek kuota dan catat pesanan dalam satu giliran, supaya kursi terakhir tidak dipesan dua orang.
+  return inTurn('bookings', () => placeBooking({ packageId, date, people, cart, contact }, name, phone));
+}
+
+async function placeBooking({ packageId, date, people, cart = {}, contact }: TourBookingInput, name: string, phone: string) {
   const [quotas, bookings, { packages }] = await Promise.all([readQuotaRows(), readBookings(), readSiteContent()]);
+  const tour = packages.find((item) => item.id === packageId);
+  if (!tour) throw new BookingInputError('Paket ini sudah tidak tersedia. Pilih paket lain.', 409);
   const left = remainingSeats(computeLimits(quotas, bookings), packageId, date);
   if (left !== null && people > left) {
     throw new BookingInputError(
@@ -209,7 +214,6 @@ export async function createTourBooking(input: TourBookingInput) {
     );
   }
 
-  const tour = findPackage(packages, packageId);
   const gear = await priceExtraGear(tour, cart);
   const total = tour.pricePerPerson * people + gear.perDay * tour.days;
 
@@ -270,14 +274,17 @@ export async function updateBooking(
 }
 
 /** Mencatat pembayaran lunas paket wisata dan menambah baris di Cashflow. Aman dipanggil berkali-kali. */
-export async function markBookingPaid(code: string, nominalPaid: number, method: string) {
+export const markBookingPaid = (code: string, nominalPaid: number, method: string) =>
+  inTurn('bookings', () => recordPayment(code, nominalPaid, method));
+
+async function recordPayment(code: string, nominalPaid: number, method: string) {
   const booking = await findBooking(code);
   if (!booking) return false;
   if (booking.status === 'paid') return true;
 
   await updateBooking(booking, { status: 'paid', paymentMethod: method, paidAt: timestamp() });
 
-  const now = jakartaNow();
+  const { date, time } = jakartaStamp();
   await sheetsApi().spreadsheets.values.append({
     spreadsheetId: getSpreadsheetId(),
     range: 'Cashflow!A:A',
@@ -286,8 +293,8 @@ export async function markBookingPaid(code: string, nominalPaid: number, method:
     requestBody: {
       values: [
         [
-          now.toISOString().split('T')[0],
-          now.toTimeString().split(' ')[0],
+          date,
+          time,
           code,
           booking.name,
           'Pelunasan Trip',

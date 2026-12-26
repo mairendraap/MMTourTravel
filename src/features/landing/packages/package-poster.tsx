@@ -2,8 +2,9 @@
 
 import type { CSSProperties } from "react";
 import { EditButton } from "@/features/admin/edit-button";
+import { HiddenBadge } from "@/features/admin/hidden-badge";
 import { ButtonLink } from "@/components/ui/button";
-import { PosterArt, posterFocus, posterWordClass } from "@/features/booking/shared/poster-art";
+import { PosterArt, posterFocus, posterWordColor } from "@/features/booking/shared/poster-art";
 import { useLang } from "@/hooks/use-lang";
 import { cn } from "@/lib/cn";
 import { formatRupiah } from "@/lib/format";
@@ -29,15 +30,16 @@ export function PackagePoster({ tour, open, onOpen }: Props) {
 
   return (
     <article
+      data-closed={open ? undefined : ""}
       className={cn(
         "group relative isolate flex flex-[0_0_min(86cqw,410px)] snap-start flex-col overflow-hidden rounded-2xl transition-[flex-basis] duration-750 ease-glide lg:block",
-        open ? "lg:basis-[calc(100%-3*var(--strip)-30px)]" : "lg:basis-(--strip)",
+        open ? "lg:basis-[calc(100%-var(--closed)*(var(--strip)+10px))]" : "lg:basis-(--strip)",
       )}
       style={
         {
-          "--focus": posterFocus[tour.id],
+          "--focus": posterFocus(tour.id),
           backgroundColor: tour.colors.background,
-          color: tour.colors.posterWord,
+          color: posterWordColor(tour),
         } as CSSProperties
       }
     >
@@ -55,11 +57,12 @@ export function PackagePoster({ tour, open, onOpen }: Props) {
             single: "inset-0 size-full object-cover object-[50%_30%] lg:object-bottom",
             layered: "top-[31%] -left-[32%] w-[150%] -rotate-8",
           }}
-          wordClassName={cn(
-            posterWordClass[tour.id],
-            "transition-[opacity,translate] duration-900",
-            open ? "lg:delay-300" : "lg:translate-y-[40%] lg:opacity-0 lg:duration-300",
-          )}
+          word={{
+            className: cn(
+              "transition-[opacity,translate] duration-900",
+              open ? "lg:delay-300" : "lg:translate-y-[40%] lg:opacity-0 lg:duration-300",
+            ),
+          }}
         />
       </div>
 
@@ -76,6 +79,7 @@ export function PackagePoster({ tour, open, onOpen }: Props) {
         <span className="rotate-180 text-4xl leading-none font-extrabold tracking-[-.045em] whitespace-nowrap [writing-mode:vertical-rl] xl:text-[42px]">
           {t(tour.posterWord).replace("\n", " ")}
         </span>
+        {tour.hidden && <HiddenBadge />}
         <span className="rounded-full bg-white px-2 py-2.5 font-sans text-[12.5px] leading-none font-semibold whitespace-nowrap text-ink xl:px-2.5 xl:py-[11px] xl:text-sm/none">
           {formatRupiah(tour.pricePerPerson)}
         </span>
@@ -100,13 +104,14 @@ function PackageDetails({ tour, open }: { tour: TourPackage; open: boolean }) {
   return (
     <div
       className={cn(
-        "relative z-2 mx-2 -mt-7 mb-2 flex flex-1 flex-col rounded-[10px] bg-white p-5 text-ink transition-opacity duration-450 lg:absolute lg:inset-y-2 lg:left-(--poster-w) lg:m-0 lg:w-[calc(100cqw-3*var(--strip)-38px-var(--poster-w))] xl:p-6",
+        "relative z-2 mx-2 -mt-7 mb-2 flex flex-1 flex-col rounded-[10px] bg-white p-5 text-ink transition-opacity duration-450 lg:absolute lg:inset-y-2 lg:left-(--poster-w) lg:m-0 lg:w-[calc(100cqw-var(--closed)*(var(--strip)+10px)-8px-var(--poster-w))] xl:p-6",
         open ? "lg:delay-350" : "lg:invisible lg:opacity-0 lg:duration-200",
       )}
     >
       <h3 className="text-3xl/[1.02] font-extrabold tracking-[-.04em] text-balance text-ocean">
         {t(tour.name)}
       </h3>
+      {tour.hidden && <HiddenBadge className="mt-2" />}
       <p className="mt-2 text-[15px] text-slate">
         {t(tour.highlights)}. {t(tour.duration)}.
       </p>

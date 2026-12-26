@@ -28,7 +28,7 @@ export async function GET(request: Request) {
     let status: PaymentState = order.paymentStatus.toLowerCase() === 'lunas' ? 'paid' : 'pending';
     // ref harus milik order ini, supaya tidak bisa memakai pembayaran order lain.
     if (status === 'pending' && ref.startsWith(`${orderId}-`) && midtransReady()) {
-      status = await syncQrisPayment(order, ref);
+      status = await syncQrisPayment({ ...order, total: order.due }, ref);
     }
     return NextResponse.json({ success: true, status });
   } catch (error) {

@@ -1,12 +1,15 @@
 import type { StaticImageData } from "next/image";
-import savannaPhoto from "@/assets/images/hero/savanna.jpg";
+import baluranPhoto from "@/assets/images/destinations/baluran.jpg";
+import djawatanPhoto from "@/assets/images/destinations/djawatan.jpg";
+import tabuhanPhoto from "@/assets/images/destinations/tabuhan.jpg";
 import pulauMerahPhoto from "@/assets/images/packages/pulau-merah-photo.jpg";
-import djawatanPhoto from "@/assets/images/sections/djawatan-cart.jpg";
 import { loc } from "@/lib/localized";
 import type { Localized } from "@/types";
 
 export interface Destination {
   id: string;
+  /** true berarti hanya terlihat oleh admin */
+  hidden?: boolean;
   name: Localized;
   /** Alamat /api/media/... kalau fotonya diganti admin */
   photo: StaticImageData | string;
@@ -25,15 +28,15 @@ export interface Destination {
   distanceKm: number;
 }
 
-/** Slideshow tempat ikonik di landing. Teks dan fotonya bisa diganti admin. Urutannya sama dengan urutan tampil. */
+/** Slideshow tempat ikonik di landing. Admin bisa mengubah, menyembunyikan, menghapus, dan menambah tempat. Urutannya sama dengan urutan tampil. */
 // TODO: minta klien memeriksa jarak dan waktu terbaik.
 export const destinations: Destination[] = [
   {
     id: "djawatan",
     name: loc("Djawatan", "Djawatan"),
     photo: djawatanPhoto,
-    alt: loc("Dokar di bawah pohon trembesi Djawatan", "A horse cart under the Djawatan rain trees"),
-    focus: "82% 85%",
+    alt: loc("Jalan di bawah pohon trembesi Djawatan", "A path under the Djawatan rain trees"),
+    focus: "50% 60%",
     signSide: "left",
     colors: { background: "var(--color-forest)", text: "#ffffff", accent: "var(--color-cream)" },
     headline: loc("Jalan santai di bawah raksasa", "Wander beneath the giants"),
@@ -47,9 +50,9 @@ export const destinations: Destination[] = [
   {
     id: "baluran",
     name: loc("Baluran", "Baluran"),
-    photo: savannaPhoto,
-    alt: loc("Pohon tunggal di savana Baluran", "A lone tree on the Baluran savanna"),
-    focus: "86% 100%",
+    photo: baluranPhoto,
+    alt: loc("Jip melintas di savana Baluran", "A jeep crossing the Baluran savanna"),
+    focus: "50% 40%",
     signSide: "left",
     colors: { background: "var(--color-sunrise)", text: "var(--color-ink)", accent: "var(--color-ink)" },
     headline: loc("Afrika? Bukan, ini masih Jawa!", "Africa? Nope, this is still Java!"),
@@ -76,4 +79,36 @@ export const destinations: Destination[] = [
     tip: loc("Tiba sebelum jam empat, lalu tunggu langit berubah.", "Get there before four, then watch the sky change."),
     distanceKm: 70,
   },
+  {
+    id: "tabuhan",
+    name: loc("Pulau Tabuhan", "Tabuhan Island"),
+    photo: tabuhanPhoto,
+    alt: loc("Pulau Tabuhan dilihat dari udara", "Tabuhan Island seen from above"),
+    focus: "46% 50%",
+    signSide: "left",
+    colors: { background: "var(--color-ijen)", text: "var(--color-ink)", accent: "var(--color-ink)" },
+    headline: loc("Pulau mungil, laut sebening kaca", "Tiny island, glass-clear sea"),
+    story: loc(
+      "Naik perahu sebentar, lalu pasir putih melingkar penuh. Pasang kacamata snorkel, karangnya sudah menunggu di tepi.",
+      "A short boat ride, then white sand all the way round. Put your mask on: the reef starts right by the shore.",
+    ),
+    tip: loc("Berangkat pagi, waktu lautnya masih tenang.", "Go in the morning, while the sea is still calm."),
+    distanceKm: 20,
+  },
 ];
+
+const palette: Destination["colors"][] = destinations.map((place) => place.colors);
+
+/** Dasar untuk tempat buatan admin. Warnanya bergantian supaya tidak sama dengan tempat sebelumnya. */
+export const blankDestination = (index: number): Omit<Destination, "id"> => ({
+  name: loc("", ""),
+  photo: tabuhanPhoto,
+  alt: loc("", ""),
+  focus: "50% 50%",
+  signSide: "left",
+  colors: palette[index % palette.length],
+  headline: loc("", ""),
+  story: loc("", ""),
+  tip: loc("", ""),
+  distanceKm: 0,
+});

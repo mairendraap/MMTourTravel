@@ -9,16 +9,17 @@ import Swal from 'sweetalert2';
 import ReturnReceiptGenerator, { ReturnReceiptRef } from '@/components/ReturnReceiptGenerator';
 import PickupInvoiceGenerator, { PickupInvoiceRef } from '@/components/PickupInvoiceGenerator';
 import EditOrderModal from '@/components/EditOrderModal';
-import { parseOrderItems } from '@/utils/order-utils';
+import { parseOrderItems, settleItems } from '@/utils/order-utils';
 import { newSignatureSessionId } from '@/utils/signature-store';
+import { BankAccount, bankMessage, useBusinessInfo } from '@/components/business-info';
 
 function OrderSummaryDetails({ order }: { order: any }) {
   const parsed = parseOrderItems(order);
   
   if (!parsed.hasParsedItems) {
-    const totalSewa = Number(order.total) + Number(order.discountAmount || 0);
-    const totalDibayar = (order.paymentStatus === 'Lunas' ? totalSewa : Number(order.dpNominal || 0)) + parsed.additionalPaid;
-    const sisaTagihan = Math.max(0, totalSewa - totalDibayar);
+    const totalSewa = parsed.newGrandTotal;
+    const totalDibayar = parsed.originalPaid;
+    const sisaTagihan = parsed.sisaTagihan;
 
     return (
       <>
@@ -165,6 +166,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
   const receiptRef = useRef<ReturnReceiptRef>(null);
   const pickupInvoiceRef = useRef<PickupInvoiceRef>(null);
   const [isEditing, setIsEditing] = useState(false);
+  const business = useBusinessInfo();
   const webcamRef = useRef<Webcam>(null);
 
   // Webcam States
@@ -248,23 +250,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
     }
   }, [selectedOrder]);
 
-  const addedItemsTotal = useMemo(() => {
-    try {
-      if (selectedOrder?.itemsJson) {
-        const parsed = JSON.parse(selectedOrder.itemsJson);
-        let sum = 0;
-        if (Array.isArray(parsed)) {
-          parsed.forEach((item: any) => {
-            if (item.isNew && item.price) {
-              sum += (Number(item.price) || 0) * (Number(item.qty) || 1);
-            }
-          });
-        }
-        return sum;
-      }
-    } catch (e) {}
-    return 0;
-  }, [selectedOrder]);
+  const bill = useMemo(() => parseOrderItems(selectedOrder ?? {}), [selectedOrder]);
 
   // Generate QRIS when payment method changes to QRIS
   useEffect(() => {
@@ -273,14 +259,8 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
       if (checkoutMode === 'pickup' && pickupPaymentStatus === 'DP') {
         // Pickup DP: use manually entered DP amount
         nominal = Number(dpInputAmount || 0);
-      } else if (selectedOrder.paymentStatus === 'DP') {
-        // Regular DP order: generate QRIS for the DP nominal amount
-        nominal = Number(selectedOrder.dpNominal || 0);
-      } else if (selectedOrder.paymentStatus === 'Lunas') {
-        nominal = addedItemsTotal;
       } else {
-        // Full payment (Lunas) or other statuses: pay the remaining total
-        nominal = selectedOrder.paymentStatus === 'Lunas' ? Math.max(0, addedItemsTotal - Number(selectedOrder.dpNominal || 0)) : Math.max(0, Number(selectedOrder.total) - Number(selectedOrder.dpNominal || 0));
+        nominal = bill.sisaTagihan;
       }
       if (nominal > 0) {
         const timer = setTimeout(() => {
@@ -480,9 +460,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
         proofUrl = photoTransfer; // Send base64 directly to backend
       }
       
-      const totalAmount = Number(selectedOrder.total);
-      const dpPaid = Number(selectedOrder.dpNominal || 0);
-      let nominalPaid = selectedOrder.paymentStatus === 'Lunas' ? addedItemsTotal : Math.max(0, totalAmount - dpPaid);
+      let nominalPaid = bill.sisaTagihan;
 
       if (checkoutMode === 'pickup') {
          if (pickupPaymentStatus === 'DP') {
@@ -529,17 +507,17 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
                 address: selectedOrder.address || '',
                 institution: selectedOrder.institution,
                 items: selectedOrder.items,
-                itemsJson: selectedOrder.itemsJson,
+                itemsJson: pickupPaymentStatus === 'Lunas' ? settleItems(selectedOrder.itemsJson) : selectedOrder.itemsJson,
                 total: selectedOrder.total || '0',
                 paymentStatus: pickupPaymentStatus,
-                dpNominal: pickupPaymentStatus === 'DP' ? (Number(selectedOrder.dpNominal || 0) + nominalPaid) : 0,
+                dpNominal: Number(selectedOrder.dpNominal || 0) + (pickupPaymentStatus === 'DP' ? nominalPaid : 0),
                 discountAmount: Number(selectedOrder.discountAmount) || 0,
                 startDate: selectedOrder.startDate,
                 endDate: selectedOrder.endDate,
                 photoKtp: photoKtp || selectedOrder.photoKtp,
                 photoCustomer: photoCustomer || selectedOrder.photoCustomer,
                 transferUrl: proofUrl || selectedOrder.photoTransferUrl,
-                gender: selectedOrder.gender || 'L',
+                gender: selectedOrder.gender || '',
                 paymentMethod: checkoutPaymentMethod || selectedOrder.paymentMethod || 'Cash',
                 signatureUrl: signatureUrl || selectedOrder.signatureUrl
               }, !autoSendWa);
@@ -595,7 +573,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
               address: orderData.address || '',
               institution: orderData.institution,
               items: orderData.items,
-              itemsJson: orderData.itemsJson,
+              itemsJson: isUnpaidReturn ? orderData.itemsJson : settleItems(orderData.itemsJson),
               total: orderData.total || '0',
               paymentStatus: updatedPaymentStatus || (isUnpaidReturn ? 'Belum Lunas' : 'Lunas'),
               dpNominal: Number(orderData.dpNominal) || 0,
@@ -605,7 +583,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
               photoKtp: orderData.photoKtp,
               photoCustomer: orderData.photoCustomer,
               transferUrl: proofUrl || orderData.photoTransferUrl,
-              gender: orderData.gender || 'L',
+              gender: orderData.gender || '',
               paymentMethod: paymentMethod || orderData.paymentMethod || 'Cash',
               signatureUrl: signatureUrl || orderData.signatureUrl
             }, !autoSendWa);
@@ -622,7 +600,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
             'warning'
           );
         } else {
-          await Swal.fire('Berhasil!', 'Pesanan berhasil diselesaikan. Nota sudah diunduh & dikirim ke WA pelanggan.', 'success');
+          await Swal.fire('Berhasil!', `Pesanan berhasil diselesaikan. Nota sudah diunduh${autoSendWa ? ' dan dikirim ke WhatsApp pelanggan' : ''}.`, 'success');
         }
         onRefresh();
         onClose();
@@ -668,6 +646,8 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
   };
 
   const sendBillingWA = async () => {
+    const rekening = bankMessage(business);
+    if (!rekening) return;
     try {
       const el = document.getElementById('billing-capture-area');
       if (!el) return Swal.fire('Error', 'Elemen tagihan tidak ditemukan', 'error');
@@ -692,20 +672,12 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
       if (formattedPhone.startsWith('0')) formattedPhone = '62' + formattedPhone.substring(1);
       else if (formattedPhone.startsWith('8')) formattedPhone = '62' + formattedPhone;
       
-      const totalAmount = Number(selectedOrder.total);
-      let nominal = 0;
-      if (checkoutMode === 'pickup' && pickupPaymentStatus === 'DP') {
-        nominal = Number(dpInputAmount || 0);
-      } else if (selectedOrder.paymentStatus === 'Lunas') {
-        nominal = 0;
-      } else {
-        nominal = Math.max(0, Number(selectedOrder.total) - Number(selectedOrder.dpNominal || 0));
-      }
-      
+      const nominal = checkoutMode === 'pickup' && pickupPaymentStatus === 'DP' ? Number(dpInputAmount || 0) : bill.sisaTagihan;
+
       const safeOrderId = String(selectedOrder.id || 'order').replace(/[\\/:*?"<>|]/g, '_');
       const filename = `Tagihan_${safeOrderId}.jpg`;
 
-      const message = `Halo *${selectedOrder.customer}*, berikut rincian tagihan pesanan Anda (Order: *${selectedOrder.id}*).\n\nSilakan lakukan transfer sebesar *Rp ${nominal.toLocaleString('id-ID')}* ke:\n🏦 *BCA 1801390523*\n👤 a.n. *Ananda Aldiansyah*\n\nMohon kirimkan bukti transfer/pembayaran jika sudah selesai. Terima kasih!`;
+      const message = `Halo *${selectedOrder.customer}*, berikut rincian tagihan pesanan Anda (Order: *${selectedOrder.id}*).\n\nSilakan lakukan transfer sebesar *Rp ${nominal.toLocaleString('id-ID')}* ke:\n${rekening}\n\nMohon kirimkan bukti transfer/pembayaran jika sudah selesai. Terima kasih!`;
       
       formData.append('phone', formattedPhone);
       formData.append('orderId', selectedOrder.id);
@@ -762,7 +734,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
       <div className="bg-white rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200 max-h-[90vh] flex flex-col">
         <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50/50 shrink-0">
           <h3 className="text-xl font-bold text-gray-900">
-            {checkoutStep === 0 ? 'Detail Pesanan' : (checkoutMode === 'pickup' ? 'Pembayaran Pengambilan' : (selectedOrder.paymentStatus === 'Lunas' && addedItemsTotal === 0 ? 'Pengembalian Pesanan' : 'Pelunasan Pesanan'))}
+            {checkoutStep === 0 ? 'Detail Pesanan' : (checkoutMode === 'pickup' ? 'Pembayaran Pengambilan' : (bill.sisaTagihan === 0 ? 'Pengembalian Pesanan' : 'Pelunasan Pesanan'))}
           </h3>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600 p-1 rounded-md hover:bg-gray-100 transition-colors">
             <X className="w-5 h-5" />
@@ -826,7 +798,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
                     photoKtp: selectedOrder.photoKtp,
                     photoCustomer: selectedOrder.photoCustomer,
                     transferUrl: selectedOrder.photoTransferUrl,
-                    gender: selectedOrder.gender || 'L',
+                    gender: selectedOrder.gender || '',
                     paymentMethod: selectedOrder.paymentMethod || 'Cash',
                     signatureUrl: signatureUrl || selectedOrder.signatureUrl
                   }, true);
@@ -861,7 +833,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
                         photoKtp: selectedOrder.photoKtp,
                         photoCustomer: selectedOrder.photoCustomer,
                         transferUrl: selectedOrder.photoTransferUrl,
-                        gender: selectedOrder.gender || 'L',
+                        gender: selectedOrder.gender || '',
                         paymentMethod: selectedOrder.paymentMethod || 'Cash',
                         signatureUrl: signatureUrl || selectedOrder.signatureUrl
                       }, false); // skipWa = false
@@ -1193,7 +1165,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
                       photoKtp: selectedOrder.photoKtp,
                       photoCustomer: selectedOrder.photoCustomer,
                       transferUrl: selectedOrder.photoProofUrl,
-                      gender: selectedOrder.gender || 'L',
+                      gender: selectedOrder.gender || '',
                       paymentMethod: selectedOrder.paymentMethod || 'Cash',
                       signatureUrl: signatureUrl || selectedOrder.signatureUrl
                     }, true);
@@ -1225,7 +1197,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
                       photoKtp: selectedOrder.photoKtp,
                       photoCustomer: selectedOrder.photoCustomer,
                       transferUrl: selectedOrder.photoProofUrl,
-                      gender: selectedOrder.gender || 'L',
+                      gender: selectedOrder.gender || '',
                       paymentMethod: selectedOrder.paymentMethod || 'Cash',
                       signatureUrl: signatureUrl || selectedOrder.signatureUrl
                     }, false); // don't skip wa
@@ -1249,7 +1221,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
               <div id="billing-capture-area" style={{ width: '384px', backgroundColor: '#f0f9ff' }} className="p-4">
                 <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-sm w-full relative">
                   <div className="bg-sky-600 p-5 relative overflow-hidden text-center flex flex-col items-center justify-center">
-                    <img src="/logo.png" alt="MM Tour and Travel Logo" className="h-12 relative z-10 brightness-0 invert opacity-90 object-contain drop-shadow-md" onError={(e) => e.currentTarget.style.display = 'none'} />
+                    <img src="/logo.png" alt="MM Tour and Travel Logo" className="h-16 relative z-10 object-contain bg-white rounded-xl p-1.5" onError={(e) => e.currentTarget.style.display = 'none'} />
                     <h3 className="text-white font-black text-2xl tracking-wider mt-2 relative z-10 drop-shadow-md">MM TOUR AND TRAVEL</h3>
                     <p className="text-sky-100 text-[10px] uppercase font-bold tracking-widest relative z-10 mt-1 bg-sky-700/50 px-2 py-0.5 rounded">INVOICE TAGIHAN</p>
                   </div>
@@ -1269,18 +1241,18 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
                   </div>
                   <div className="flex justify-between items-center text-sm mt-3">
                     <span className="text-gray-500 font-medium">Subtotal</span>
-                    <span className="text-gray-800 font-semibold">Rp {(Number(selectedOrder.total) + Number(selectedOrder.discountAmount || 0)).toLocaleString('id-ID')}</span>
+                    <span className="text-gray-800 font-semibold">Rp {bill.subTotal.toLocaleString('id-ID')}</span>
                   </div>
-                  {selectedOrder.discountAmount > 0 && (
+                  {bill.discountAmount > 0 && (
                     <div className="flex justify-between items-center text-sm text-green-600">
-                      <span className="font-medium">Diskon ({selectedOrder.voucherCode})</span>
-                      <span className="font-semibold">- Rp {Number(selectedOrder.discountAmount).toLocaleString('id-ID')}</span>
+                      <span className="font-medium">Diskon{selectedOrder.voucherCode ? ` (${selectedOrder.voucherCode})` : ''}</span>
+                      <span className="font-semibold">- Rp {bill.discountAmount.toLocaleString('id-ID')}</span>
                     </div>
                   )}
-                  {Number(selectedOrder.dpNominal || 0) > 0 && selectedOrder.paymentStatus !== 'Lunas' && !(checkoutMode === 'pickup' && pickupPaymentStatus === 'DP') && (
+                  {bill.originalPaid + bill.additionalPaid > 0 && !(checkoutMode === 'pickup' && pickupPaymentStatus === 'DP') && (
                     <div className="flex justify-between items-center text-sm text-sky-600">
-                      <span className="font-medium">Sudah Dibayar (DP)</span>
-                      <span className="font-semibold">- Rp {Number(selectedOrder.dpNominal).toLocaleString('id-ID')}</span>
+                      <span className="font-medium">Sudah Dibayar</span>
+                      <span className="font-semibold">- Rp {(bill.originalPaid + bill.additionalPaid).toLocaleString('id-ID')}</span>
                     </div>
                   )}
                 </div>
@@ -1289,8 +1261,8 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
                 
                 <div className="bg-sky-50 p-4 rounded-xl border border-sky-100">
                   <div className="flex justify-between items-center">
-                    <span className="font-bold text-sky-900 uppercase text-xs">{(selectedOrder.paymentStatus === 'Lunas' && addedItemsTotal > 0) ? 'Sisa Tagihan Tambahan' : 'Total Ditagihkan'}</span>
-                    <span className="font-black text-xl text-sky-600">Rp {(checkoutMode === 'pickup' && pickupPaymentStatus === 'DP') ? Number(dpInputAmount || 0).toLocaleString('id-ID') : (selectedOrder.paymentStatus === 'Lunas' ? Math.max(0, addedItemsTotal - Number(selectedOrder.dpNominal || 0)) : Math.max(0, Number(selectedOrder.total) - Number(selectedOrder.dpNominal || 0))).toLocaleString('id-ID')}</span>
+                    <span className="font-bold text-sky-900 uppercase text-xs">{(selectedOrder.paymentStatus === 'Lunas' && bill.sisaTagihan > 0) ? 'Sisa Tagihan' : 'Total Ditagihkan'}</span>
+                    <span className="font-black text-xl text-sky-600">Rp {(checkoutMode === 'pickup' && pickupPaymentStatus === 'DP') ? Number(dpInputAmount || 0).toLocaleString('id-ID') : bill.sisaTagihan.toLocaleString('id-ID')}</span>
                   </div>
                 </div>
                 
@@ -1355,7 +1327,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
                 ) : (
                   <button 
                     onClick={() => {
-                      let nominal = selectedOrder.paymentStatus === 'Lunas' ? Math.max(0, addedItemsTotal - Number(selectedOrder.dpNominal || 0)) : Math.max(0, Number(selectedOrder.total) - Number(selectedOrder.dpNominal || 0));
+                      let nominal = bill.sisaTagihan;
                       if (checkoutMode === 'pickup' && pickupPaymentStatus === 'DP') {
                         if (!dpInputAmount || dpInputAmount <= 0) return Swal.fire('Error', 'Harap isi nominal DP', 'error');
                         nominal = dpInputAmount;
@@ -1372,10 +1344,7 @@ export default function OrderActionModal({ selectedOrder, onClose, onRefresh }: 
             
             {checkoutPaymentMethod === 'Transfer' && (
               <div className="bg-white p-4 rounded-lg border border-gray-200 text-center mb-4 space-y-1">
-                <p className="text-sm text-gray-500 font-medium">Transfer ke Rekening:</p>
-                <p className="font-bold text-gray-900 text-lg">BCA 1801390523</p>
-                <p className="font-medium text-gray-700 mb-2">a.n. Ananda Aldiansyah</p>
-                <img src="/bca-logo.png" alt="BCA" className="h-8 mx-auto object-contain mt-2" />
+                <BankAccount />
               </div>
             )}
           </div>

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { isPackageId } from '@/content/packages';
 import { isAdmin } from '@/lib/admin-auth';
+import { readSiteContent } from '@/lib/content/sheet-content';
 import { getSpreadsheetId, sheetsApi } from '@/lib/google-sheets';
 import { readQuotaRows } from '@/lib/tours/bookings';
 import { ALL_PACKAGES } from '@/lib/tours/quota';
@@ -14,7 +14,7 @@ export async function POST(request: Request) {
   if (!(await isAdmin())) return unauthorized();
   const { packageId, period, maxPax, note = '' } = await request.json().catch(() => ({}));
   const pkg = String(packageId ?? '').trim().toLowerCase();
-  if (pkg !== ALL_PACKAGES && !isPackageId(pkg)) return NextResponse.json({ success: false, error: 'Paket tidak dikenal.' }, { status: 400 });
+  if (pkg !== ALL_PACKAGES && !(await readSiteContent()).all.package.some((tour) => tour.id === pkg)) return NextResponse.json({ success: false, error: 'Paket tidak dikenal.' }, { status: 400 });
   if (!/^\d{4}-\d{2}(-\d{2})?$/.test(String(period))) {
     return NextResponse.json({ success: false, error: 'Periode harus YYYY-MM atau YYYY-MM-DD.' }, { status: 400 });
   }

@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { KeyRound, Lock, ArrowRight, Loader2 } from 'lucide-react';
+import { KeyRound, Lock, Loader2 } from 'lucide-react';
 import Image from 'next/image';
 
 export default function LoginPage() {
@@ -59,19 +59,16 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f3f2ef] flex items-center justify-center p-4 relative overflow-hidden">
-      {/* Background Decor */}
-      <div className="absolute top-[-10%] left-[-10%] w-96 h-96 bg-sky-200 rounded-full blur-3xl opacity-50"></div>
-      <div className="absolute bottom-[-10%] right-[-10%] w-96 h-96 bg-emerald-200 rounded-full blur-3xl opacity-50"></div>
+    <div className="min-h-[80vh] flex items-center justify-center p-4 relative overflow-hidden">
       
       <div className="w-full max-w-md bg-white/80 backdrop-blur-xl rounded-3xl shadow-2xl border border-white/50 p-8 sm:p-10 relative z-10 animate-in fade-in zoom-in-95 duration-500">
         <div className="flex flex-col items-center text-center mb-8">
-          <div className="mb-6 relative w-40 h-20">
+          <div className="mb-6 relative w-40 h-32">
             <Image 
               src="/logo.png" 
               alt="MM Tour and Travel Logo"
               fill
-              className="object-contain drop-shadow-md"
+              className="object-contain"
               priority
             />
           </div>
