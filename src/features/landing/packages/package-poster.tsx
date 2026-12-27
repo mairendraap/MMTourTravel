@@ -80,7 +80,7 @@ export function PackagePoster({ tour, open, onOpen }: Props) {
           {t(tour.posterWord).replace("\n", " ")}
         </span>
         {tour.hidden && <HiddenBadge />}
-        <span className="rounded-full bg-white px-2 py-2.5 font-sans text-[12.5px] leading-none font-semibold whitespace-nowrap text-ink xl:px-2.5 xl:py-[11px] xl:text-sm/none">
+        <span className="max-w-full rounded-full bg-white px-1.5 py-2 font-sans text-[10.5px] leading-none font-semibold tracking-tight whitespace-nowrap text-ink xl:px-2 xl:py-2.5 xl:text-[11.5px]">
           {formatRupiah(tour.pricePerPerson)}
         </span>
       </button>
