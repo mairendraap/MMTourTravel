@@ -20,6 +20,7 @@ import {
 
 export interface SiteContact {
   whatsapp: { number: string; label: string };
+  whatsappTrip: { number: string; label: string };
   email: string;
   address: string;
   mapsUrl: string;
@@ -138,6 +139,7 @@ export function buildContent({ catalog, rows }: ContentSource): SiteContent {
   const review = reader(rows, "review", "utama");
   const bank = reader(rows, "bank", "utama");
   const number = contact.plain("whatsapp", "").replace(/\D/g, "") || site.whatsapp.number;
+  const tripNumber = contact.plain("whatsappTrip", "").replace(/\D/g, "") || site.whatsappTrip.number;
   const mapsUrl = contact.plain("mapsUrl", site.mapsUrl);
   const questions = sectionIds(rows, "faq")
     .map((id) => {
@@ -204,6 +206,7 @@ export function buildContent({ catalog, rows }: ContentSource): SiteContent {
     faq: questions.length > 0 ? questions : faq,
     contact: {
       whatsapp: { number, label: phoneLabel(number) },
+      whatsappTrip: { number: tripNumber, label: phoneLabel(tripNumber) },
       email: contact.plain("email", site.email),
       address: contact.plain("address", site.address),
       mapsUrl: mapsUrl.startsWith("https://") ? mapsUrl : site.mapsUrl,
@@ -278,6 +281,7 @@ export function contentValues(content: SiteContent, section: ContentSection, id?
     case "contact":
       return {
         whatsapp: plain(content.contact.whatsapp.number),
+        whatsappTrip: plain(content.contact.whatsappTrip.number),
         email: plain(content.contact.email),
         address: plain(content.contact.address),
         mapsUrl: plain(content.contact.mapsUrl),

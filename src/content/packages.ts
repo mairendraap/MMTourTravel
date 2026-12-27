@@ -2,10 +2,12 @@ import baluranPoster from "@/assets/images/packages/baluran-poster.webp";
 import ijenPhoto from "@/assets/images/packages/ijen-photo.jpg";
 import ijenPoster from "@/assets/images/packages/ijen-poster.webp";
 import pulauMerahPoster from "@/assets/images/packages/pulau-merah-poster.webp";
+import sunsetFront from "@/assets/images/hero/sunset-front.webp";
 import tabuhanIsland from "@/assets/images/packages/tabuhan-island.webp";
 import tabuhanSea from "@/assets/images/packages/tabuhan-sea.webp";
 import baluranPhoto from "@/assets/images/destinations/baluran.jpg";
 import djawatanPhoto from "@/assets/images/destinations/djawatan-jalan.jpg";
+import pulauMerahPhoto from "@/assets/images/packages/pulau-merah-photo.jpg";
 import tabuhanPhoto from "@/assets/images/destinations/tabuhan.jpg";
 import { loc } from "@/lib/localized";
 import type { TourPackage } from "@/types";
@@ -126,10 +128,10 @@ export const defaultPackages: TourPackage[] = [
   },
   {
     id: "dua-hari",
-    name: loc("Dua Hari Lengkap", "The Full Two Days"),
+    name: loc("Dua Hari 1 Malam", "Two Days 1 Night"),
     destination: loc("tiga tempat", "three places"),
     farewell: loc("Banyuwangi", "Banyuwangi"),
-    posterWord: loc("2 Hari", "2 Days"),
+    posterWord: loc("2D 1N", "2D 1N"),
     highlights: loc(
       "Pulau Tabuhan, Ijen, Baluran",
       "Tabuhan island, Ijen, Baluran",
@@ -156,6 +158,43 @@ export const defaultPackages: TourPackage[] = [
     },
     colors: {
       background: "var(--color-ocean)",
+      text: "#ffffff",
+      heading: "#ffffff",
+      posterWord: "var(--color-sand)",
+    },
+  },
+  {
+    id: "tiga-hari",
+    name: loc("Tiga Hari 2 Malam", "Three Days 2 Nights"),
+    destination: loc("keliling Banyuwangi", "around Banyuwangi"),
+    farewell: loc("Banyuwangi", "Banyuwangi"),
+    posterWord: loc("3D 2N", "3D 2N"),
+    highlights: loc(
+      "Djawatan, Pulau Merah, Tabuhan, Ijen, Baluran",
+      "Djawatan, Red Island, Tabuhan, Ijen, Baluran",
+    ),
+    duration: loc("3 hari 2 malam", "3 days 2 nights"),
+    days: 3,
+    pricePerPerson: 1_750_000,
+    itinerary: [
+      { time: "09.00", activity: loc("Hari 1: Djawatan dan Pantai Pulau Merah", "Day 1: Djawatan forest and Red Island") },
+      { time: "08.00", activity: loc("Hari 2: snorkeling di Pulau Tabuhan", "Day 2: snorkelling at Tabuhan island") },
+      { time: "00.30", activity: loc("Hari 3: blue fire dan sunrise Ijen", "Day 3: Ijen blue fire and sunrise") },
+      { time: "11.00", activity: loc("Savana Baluran dan Pantai Bama", "Baluran savanna and Bama beach") },
+      { time: "16.30", activity: loc("Finish trip", "Finish trip") },
+    ],
+    included: loc(
+      "antar-jemput, dua malam penginapan, perahu, pemandu, masker gas, headlamp, semua tiket.",
+      "transport, two nights stay, boat, guide, gas mask, headlamp, all tickets.",
+    ),
+    includedGear: ["headlamp", "gas-mask"],
+    images: {
+      poster: [sunsetFront],
+      photo: pulauMerahPhoto,
+      alt: loc("Senja di pantai Banyuwangi dengan siluet pulau", "Sunset on a Banyuwangi beach with an island silhouette"),
+    },
+    colors: {
+      background: "var(--color-forest)",
       text: "#ffffff",
       heading: "#ffffff",
       posterWord: "var(--color-sand)",

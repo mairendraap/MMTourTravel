@@ -7,6 +7,7 @@ import { Logo } from "@/components/ui/logo";
 import { useLang } from "@/hooks/use-lang";
 import { loc } from "@/lib/localized";
 import { whatsappLink } from "@/lib/whatsapp";
+import { useBookingStore } from "@/stores/booking-store";
 
 const text = {
   nav: loc("Utama", "Main"),
@@ -23,6 +24,7 @@ const text = {
 /** Navbar melayang halaman pemesanan. Memakai batang tiket yang sama dengan landing page. */
 export function BookingNav({ back = "home" }: { back?: "home" | "edit" }) {
   const { t } = useLang();
+  const mode = useBookingStore((state) => state.mode);
   const item = "group inline-flex h-full items-center gap-1.5 px-2 font-semibold xs:gap-2 xs:px-3 whitespace-nowrap md:px-4";
 
   return (
@@ -45,7 +47,7 @@ export function BookingNav({ back = "home" }: { back?: "home" | "edit" }) {
             )}
           </Link>
           <a
-            href={whatsappLink(t(text.askMessage))}
+            href={whatsappLink(t(text.askMessage), mode === "tour" ? "trip" : "gear")}
             target="_blank"
             rel="noopener"
             className={`${item} ml-auto max-md:hidden`}

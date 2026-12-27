@@ -23,7 +23,7 @@ export function DestinationPanel() {
 
   return (
     <Panel>
-      <div className="grid w-full grid-cols-2 gap-3 md:w-[min(920px,calc(100vw-2*var(--gutter)-40px))] md:grid-cols-4 md:gap-3.5">
+      <div className={cn("grid w-full grid-cols-2 gap-3 md:w-[min(920px,calc(100vw-2*var(--gutter)-40px))] md:gap-3.5", packages.length > 4 ? "md:grid-cols-3" : "md:grid-cols-4")}>
         {packages.map((tour) => {
           const selected = tour.id === packageId;
           return (

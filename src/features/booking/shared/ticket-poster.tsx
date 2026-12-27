@@ -27,7 +27,8 @@ const variants: Record<"summary" | "pass", PosterVariant> = {
       ijen: "top-[3%] text-[46cqw]",
       baluran: "top-[9%] text-[25cqw]",
       "pulau-merah": "top-[10%] text-[17cqw] whitespace-nowrap",
-      "dua-hari": "top-[9%] text-[29cqw]",
+      "dua-hari": "top-[9%] text-[27cqw] whitespace-nowrap",
+      "tiga-hari": "top-[9%] text-[27cqw] whitespace-nowrap",
     },
     image: {
       single: "-top-26 left-0 h-auto w-full",
@@ -42,7 +43,8 @@ const variants: Record<"summary" | "pass", PosterVariant> = {
       ijen: "top-[6%] text-[46cqw] sm:top-[12%]",
       baluran: "top-[19%] text-[25cqw]",
       "pulau-merah": "top-[8%] text-[29cqw]",
-      "dua-hari": "top-[18%] text-[29cqw]",
+      "dua-hari": "top-[18%] text-[27cqw] whitespace-nowrap",
+      "tiga-hari": "top-[18%] text-[27cqw] whitespace-nowrap",
     },
     image: {
       single: "-bottom-[38%] left-0 h-auto w-full sm:-bottom-[6%]",

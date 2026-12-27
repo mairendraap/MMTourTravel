@@ -145,7 +145,10 @@ export function LookupView({ initialCode }: { initialCode: string }) {
         )}
         <div className="mt-6 flex flex-wrap gap-3">
           {booking.status === "rejected" && <ButtonLink href="/pesan">{t(text.bookAgain)}</ButtonLink>}
-          <ButtonLink href={whatsappLink(t(text.askMessage).replace("{code}", booking.code))} variant="whatsapp">
+          <ButtonLink
+            href={whatsappLink(t(text.askMessage).replace("{code}", booking.code), booking.kind === "tour" ? "trip" : "gear")}
+            variant="whatsapp"
+          >
             {t(text.ask)}
           </ButtonLink>
           <Button variant="light" onClick={() => run(booking.code)} disabled={busy}>

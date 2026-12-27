@@ -154,7 +154,10 @@ export function LookupPayment({ booking, onUpdate }: Props) {
     setMethod(next);
   };
 
-  const proofUrl = whatsappLink(t(text.proofMessage).replace("{code}", booking.code).replace("{total}", total));
+  const proofUrl = whatsappLink(
+    t(text.proofMessage).replace("{code}", booking.code).replace("{total}", total),
+    booking.kind === "tour" ? "trip" : "gear",
+  );
 
   const body = () => {
     if (!info) {

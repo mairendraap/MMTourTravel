@@ -114,7 +114,8 @@ export const contentSpecs: Record<ContentSection, ContentSpec> = {
   contact: {
     label: "Kontak",
     fields: [
-      { key: "whatsapp", label: "Nomor WhatsApp", kind: "phone", max: 15, hint: "Semua tombol WhatsApp di web memakai nomor ini." },
+      { key: "whatsapp", label: "Nomor WhatsApp", kind: "phone", max: 15, hint: "Dipakai untuk sewa alat dan kontak umum." },
+      { key: "whatsappTrip", label: "Nomor WhatsApp Agen Trip", kind: "phone", max: 15, hint: "Dipakai untuk semua tombol WhatsApp pesanan paket wisata (trip)." },
       { key: "email", label: "Email", kind: "email", max: 120 },
       { key: "address", label: "Alamat", kind: "plain", max: 200 },
       { key: "mapsUrl", label: "Link Google Maps", kind: "url", max: 500 },
