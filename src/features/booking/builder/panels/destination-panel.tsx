@@ -1,6 +1,6 @@
 "use client";
 
-import { PosterArt } from "@/features/booking/shared/poster-art";
+import Image from "next/image";
 import { useContent } from "@/hooks/use-content";
 import { useLang } from "@/hooks/use-lang";
 import { cn } from "@/lib/cn";
@@ -23,7 +23,12 @@ export function DestinationPanel() {
 
   return (
     <Panel>
-      <div className={cn("grid w-full grid-cols-2 gap-3 md:w-[min(920px,calc(100vw-2*var(--gutter)-40px))] md:gap-3.5", packages.length > 4 ? "md:grid-cols-3" : "md:grid-cols-4")}>
+      <div
+        className={cn(
+          "grid w-full grid-cols-2 gap-3 md:w-[min(920px,calc(100vw-2*var(--gutter)-40px))] md:gap-3.5",
+          packages.length === 5 ? "md:grid-cols-5" : packages.length > 5 ? "md:grid-cols-3" : "md:grid-cols-4",
+        )}
+      >
         {packages.map((tour) => {
           const selected = tour.id === packageId;
           return (
@@ -41,15 +46,12 @@ export function DestinationPanel() {
                 className="relative isolate block aspect-3/2 w-full overflow-hidden rounded-xl md:aspect-auto md:h-42.5"
                 style={{ backgroundColor: tour.colors.background }}
               >
-                <PosterArt
-                  tour={tour}
-                  decorative
-                  sizes="260px"
-                  imageClassName={{
-                    single:
-                      "-top-[34%] left-0 h-auto w-full transition-transform duration-500 group-hover:scale-106",
-                    layered: "top-[2%] -left-[42%] h-auto w-[170%] -rotate-8",
-                  }}
+                <Image
+                  src={tour.images.photo}
+                  alt=""
+                  fill
+                  sizes="(max-width: 860px) 50vw, 260px"
+                  className="object-cover object-center transition-transform duration-500 group-hover:scale-106"
                 />
               </span>
               <span className="flex flex-col px-2.5 py-3 text-sm/[1.45] text-slate">

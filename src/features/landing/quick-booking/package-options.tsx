@@ -9,19 +9,20 @@ import { formatRupiah } from "@/lib/format";
 import { useBookingStore } from "@/stores/booking-store";
 import type { TourPackage } from "@/types";
 
-/** Poster paket. Di layar lebar, poster yang dipilih melebar. Lebih dari empat paket disusun jadi kotak-kotak. */
+/** Poster paket. Di layar lebar, poster yang dipilih melebar dinamis. Lebih dari enam paket disusun jadi kotak-kotak. */
 export function PackageOptions() {
   const { packages } = useContent();
   const packageId = useBookingStore((state) => state.packageId);
   const setPackage = useBookingStore((state) => state.setPackage);
+  const grid = packages.length > 6;
 
   return (
-    <div className={cn("grid grid-cols-2 gap-2.5 md:gap-3", packages.length > 4 ? "lg:grid-cols-3" : "lg:flex lg:h-105")}>
+    <div className={cn("grid grid-cols-2 gap-2.5 md:gap-3", grid ? "lg:grid-cols-3" : "lg:flex lg:h-105")}>
       {packages.map((tour) => (
         <PosterOption
           key={tour.id}
           tour={tour}
-          grid={packages.length > 4}
+          grid={grid}
           selected={tour.id === packageId}
           onSelect={() => setPackage(tour.id)}
         />
