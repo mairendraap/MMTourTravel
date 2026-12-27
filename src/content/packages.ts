@@ -2,7 +2,6 @@ import baluranPoster from "@/assets/images/packages/baluran-poster.webp";
 import ijenPhoto from "@/assets/images/packages/ijen-photo.jpg";
 import ijenPoster from "@/assets/images/packages/ijen-poster.webp";
 import pulauMerahPoster from "@/assets/images/packages/pulau-merah-poster.webp";
-import sunsetFront from "@/assets/images/hero/sunset-front.webp";
 import tabuhanIsland from "@/assets/images/packages/tabuhan-island.webp";
 import tabuhanSea from "@/assets/images/packages/tabuhan-sea.webp";
 import baluranPhoto from "@/assets/images/destinations/baluran.jpg";
@@ -189,7 +188,7 @@ export const defaultPackages: TourPackage[] = [
     ),
     includedGear: ["headlamp", "gas-mask"],
     images: {
-      poster: [sunsetFront],
+      poster: [pulauMerahPhoto],
       photo: pulauMerahPhoto,
       alt: loc("Senja di pantai Banyuwangi dengan siluet pulau", "Sunset on a Banyuwangi beach with an island silhouette"),
     },

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import { EditButton } from "@/features/admin/edit-button";
 import { useEditing } from "@/stores/admin-store";
 import { useContent } from "@/hooks/use-content";
@@ -26,31 +26,16 @@ const ways = {
   en: ["One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"],
 };
 
-/** Paling banyak tiga poster tertutup di samping yang terbuka. Sisanya digeser, dan poster berikutnya mengintip sedikit. */
-const MAX_CLOSED = 3;
-const PEEK = 0.45;
-
 export function PackageSection() {
   const { lang, t } = useLang();
   const content = useContent();
   const editing = useEditing();
   const { packagesEdited } = content;
   const packages = editing ? content.all.package : content.packages;
-  const rowRef = useRef<HTMLDivElement>(null);
   const [chosen, setChosen] = useState<PackageId>(packages[0].id);
   // Paket yang sedang terbuka bisa saja baru dihapus admin.
   const openId = packages.some((tour) => tour.id === chosen) ? chosen : packages[0].id;
-  const scrolls = packages.length > MAX_CLOSED + 1;
-  const closed = scrolls ? MAX_CLOSED + PEEK : packages.length - 1;
-
-  const open = (id: PackageId, index: number) => {
-    setChosen(id);
-    if (!scrolls) return;
-    // Lebar poster berubah pelan, jadi posisinya dihitung dari lebar poster tertutup.
-    const row = rowRef.current;
-    const strip = row?.querySelector<HTMLElement>("[data-closed]")?.offsetWidth ?? 0;
-    row?.scrollTo({ left: Math.max(0, index - closed) * (strip + 10), behavior: "smooth" });
-  };
+  const closed = Math.max(0, packages.length - 1);
 
   const count = content.packages.length;
   const title = lang === "id" ? `${ways.id[count - 1]} cara melihat Banyuwangi` : `${ways.en[count - 1]} ${count === 1 ? "way" : "ways"} to see Banyuwangi`;
@@ -70,22 +55,22 @@ export function PackageSection() {
         </EditButton>
       )}
 
-      {/* Layar lebar: poster akordeon. Layar kecil: kartu yang digeser ke samping. */}
+      {/* Layar lebar: semua poster muat dinamis dalam akordeon tanpa scrollbar. Layar kecil: geser ke samping. */}
       <div className="@container -mx-(--gutter) lg:mx-0">
         <div
-          ref={rowRef}
           style={{ "--closed": closed } as CSSProperties}
           className={cn(
-            "flex snap-x snap-mandatory scroll-px-(--gutter) gap-2.5 overflow-x-auto px-(--gutter) pb-3.5 [--poster-h:680px] [--poster-w:calc(var(--poster-h)*.64)] [--strip:100px] [scrollbar-color:var(--color-ocean)_transparent] [scrollbar-width:thin] lg:snap-none lg:scroll-px-0 lg:px-0 xl:[--poster-h:clamp(610px,48vw,700px)] xl:[--poster-w:calc(var(--poster-h)*.765)] xl:[--strip:120px]",
-            scrolls ? "lg:h-[calc(var(--poster-h)+20px)]" : "lg:h-(--poster-h) lg:overflow-visible lg:pb-0",
+            "flex snap-x snap-mandatory scroll-px-(--gutter) gap-2.5 overflow-x-auto px-(--gutter) pb-3.5 [--poster-h:680px] [--poster-w:calc(var(--poster-h)*.64)] [--strip:100px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:h-(--poster-h) lg:snap-none lg:scroll-px-0 lg:overflow-visible lg:px-0 lg:pb-0 xl:[--poster-h:clamp(610px,48vw,700px)] xl:[--poster-w:calc(var(--poster-h)*.765)] xl:[--strip:120px]",
+            packages.length > 4 &&
+              "lg:[--strip:clamp(68px,6.8vw,96px)] xl:[--poster-w:calc(var(--poster-h)*.64)] xl:[--strip:clamp(76px,7vw,100px)]",
           )}
         >
-          {packages.map((tour, index) => (
+          {packages.map((tour) => (
             <PackagePoster
               key={tour.id}
               tour={tour}
               open={tour.id === openId}
-              onOpen={() => open(tour.id, index)}
+              onOpen={() => setChosen(tour.id)}
             />
           ))}
         </div>

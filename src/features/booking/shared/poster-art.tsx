@@ -52,9 +52,10 @@ export function PosterArt({ tour, sizes, imageClassName, word, decorative }: Pro
   const title = word && posterWord(tour, lang, word.classes);
   const behind = poster.slice(0, -1);
   const front = poster[poster.length - 1];
+  const fullBleed = !cover && !behind.length && front?.src.endsWith(".jpg");
   const imageClass = cn(
     "absolute max-w-none",
-    behind.length ? imageClassName.layered : imageClassName.single,
+    fullBleed ? "inset-0 size-full object-cover object-center" : behind.length ? imageClassName.layered : imageClassName.single,
   );
 
   return (
@@ -84,7 +85,14 @@ export function PosterArt({ tour, sizes, imageClassName, word, decorative }: Pro
           {title.word}
         </span>
       )}
-      {!cover && front && <Image src={front} alt={decorative ? "" : t(alt)} sizes={sizes} className={cn(imageClass, "z-2")} />}
+      {!cover && front && (
+        <>
+          <Image src={front} alt={decorative ? "" : t(alt)} sizes={sizes} className={cn(imageClass, !fullBleed && "z-2")} />
+          {fullBleed && (
+            <span aria-hidden="true" className="absolute inset-0 bg-linear-to-b from-ink/60 via-ink/20 to-ink/25" />
+          )}
+        </>
+      )}
     </>
   );
 }
