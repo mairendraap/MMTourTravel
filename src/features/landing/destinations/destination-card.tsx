@@ -107,9 +107,10 @@ export function DestinationCard({ slide, destinations, paused, playing, onShow, 
                 {/* Nama di papan sudah besar, jadi di layar sempit cukup titiknya. */}
                 <span
                   className={cn(
-                    "transition-opacity duration-300",
+                    "block pr-2 transition-opacity duration-300",
                     !active && "opacity-80 group-hover:opacity-100",
-                    destinations.length > 4 ? "sr-only" : destinations.length > 2 && "max-md:sr-only",
+                    destinations.length > 4 && "md:text-[13px]/[1.35]",
+                    destinations.length > 2 && "max-md:sr-only",
                   )}
                 >
                   {t(name)}

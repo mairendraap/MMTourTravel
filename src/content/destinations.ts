@@ -2,9 +2,13 @@ import type { StaticImageData } from "next/image";
 import baluranPhoto from "@/assets/images/destinations/baluran.jpg";
 import djawatanPhoto from "@/assets/images/destinations/djawatan.jpg";
 import tabuhanPhoto from "@/assets/images/destinations/tabuhan.jpg";
+import ijenPhoto from "@/assets/images/packages/ijen-photo.jpg";
 import pulauMerahPhoto from "@/assets/images/packages/pulau-merah-photo.jpg";
 import { loc } from "@/lib/localized";
 import type { Localized } from "@/types";
+
+export type VehicleType = "jeep" | "hiace" | "innova" | "boat";
+export type TerrainType = "road" | "sea";
 
 export interface Destination {
   id: string;
@@ -26,6 +30,10 @@ export interface Destination {
   tip: Localized;
   /** Perkiraan jarak dari kota Banyuwangi, tampil di patok kilometer. */
   distanceKm: number;
+  /** Kendaraan yang melintas di RoadScene (default: jeep). */
+  vehicle?: VehicleType;
+  /** Medan lintasan: jalan aspal atau laut (default: road). */
+  terrain?: TerrainType;
 }
 
 /** Slideshow tempat ikonik di landing. Admin bisa mengubah, menyembunyikan, menghapus, dan menambah tempat. Urutannya sama dengan urutan tampil. */
@@ -46,6 +54,8 @@ export const destinations: Destination[] = [
     ),
     tip: loc("Datang pagi, waktu cahaya menyelip di sela dahan.", "Come early, when light slips through the branches."),
     distanceKm: 35,
+    vehicle: "innova",
+    terrain: "road",
   },
   {
     id: "baluran",
@@ -62,6 +72,26 @@ export const destinations: Destination[] = [
     ),
     tip: loc("Paling cantik pas kemarau, waktu rumputnya menguning.", "Prettiest in the dry season, when the grass turns gold."),
     distanceKm: 45,
+    vehicle: "jeep",
+    terrain: "road",
+  },
+  {
+    id: "ijen",
+    name: loc("Kawah Ijen", "Ijen Crater"),
+    photo: ijenPhoto,
+    alt: loc("Danau kawah Ijen berwarna toska di antara tebing", "Turquoise Ijen crater lake framed by cliffs"),
+    focus: "50% 62%",
+    signSide: "left",
+    colors: { background: "#162835", text: "#ffffff", accent: "var(--color-ijen)" },
+    headline: loc("Api biru di dinginnya dini hari", "Blue fire in the crisp predawn"),
+    story: loc(
+      "Berangkat tengah malam menembus kabut lereng gunung. Saat fajar menyingsing, danau toska raksasa muncul perlahan di depan mata.",
+      "Leave at midnight through the mountain mist. As dawn breaks, a vast turquoise crater lake slowly appears before you.",
+    ),
+    tip: loc("Pakai jaket hangat dan sepatu nyaman untuk jalur menanjak.", "Wear a warm jacket and sturdy shoes for the uphill trail."),
+    distanceKm: 35,
+    vehicle: "hiace",
+    terrain: "road",
   },
   {
     id: "pulau-merah",
@@ -78,6 +108,8 @@ export const destinations: Destination[] = [
     ),
     tip: loc("Tiba sebelum jam empat, lalu tunggu langit berubah.", "Get there before four, then watch the sky change."),
     distanceKm: 70,
+    vehicle: "hiace",
+    terrain: "road",
   },
   {
     id: "tabuhan",
@@ -94,6 +126,8 @@ export const destinations: Destination[] = [
     ),
     tip: loc("Berangkat pagi, waktu lautnya masih tenang.", "Go in the morning, while the sea is still calm."),
     distanceKm: 20,
+    vehicle: "boat",
+    terrain: "sea",
   },
 ];
 
