@@ -9,6 +9,7 @@ export const site = {
   ),
   // TODO: pastikan nomor ini ke klien. Di Google Maps tertulis 0821-3255-5775.
   whatsapp: { number: "6285642310000", label: "+62 856-4231-0000" },
+  whatsappTrip: { number: "6282333370707", label: "+62 823-3337-0707" },
   email: "mmtourbanyuwangi@gmail.com",
   address: "Blok B4, Watubuncul, Boyolangu, Kec. Giri, Banyuwangi 68424",
   /** Nama di kolom tanda tangan nota */

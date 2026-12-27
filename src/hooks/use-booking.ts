@@ -28,7 +28,7 @@ export const useBooking = () => {
       errors: validateBooking(booking),
       message,
       code,
-      whatsappUrl: whatsappLink(message.text),
+      whatsappUrl: whatsappLink(message.text, booking.mode === "tour" ? "trip" : "gear"),
     };
   }, [booking, lang, code, content]);
 };

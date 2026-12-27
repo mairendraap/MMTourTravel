@@ -11,7 +11,8 @@ const builtInWord: Record<string, string> = {
   ijen: "top-[14%] text-[53cqw]",
   baluran: "top-[20%] text-[25.5cqw]",
   "pulau-merah": "top-[4.5%] text-[31cqw]",
-  "dua-hari": "top-[19%] text-[33cqw]",
+  "dua-hari": "top-[19%] text-[31cqw]",
+  "tiga-hari": "top-[19%] text-[31cqw]",
 };
 const builtInText = new Map(defaultPackages.map((tour) => [tour.id, tour.posterWord]));
 

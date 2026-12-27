@@ -3,6 +3,7 @@
 import Image, { type StaticImageData } from "next/image";
 import savannaFront from "@/assets/images/hero/savanna-front.webp";
 import sunriseFront from "@/assets/images/hero/sunrise-front.webp";
+import sunsetFront from "@/assets/images/hero/sunset-front.webp";
 import tabuhanIsland from "@/assets/images/packages/tabuhan-island.webp";
 import tabuhanSea from "@/assets/images/packages/tabuhan-sea.webp";
 import pulauMerah from "@/assets/images/scenery/pulau-merah.webp";
@@ -39,6 +40,12 @@ const pieces: Record<string, Piece[]> = {
   "dua-hari": [
     { image: tabuhanSea, className: island },
     { image: tabuhanIsland, className: island },
+  ],
+  "tiga-hari": [
+    {
+      image: sunsetFront,
+      className: "-bottom-[6%] -left-37.5 w-full min-w-205 md:left-0 md:min-w-275",
+    },
   ],
   gear: [
     {
