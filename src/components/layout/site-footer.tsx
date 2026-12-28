@@ -10,6 +10,8 @@ import { whatsappLink } from "@/lib/whatsapp";
 
 const text = {
   closing: loc("Sampai ketemu di ujung timur Jawa.", "See you at the eastern edge of Java."),
+  waTrip: loc("Agen Trip", "Trip Agent"),
+  waGear: loc("Sewa Alat", "Gear Rental"),
   address: loc("Alamat", "Address"),
   booked: loc("Sudah pesan?", "Already booked?"),
   check: loc("Cek status dan bayar", "Check status and pay"),
@@ -60,9 +62,14 @@ export function SiteFooter() {
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-8">
           <div>
             <strong className="block font-semibold">WhatsApp</strong>
-            <a href={whatsappLink()} target="_blank" rel="noopener" className={contactLink}>
-              {contact.whatsapp.label}
-            </a>
+            <div className="flex flex-col items-start">
+              <a href={whatsappLink(undefined, "trip")} target="_blank" rel="noopener" className={contactLink}>
+                {t(text.waTrip)}: {contact.whatsappTrip.label}
+              </a>
+              <a href={whatsappLink(undefined, "gear")} target="_blank" rel="noopener" className={contactLink}>
+                {t(text.waGear)}: {contact.whatsapp.label}
+              </a>
+            </div>
           </div>
           <div>
             <strong className="block font-semibold">Email</strong>

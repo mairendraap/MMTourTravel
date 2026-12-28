@@ -99,7 +99,11 @@ export function WebsiteManager() {
             name="Rekening transfer"
             detail={bank.number ? `${bank.bank} ${bank.number}, a.n. ${bank.owner}` : "Belum diisi. Pelanggan belum bisa membayar lewat transfer."}
           />
-          <Row target={{ section: "contact", id: "utama" }} name="Kontak" detail={`${contact.whatsapp.label}, ${contact.email}`} />
+          <Row
+            target={{ section: "contact", id: "utama" }}
+            name="Kontak"
+            detail={`Sewa alat: ${contact.whatsapp.label}, Agen trip: ${contact.whatsappTrip.label}, ${contact.email}`}
+          />
           <Row target={{ section: "review", id: "utama" }} name="Ulasan Google Maps" detail={`Nilai ${review.rating} dari ${review.count} ulasan`} />
         </Section>
       </main>
