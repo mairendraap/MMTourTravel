@@ -56,16 +56,16 @@ export function QuickBooking() {
   };
 
   return (
-    <section id="pesan" className="px-gutter bg-ocean py-[clamp(64px,8vw,112px)]">
-      <div className="mb-10 flex flex-wrap items-end justify-between gap-x-12 gap-y-4 text-white">
-        <h2 className="text-[clamp(34px,4.4vw,64px)]/[1.04] font-extrabold tracking-[-.035em]">
+    <section id="pesan" className="px-gutter bg-ocean py-12 md:py-[clamp(64px,8vw,112px)]">
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-x-12 gap-y-3 text-white md:mb-10 md:gap-y-4">
+        <h2 className="text-[clamp(30px,4.4vw,64px)]/[1.04] font-extrabold tracking-[-.035em]">
           {t(text.title)}
         </h2>
-        <p className="max-w-[25em]">{t(text.intro)}</p>
+        <p className="max-w-[25em] text-sm md:text-base">{t(text.intro)}</p>
       </div>
 
-      <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_300px] lg:grid-cols-[minmax(0,1fr)_minmax(300px,400px)]">
-        <div className="flex min-w-0 flex-col rounded-2xl bg-white p-[clamp(20px,3vw,44px)] md:min-h-190">
+      <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_300px] md:gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(300px,400px)]">
+        <div className="flex min-w-0 flex-col rounded-2xl bg-white p-4 md:min-h-190 md:p-[clamp(20px,3vw,44px)]">
           <StepList labels={steps.map(({ label }) => t(label))} current={step} canOpen={canOpen} onOpen={setStep} />
           <div className="flex-1">
             <SmoothSwap id={step}>
@@ -75,14 +75,14 @@ export function QuickBooking() {
               }}
             </SmoothSwap>
           </div>
-          <div className="mt-7 flex justify-between gap-3">
+          <div className="mt-5 flex justify-between gap-3 md:mt-7">
             {step > 0 && (
               <Button variant="ghost" onClick={() => setStep(step - 1)}>
                 {t(text.back)}
               </Button>
             )}
             {step < steps.length - 1 && (
-              <Button onClick={next} disabled={step === 0 && missingGear} className="ml-auto min-w-45">
+              <Button onClick={next} disabled={step === 0 && missingGear} className="ml-auto min-h-10.5 min-w-36 px-5 text-sm md:min-h-13 md:min-w-45 md:px-7 md:text-base">
                 {t(text.next)}
               </Button>
             )}

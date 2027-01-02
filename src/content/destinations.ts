@@ -82,7 +82,7 @@ export const destinations: Destination[] = [
     alt: loc("Danau kawah Ijen berwarna toska di antara tebing", "Turquoise Ijen crater lake framed by cliffs"),
     focus: "50% 62%",
     signSide: "left",
-    colors: { background: "#162835", text: "#ffffff", accent: "var(--color-ijen)" },
+    colors: { background: "#24526e", text: "#ffffff", accent: "var(--color-ijen)" },
     headline: loc("Api biru di dinginnya dini hari", "Blue fire in the crisp predawn"),
     story: loc(
       "Berangkat tengah malam menembus kabut lereng gunung. Saat fajar menyingsing, danau toska raksasa muncul perlahan di depan mata.",

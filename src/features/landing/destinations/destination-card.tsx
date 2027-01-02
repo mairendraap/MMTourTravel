@@ -41,14 +41,14 @@ function KilometreStone({ distance, className }: { distance: number; className?:
         {distance} {t(text.from)}
       </span>
       <div aria-hidden="true">
-        <p className="rounded-t-full bg-sunrise pt-7 pb-1.5 font-display text-xs/none font-extrabold tracking-[-.02em] md:pt-12 md:pb-3 md:text-[17px]/none">
+        <p className="rounded-t-full bg-sunrise pt-4 pb-1 font-display text-[10px]/none font-extrabold tracking-[-.02em] md:pt-12 md:pb-3 md:text-[17px]/none">
           Banyuwangi
         </p>
-        <p className="pt-2 font-display text-[34px]/[.9] font-extrabold tracking-[-.06em] tabular-nums md:pt-3 md:text-[60px]/[.9]">
+        <p className="pt-1.5 font-display text-[26px]/[.9] font-extrabold tracking-[-.06em] tabular-nums md:pt-3 md:text-[60px]/[.9]">
           <span className="mr-0.5 align-[.22em] text-[.5em]">±</span>
           {distance}
         </p>
-        <p className="pb-3 text-sm/[1.2] font-bold md:pb-5 md:text-lg/[1.2]">km</p>
+        <p className="pb-2 text-xs/[1.2] font-bold md:pb-5 md:text-lg/[1.2]">km</p>
       </div>
     </div>
   );
@@ -63,7 +63,7 @@ export function DestinationCard({ slide, destinations, paused, playing, onShow, 
   return (
     <div
       className={cn(
-        "rounded-3xl border-4 border-white px-4.5 pt-4.5 transition-colors duration-700 md:border-[6px] md:px-7 md:pt-5",
+        "rounded-2xl border-3 border-white px-4 pt-3.5 transition-colors duration-700 md:rounded-3xl md:border-[6px] md:px-7 md:pt-5",
         className,
       )}
       style={{ backgroundColor: colors.background, color: colors.text }}
@@ -137,21 +137,21 @@ export function DestinationCard({ slide, destinations, paused, playing, onShow, 
       </EditButton>
       {destinations[slide.index].hidden && <HiddenBadge className="mt-3 block" />}
 
-      <div className="mt-5" aria-live={playing ? "off" : "polite"}>
+      <div className="mt-3 md:mt-5" aria-live={playing ? "off" : "polite"}>
         <SmoothSwap id={slide.index}>
           {(index) => {
             const place = destinations[index] ?? destinations[0];
             return (
-              <div className="grid grid-cols-[minmax(0,1fr)_88px] items-end gap-x-4 md:grid-cols-[minmax(0,1fr)_148px] md:gap-x-7">
+              <div className="grid grid-cols-[minmax(0,1fr)_76px] items-end gap-x-3 md:grid-cols-[minmax(0,1fr)_148px] md:gap-x-7">
                 <div className="max-md:col-span-2">
-                  <h3 className="text-[32px]/[1.02] font-extrabold tracking-[-.045em] text-balance md:text-[42px]/[1]">
+                  <h3 className="text-2xl/[1.06] font-extrabold tracking-[-.045em] text-balance md:text-[42px]/[1]">
                     {t(place.headline)}
                   </h3>
-                  <p className="mt-3 md:text-[17px]/[1.5]">{t(place.story)}</p>
+                  <p className="mt-2 text-xs/[1.45] md:mt-3 md:text-[17px]/[1.5]">{t(place.story)}</p>
                 </div>
                 {/* Patok berdiri di tepi bawah kartu, seperti di pinggir jalan. */}
                 <KilometreStone distance={place.distanceKm} className="max-md:order-last md:row-span-2" />
-                <p className="mt-3 self-center pb-5 font-semibold md:self-end md:pb-7 md:text-[17px]/[1.45]">{t(place.tip)}</p>
+                <p className="mt-2 self-center pb-3 text-xs/[1.4] font-semibold md:mt-3 md:self-end md:pb-7 md:text-[17px]/[1.45]">{t(place.tip)}</p>
               </div>
             );
           }}

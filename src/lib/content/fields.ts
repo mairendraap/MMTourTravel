@@ -14,7 +14,7 @@ export const isListSection = (section: ContentSection): section is ListSection =
  * Isi landing yang bisa diubah admin, selain alat sewa (alat ada di tab Catalog).
  * Daftar ini dipakai bersama oleh formulir edit, pemeriksaan di server, dan tab Konten di spreadsheet.
  */
-export type ContentSection = "package" | "bundle" | "destination" | "faq" | "contact" | "review" | "bank";
+export type ContentSection = "package" | "bundle" | "destination" | "faq" | "contact" | "review" | "bank" | "summary";
 
 export type FieldKind =
   /** Teks dua bahasa */
@@ -123,11 +123,15 @@ export const contentSpecs: Record<ContentSection, ContentSpec> = {
     ],
   },
   review: {
-    label: "Ulasan",
+    label: "Ulasan Google",
     fields: [
-      { key: "count", label: "Jumlah ulasan", kind: "number", min: 1, max: 99_999 },
-      { key: "rating", label: "Nilai", kind: "rating", max: 5, hint: "Samakan dengan Google Maps, contoh 4,9." },
-      { key: "quote", label: "Kutipan ulasan", kind: "longtext", max: 160 },
+      {
+        key: "widgetUrl",
+        label: "Link Google Review / Widget",
+        kind: "url",
+        max: 500,
+        hint: "Masukkan link Google Maps tempat usaha Anda atau link embed widget Google Reviews (Elfsight/Trustindex/Featurable).",
+      },
     ],
   },
   bank: {
@@ -136,6 +140,12 @@ export const contentSpecs: Record<ContentSection, ContentSpec> = {
       { key: "bank", label: "Nama bank", kind: "plain", max: 40 },
       { key: "number", label: "Nomor rekening", kind: "account", max: 30, hint: "Tampil ke pelanggan yang memilih bayar lewat transfer." },
       { key: "owner", label: "Atas nama", kind: "plain", max: 80 },
+    ],
+  },
+  summary: {
+    label: "Ringkasan perusahaan/tour",
+    fields: [
+      { key: "body", label: "Ringkasan", kind: "longtext", max: 600 },
     ],
   },
 };

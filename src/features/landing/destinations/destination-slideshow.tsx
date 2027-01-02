@@ -46,13 +46,13 @@ export function DestinationSlideshow() {
       ref={sectionRef}
       id="destinasi"
       aria-labelledby="destinasi-judul"
-      className="relative isolate overflow-hidden bg-ink [--road:84px] md:[--road:118px] lg:h-[clamp(720px,56vw,880px)]"
+      className="relative isolate overflow-hidden bg-ink [--road:62px] md:[--road:118px] lg:h-[clamp(720px,56vw,880px)]"
     >
       <h2 id="destinasi-judul" className="sr-only">
         {t(title)}
       </h2>
 
-      <div className="relative h-130 md:h-150 lg:absolute lg:inset-0 lg:h-auto">
+      <div className="relative h-76 sm:h-92 md:h-150 lg:absolute lg:inset-0 lg:h-auto">
         {destinations.map(({ id, photo, alt, focus }, index) => {
           const active = index === slide.index;
           return (
@@ -75,7 +75,7 @@ export function DestinationSlideshow() {
         <RoadScene slide={slide} destinations={destinations} />
       </div>
 
-      <div className="px-gutter relative z-3 -mt-3 pb-14 lg:absolute lg:bottom-8 lg:left-0 lg:mt-0 lg:pb-0">
+      <div className="px-gutter relative z-3 -mt-3 pb-8 lg:absolute lg:bottom-8 lg:left-0 lg:mt-0 lg:pb-0">
         <DestinationCard
           slide={slide}
           destinations={destinations}

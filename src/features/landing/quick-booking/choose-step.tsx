@@ -24,7 +24,7 @@ export function ChooseStep() {
 
   return (
     <>
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+      <div className="mb-3.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 md:mb-5 md:gap-x-6 md:gap-y-3">
         <StepTitle>{t(text.title)}</StepTitle>
         <ModeSwitch className="bg-mist" />
       </div>

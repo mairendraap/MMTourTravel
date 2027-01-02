@@ -85,7 +85,13 @@ export function SiteFooter() {
           </div>
           <div>
             <strong className="block font-semibold">{t(text.address)}</strong>
-            <span className="inline-block py-2">{contact.address}</span>
+            {contact.mapsUrl ? (
+              <a href={contact.mapsUrl} target="_blank" rel="noopener noreferrer" className={contactLink}>
+                {contact.address}
+              </a>
+            ) : (
+              <span className="inline-block py-2">{contact.address}</span>
+            )}
           </div>
         </div>
         <EditButton target={{ section: "contact", id: "utama" }} className="mt-8">

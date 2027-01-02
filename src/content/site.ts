@@ -24,5 +24,17 @@ export const site = {
       "Trustworthy driver and a clean, fresh car. No doubt about it.",
     ),
   },
+  /** Ringkasan perusahaan / pengenalan Banyuwangi di bawah hero */
+  summary: {
+    eyebrow: loc("Tentang MM Tour & Banyuwangi", "About MM Tour & Banyuwangi"),
+    title: loc(
+      "Dari kawah api biru sampai pasir putih di ujung timur Jawa.",
+      "From blue-fire craters to white-sand shores at Java's eastern edge.",
+    ),
+    body: loc(
+      "Banyuwangi menyimpan savana, kawah belerang, hutan trembesi, hingga laut sebening kaca dalam satu kabupaten. MM Beau Journey Tour & Travel menemani perjalanan Anda dengan armada terawat, pemandu lokal berpengalaman, serta penyewaan perlengkapan gunung yang lengkap.",
+      "Banyuwangi brings together savannas, volcanic craters, ancient rain-tree forests, and crystal-clear seas in one region. MM Beau Journey Tour & Travel takes you there with well-maintained vehicles, experienced local guides, and complete hiking gear rental.",
+    ),
+  },
 };
 

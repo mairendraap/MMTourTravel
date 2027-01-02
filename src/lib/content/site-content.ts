@@ -37,9 +37,11 @@ export interface SiteContent {
   faq: FaqEntry[];
   contact: SiteContact;
   /** Ringkasan ulasan. `rating` ditulis dengan koma, misalnya "4,9". */
-  review: { count: number; rating: string; quote: Localized };
+  review: { count: number; rating: string; quote: Localized; widgetUrl: string };
   /** Rekening tujuan transfer yang diatur admin. Kosong berarti memakai .env.local. */
   bank: { bank: string; number: string; owner: string };
+  /** Ringkasan perusahaan dan pengenalan Banyuwangi di bawah hero */
+  summary: { eyebrow: Localized; title: Localized; body: Localized };
   /** Termasuk yang disembunyikan. Untuk admin dan untuk pesanan lama. */
   all: { package: TourPackage[]; bundle: GearBundle[]; destination: Destination[] };
   /** false selama harga dan jadwal paket masih contoh dari kode */
@@ -138,6 +140,7 @@ export function buildContent({ catalog, rows }: ContentSource): SiteContent {
   const contact = reader(rows, "contact", "utama");
   const review = reader(rows, "review", "utama");
   const bank = reader(rows, "bank", "utama");
+  const summary = reader(rows, "summary", "utama");
   const number = contact.plain("whatsapp", "").replace(/\D/g, "") || site.whatsapp.number;
   const tripNumber = contact.plain("whatsappTrip", "").replace(/\D/g, "") || site.whatsappTrip.number;
   const mapsUrl = contact.plain("mapsUrl", site.mapsUrl);
@@ -216,8 +219,14 @@ export function buildContent({ catalog, rows }: ContentSource): SiteContent {
       count: Math.max(1, review.number("count", site.review.count)),
       rating: cleanRating(review.plain("rating", "")) ?? site.review.rating,
       quote: review.text("quote", site.review.quote),
+      widgetUrl: review.plain("widgetUrl", site.mapsUrl) || site.mapsUrl,
     },
     bank: { bank: bank.plain("bank", ""), number: bank.plain("number", ""), owner: bank.plain("owner", "") },
+    summary: {
+      eyebrow: summary.text("eyebrow", site.summary.eyebrow),
+      title: summary.text("title", site.summary.title),
+      body: summary.text("body", site.summary.body),
+    },
   };
 }
 
@@ -288,9 +297,15 @@ export function contentValues(content: SiteContent, section: ContentSection, id?
         signer: plain(content.contact.signer),
       };
     case "review":
-      return { count: plain(content.review.count), rating: plain(content.review.rating), quote: content.review.quote };
+      return { widgetUrl: plain(content.review.widgetUrl) };
     case "bank":
       return { bank: plain(content.bank.bank), number: plain(content.bank.number), owner: plain(content.bank.owner) };
+    case "summary":
+      return {
+        eyebrow: content.summary.eyebrow,
+        title: content.summary.title,
+        body: content.summary.body,
+      };
   }
 }
 

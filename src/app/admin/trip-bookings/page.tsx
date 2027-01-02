@@ -1,8 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import { Ban, CheckCircle, MessageCircle, Plus, RefreshCcw, Trash2, Wallet, XCircle } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Ban, CheckCircle, MessageCircle, Plus, Printer, RefreshCcw, Trash2, Wallet, XCircle } from 'lucide-react';
 import Swal from 'sweetalert2';
+import TripInvoiceGenerator, { type TripInvoiceRef } from '@/components/TripInvoiceGenerator';
 
 type Status = 'waiting' | 'unpaid' | 'paid' | 'rejected' | 'cancelled';
 
@@ -83,6 +84,7 @@ const customerMessage = (booking: Booking) => {
 };
 
 export default function TripBookingsPage() {
+  const invoiceRef = useRef<TripInvoiceRef>(null);
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [quotas, setQuotas] = useState<Quota[]>([]);
   const [packages, setPackages] = useState<{ id: string; name: string }[]>([]);
@@ -117,6 +119,84 @@ export default function TripBookingsPage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
   }, [load]);
+
+  const dispatchWa = async (booking: Booking, message: string) => {
+    const phone = waNumber(booking.phone);
+    Swal.fire({ title: 'Mengirim WhatsApp...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+    try {
+      const response = await fetch('/api/wa/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone, message }),
+      });
+      const data = await response.json();
+      if (!data.success) throw new Error(data.error || 'Gagal mengirim WhatsApp.');
+      await Swal.fire({
+        icon: 'success',
+        title: 'WhatsApp terkirim',
+        text: `Pesan berhasil dikirim ke ${booking.name} lewat nomor WA yang terhubung.`,
+        timer: 2200,
+        showConfirmButton: false,
+      });
+    } catch (cause) {
+      const fallback = await Swal.fire({
+        icon: 'warning',
+        title: 'WA Bot belum terhubung',
+        text: cause instanceof Error ? cause.message : 'Gagal mengirim lewat WA terhubung.',
+        showCancelButton: true,
+        confirmButtonText: 'Buka wa.me Manual',
+        cancelButtonText: 'Tutup',
+        confirmButtonColor: '#16a34a',
+      });
+      if (fallback.isConfirmed) {
+        window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`, '_blank', 'noopener');
+      }
+    }
+  };
+
+  const sendWaConnected = async (booking: Booking) => {
+    const result = await Swal.fire({
+      title: `Kirim WhatsApp ke ${booking.name}`,
+      input: 'textarea',
+      inputValue: customerMessage(booking),
+      inputAttributes: { rows: '5' },
+      showCancelButton: true,
+      confirmButtonText: 'Kirim via WA Terhubung',
+      cancelButtonText: 'Batal',
+      confirmButtonColor: '#16a34a',
+    });
+    if (!result.isConfirmed || !result.value?.trim()) return;
+    await dispatchWa(booking, result.value.trim());
+  };
+
+  const printInvoice = async (booking: Booking) => {
+    if (!invoiceRef.current) return;
+    Swal.fire({ title: 'Membuat Nota PDF...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+    try {
+      const keterangan = `${booking.packageName} (${booking.pax} orang)${booking.gear ? ` · Alat: ${booking.gear}` : ''}`;
+      const result = await invoiceRef.current.generateAndSend(
+        {
+          id: booking.code,
+          agen: booking.name,
+          keterangan,
+          mulai: tanggal(booking.date),
+          selesai: tanggal(booking.date),
+          nominal: booking.total,
+          phone: booking.phone,
+        },
+        true,
+      );
+      if (result.waError) throw new Error(result.waError);
+      await Swal.fire({
+        icon: 'success',
+        title: 'Nota PDF diunduh',
+        timer: 1800,
+        showConfirmButton: false,
+      });
+    } catch (cause) {
+      Swal.fire({ icon: 'error', title: 'Gagal mencetak nota', text: cause instanceof Error ? cause.message : 'Coba lagi.' });
+    }
+  };
 
   const act = async (booking: Booking, action: 'accept' | 'reject' | 'paid' | 'cancel') => {
     let remark = '';
@@ -163,14 +243,14 @@ export default function TripBookingsPage() {
       const notify = await Swal.fire({
         icon: 'success',
         title: 'Status diperbarui',
-        text: 'Kabari pelanggan lewat WhatsApp?',
+        text: 'Kabari pelanggan lewat WhatsApp yang terhubung?',
         showCancelButton: true,
-        confirmButtonText: 'Buka WhatsApp',
+        confirmButtonText: 'Kirim WhatsApp',
         cancelButtonText: 'Nanti',
         confirmButtonColor: '#16a34a',
       });
       if (notify.isConfirmed) {
-        window.open(`https://wa.me/${waNumber(booking.phone)}?text=${encodeURIComponent(customerMessage({ ...booking, status: next, remark }))}`, '_blank', 'noopener');
+        await dispatchWa(booking, customerMessage({ ...booking, status: next, remark }));
       }
     } catch (cause) {
       Swal.fire({ icon: 'error', title: 'Gagal', text: cause instanceof Error ? cause.message : 'Coba lagi.' });
@@ -341,14 +421,22 @@ export default function TripBookingsPage() {
                       <Ban className="w-4 h-4" /> Batalkan
                     </button>
                   )}
-                  <a
-                    href={`https://wa.me/${waNumber(booking.phone)}?text=${encodeURIComponent(customerMessage(booking))}`}
-                    target="_blank"
-                    rel="noopener"
-                    className="flex items-center gap-1.5 bg-green-50 hover:bg-green-100 text-green-700 px-3 py-2 rounded-lg text-sm font-medium"
+                  <button
+                    type="button"
+                    onClick={() => printInvoice(booking)}
+                    disabled={!!working}
+                    className="flex items-center gap-1.5 bg-sky-50 hover:bg-sky-100 text-sky-700 px-3 py-2 rounded-lg text-sm font-medium disabled:opacity-50"
+                  >
+                    <Printer className="w-4 h-4" /> Cetak Nota
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => sendWaConnected(booking)}
+                    disabled={!!working}
+                    className="flex items-center gap-1.5 bg-green-50 hover:bg-green-100 text-green-700 px-3 py-2 rounded-lg text-sm font-medium disabled:opacity-50"
                   >
                     <MessageCircle className="w-4 h-4" /> WhatsApp
-                  </a>
+                  </button>
                 </div>
               </li>
             ))}
@@ -461,6 +549,8 @@ export default function TripBookingsPage() {
           </table>
         )}
       </section>
+
+      <TripInvoiceGenerator ref={invoiceRef} />
     </div>
   );
 }

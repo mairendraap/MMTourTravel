@@ -54,7 +54,7 @@ export function RoadScene({ slide, destinations }: Props) {
   ].filter((item): item is { key: number; destination: Destination; leaving: boolean } => Boolean(item.destination));
 
   return (
-    <div className="absolute inset-0 z-2 [--car:min(62vw,260px)] md:[--car:clamp(290px,28vw,430px)]">
+    <div className="absolute inset-0 z-2 [--car:min(48vw,190px)] md:[--car:clamp(290px,28vw,430px)]">
       {/* Lintasan bawah: bertransisi antara jalan aspal dan ombak laut. */}
       <div
         className={cn(
@@ -138,16 +138,16 @@ export function RoadScene({ slide, destinations }: Props) {
             )}
           >
             <div
-              className="rounded-2xl border-4 border-white px-5 pt-3 pb-4 md:rounded-3xl md:border-[6px] md:px-8 md:pt-4 md:pb-6"
+              className="rounded-xl border-3 border-white px-3.5 py-2 md:rounded-3xl md:border-[6px] md:px-8 md:pt-4 md:pb-6"
               style={{ backgroundColor: destination.colors.background, color: destination.colors.text }}
             >
-              <p className="font-display text-[clamp(32px,10vw,56px)]/[1.05] font-extrabold tracking-[-.045em] whitespace-nowrap md:text-[clamp(44px,5vw,80px)]/[1.05]">
+              <p className="font-display text-2xl/[1.05] font-extrabold tracking-[-.045em] whitespace-nowrap sm:text-3xl/[1.05] md:text-[clamp(44px,5vw,80px)]/[1.05]">
                 {t(destination.name)}
               </p>
             </div>
-            <div className="flex h-65 w-1/2 justify-between lg:h-[clamp(310px,23vw,370px)]">
-              <span className="w-1.5 bg-white md:w-2" />
-              <span className="w-1.5 bg-white md:w-2" />
+            <div className="flex h-26 w-1/2 justify-between sm:h-34 md:h-65 lg:h-[clamp(310px,23vw,370px)]">
+              <span className="w-1 bg-white md:w-2" />
+              <span className="w-1 bg-white md:w-2" />
             </div>
           </div>
         ))}

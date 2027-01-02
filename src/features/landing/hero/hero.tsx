@@ -4,6 +4,8 @@ import Image from "next/image";
 import { useState, type CSSProperties, type PointerEvent } from "react";
 import { ButtonLink } from "@/components/ui/button";
 import { DEFAULT_SCENE, heroScenes } from "@/content/hero";
+import { EditButton } from "@/features/admin/edit-button";
+import { useContent } from "@/hooks/use-content";
 import { useLang } from "@/hooks/use-lang";
 import { cn } from "@/lib/cn";
 import { loc } from "@/lib/localized";
@@ -61,6 +63,7 @@ const followPointer = (event: PointerEvent<HTMLDivElement>) => {
 
 export function Hero() {
   const { t } = useLang();
+  const { summary } = useContent();
   const [position, setPosition] = useState(DEFAULT_SCENE);
 
   const activeIndex = Math.round(position);
@@ -97,7 +100,7 @@ export function Hero() {
     >
       <div
         onPointerMove={followPointer}
-        className="relative min-h-65 flex-1 overflow-hidden [--art:min(118vw,620px)] md:min-h-0 md:[--art:clamp(540px,52vw,1000px)]"
+        className="relative min-h-82 flex-1 overflow-hidden [--art:min(118vw,620px)] md:min-h-0 md:[--art:clamp(540px,52vw,1000px)]"
         style={{ "--pointer-x": 0, "--pointer-y": 0 } as CSSProperties}
       >
         <p
@@ -140,6 +143,16 @@ export function Hero() {
             </span>
           </h1>
           {layers("front")}
+        </div>
+
+        {/* Ringkasan perusahaan / Banyuwangi di atas gambar hero, tepat di bawah tulisan Banyuwangi. */}
+        <div className="px-gutter pointer-events-none absolute inset-x-0 bottom-2.5 z-4 text-center md:bottom-[18%]">
+          <p className="mx-auto max-w-3xl text-[10px]/[1.35] font-medium text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.75)] sm:text-[11px]/[1.4] md:text-base/[1.6] lg:text-[17px]/[1.6]">
+            {t(summary.body)}
+          </p>
+          <EditButton target={{ section: "summary", id: "utama" }} className="pointer-events-auto mt-1.5 md:mt-2">
+            Edit ringkasan perusahaan/tour
+          </EditButton>
         </div>
       </div>
 

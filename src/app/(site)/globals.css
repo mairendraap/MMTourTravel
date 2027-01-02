@@ -6,27 +6,27 @@
   --font-display: var(--font-jakarta), system-ui, sans-serif;
 
   /* Warna merek */
-  --color-ocean: #0b4f6c;
-  --color-ijen: #1aa6b7;
-  --color-sunrise: #f29a2e;
-  --color-forest: #1f5c42;
-  --color-whatsapp: #0e7c3a;
-  --color-danger: #b3261e;
+  --color-ocean: #1783ad;
+  --color-ijen: #2cd4e8;
+  --color-sunrise: #ffb84d;
+  --color-forest: #328c65;
+  --color-whatsapp: #19ad54;
+  --color-danger: #de3e33;
 
   /* Netral */
-  --color-ink: #0f1f2a;
-  --color-slate: #4b5b66;
-  --color-moss: #33483f;
-  --color-field: #7c8890;
-  --color-line: #e3ded2;
-  --color-sand: #f6f3ec;
+  --color-ink: #183244;
+  --color-slate: #627582;
+  --color-moss: #456657;
+  --color-field: #839099;
+  --color-line: #f0ede4;
+  --color-sand: #fcfbf8;
 
   /* Warna muda untuk latar */
-  --color-cream: #ffe3b0;
-  --color-sky: #bfe3e8;
-  --color-leaf: #cfe3d2;
-  --color-mist: #e8f4f6;
-  --color-mint: #e3efe5;
+  --color-cream: #fff1d1;
+  --color-sky: #dcf6fa;
+  --color-leaf: #e6f7e9;
+  --color-mist: #f4fbfd;
+  --color-mint: #f3fbf4;
 
   /* Titik ubah tata letak */
   --breakpoint-*: initial;

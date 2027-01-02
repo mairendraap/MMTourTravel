@@ -16,7 +16,7 @@ const barLink =
 
 /** Semua isi landing dalam satu halaman dashboard. Tiap baris membuka panel edit yang sama dengan mode admin di landing. */
 export function WebsiteManager() {
-  const { all, gear, faq, contact, review, bank } = useContent();
+  const { all, gear, faq, contact, review, bank, summary } = useContent();
 
   return (
     <>
@@ -104,7 +104,8 @@ export function WebsiteManager() {
             name="Kontak"
             detail={`Sewa alat: ${contact.whatsapp.label}, Agen trip: ${contact.whatsappTrip.label}, ${contact.email}`}
           />
-          <Row target={{ section: "review", id: "utama" }} name="Ulasan Google Maps" detail={`Nilai ${review.rating} dari ${review.count} ulasan`} />
+          <Row target={{ section: "review", id: "utama" }} name="Ulasan Google" detail={review.widgetUrl || "Belum diisi"} />
+          <Row target={{ section: "summary", id: "utama" }} name="Ringkasan perusahaan/tour" detail={summary.body.id} />
         </Section>
       </main>
     </>

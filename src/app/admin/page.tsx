@@ -191,13 +191,50 @@ export default function Home() {
     return () => window.removeEventListener('MMTOURANDTRAVEL_OPEN_ORDER', handleOpenOrder);
   }, [data.recentActivity]);
 
-  const openWhatsApp = (phone: string, orderId: string, name: string) => {
+  const openWhatsApp = async (phone: string, orderId: string, name: string) => {
     let formattedPhone = phone.trim().replace(/\D/g, '');
     if (formattedPhone.startsWith('0')) {
       formattedPhone = '62' + formattedPhone.substring(1);
+    } else if (formattedPhone.startsWith('8')) {
+      formattedPhone = '62' + formattedPhone;
     }
-    const msg = `Halo ${name}, kami dari MM Tour and Travel menghubungi terkait pesanan ${orderId}.`;
-    window.open(`https://wa.me/${formattedPhone}?text=${encodeURIComponent(msg)}`, '_blank');
+    const defaultMsg = `Halo ${name}, kami dari MM Tour and Travel menghubungi terkait pesanan ${orderId}.`;
+    const result = await Swal.fire({
+      title: `Kirim WhatsApp ke ${name}`,
+      input: 'textarea',
+      inputValue: defaultMsg,
+      inputAttributes: { rows: '4' },
+      showCancelButton: true,
+      confirmButtonText: 'Kirim via WA Terhubung',
+      cancelButtonText: 'Batal',
+      confirmButtonColor: '#16a34a',
+    });
+    if (!result.isConfirmed || !result.value?.trim()) return;
+
+    Swal.fire({ title: 'Mengirim WhatsApp...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+    try {
+      const res = await fetch('/api/wa/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: formattedPhone, message: result.value.trim() }),
+      });
+      const resData = await res.json();
+      if (!resData.success) throw new Error(resData.error || 'Gagal mengirim WhatsApp.');
+      await Swal.fire({ icon: 'success', title: 'WhatsApp terkirim', timer: 2000, showConfirmButton: false });
+    } catch (err: any) {
+      const fallback = await Swal.fire({
+        icon: 'warning',
+        title: 'WA Bot belum terhubung',
+        text: err?.message || 'Gagal mengirim lewat WA terhubung.',
+        showCancelButton: true,
+        confirmButtonText: 'Buka wa.me Manual',
+        cancelButtonText: 'Tutup',
+        confirmButtonColor: '#16a34a',
+      });
+      if (fallback.isConfirmed) {
+        window.open(`https://wa.me/${formattedPhone}?text=${encodeURIComponent(result.value.trim())}`, '_blank');
+      }
+    }
   };
 
   const formatCountdown = (targetDateStr: string) => {

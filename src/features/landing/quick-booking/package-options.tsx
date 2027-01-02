@@ -48,7 +48,7 @@ function PosterOption({ tour, grid, selected, onSelect }: OptionProps) {
       onClick={onSelect}
       aria-pressed={selected}
       className={cn(
-        "group relative isolate flex h-[min(74vw,330px)] min-w-0 flex-col justify-end overflow-hidden rounded-2xl text-left font-sans transition-[flex-grow] duration-700 ease-glide lg:h-full lg:min-h-65 lg:flex-[1_1_0]",
+        "group relative isolate flex h-[min(44vw,185px)] min-w-0 flex-col justify-end overflow-hidden rounded-2xl text-left font-sans transition-[flex-grow] duration-700 ease-glide lg:h-full lg:min-h-65 lg:flex-[1_1_0]",
         selected && "lg:flex-[2.15_1_0]",
       )}
       style={{ backgroundColor: tour.colors.background, color: posterWordColor(tour) } as CSSProperties}
@@ -80,28 +80,28 @@ function PosterOption({ tour, grid, selected, onSelect }: OptionProps) {
       <span
         aria-hidden="true"
         className={cn(
-          "absolute top-2.5 right-2.5 z-4 grid size-8 place-items-center rounded-full bg-ocean text-white transition-[scale,opacity] duration-400 ease-spring",
+          "absolute top-2 right-2 z-4 grid size-6 place-items-center rounded-full bg-ocean text-white transition-[scale,opacity] duration-400 ease-spring lg:top-2.5 lg:right-2.5 lg:size-8",
           !selected && "scale-0 opacity-0",
         )}
       >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" className="size-4">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" className="size-3.5 lg:size-4">
           <path d="M5 12.5l4.5 4.5L19 7.5" />
         </svg>
       </span>
 
-      <span className="relative z-3 m-1.5 flex flex-col gap-1 rounded-[10px] bg-white p-2.5 text-ink md:p-3">
-        <span className="font-display text-base/[1.15] font-extrabold tracking-[-.03em] text-balance text-ocean lg:min-h-[2.3em] xl:text-lg/[1.15]">
+      <span className="relative z-3 m-1 flex flex-col gap-0.5 rounded-lg bg-white p-2 text-ink md:m-1.5 md:gap-1 md:rounded-[10px] md:p-3">
+        <span className="font-display text-xs/[1.15] font-extrabold tracking-[-.03em] text-balance text-ocean sm:text-sm/[1.15] lg:min-h-[2.3em] lg:text-base/[1.15] xl:text-lg/[1.15]">
           {t(tour.name)}
         </span>
         <span
           className={cn(
-            "text-sm/[1.35] text-slate transition-[max-height,opacity] duration-500 lg:overflow-hidden lg:whitespace-nowrap",
+            "text-[11px]/[1.25] text-slate transition-[max-height,opacity] duration-500 lg:overflow-hidden lg:text-sm/[1.35] lg:whitespace-nowrap",
             selected ? "lg:max-h-5 lg:delay-200" : "lg:max-h-0 lg:opacity-0 lg:duration-200",
           )}
         >
           {t(tour.duration)}
         </span>
-        <span className="text-[15px] font-semibold">{formatRupiah(tour.pricePerPerson)}</span>
+        <span className="text-xs font-bold lg:text-[15px] lg:font-semibold">{formatRupiah(tour.pricePerPerson)}</span>
       </span>
 
       <span
