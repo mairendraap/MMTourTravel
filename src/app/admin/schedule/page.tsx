@@ -15,6 +15,7 @@ export default function SchedulePage() {
   
   const [scheduleData, setScheduleData] = useState<any[]>([]);
   const [tripsData, setTripsData] = useState<any[]>([]);
+  const [tourBookings, setTourBookings] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   
@@ -36,7 +37,10 @@ export default function SchedulePage() {
       const schData = await schRes.json();
       const tripData = await tripRes.json();
       
-      if (schData.success) setScheduleData(schData.data);
+      if (schData.success) {
+        setScheduleData(schData.data);
+        setTourBookings(schData.tourBookings ?? []);
+      }
       if (tripData.success) setTripsData(tripData.data);
     } catch (e) {
       console.error(e);
@@ -415,6 +419,62 @@ export default function SchedulePage() {
                       >
                         <span className="truncate font-bold text-white">
                           {trip.agen} - {trip.keterangan}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* WEBSITE TOUR BOOKINGS ROW */}
+              <div className="flex bg-amber-50/40 hover:bg-amber-50/70 transition-colors group border-b-2 border-gray-100">
+                <div className="w-64 flex-shrink-0 p-4 border-r border-gray-200 flex flex-col justify-center">
+                  <div className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                    <Calendar className="w-4 h-4 text-amber-600" />
+                    Pesanan Trip
+                  </div>
+                  <div className="flex items-center gap-2 mt-1 text-[11px] text-gray-500">
+                    <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-amber-400"></span>Belum lunas</span>
+                    <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-500"></span>Lunas</span>
+                  </div>
+                </div>
+
+                <div className="flex-1 relative flex">
+                  {daysArray.map(day => {
+                    const date = new Date(currentDate.getFullYear(), currentDate.getMonth(), day);
+                    const isWeekend = date.getDay() === 0 || date.getDay() === 6;
+                    return (
+                      <div key={day} className={`flex-1 border-r border-gray-100 min-w-[40px] h-20 ${isWeekend ? 'bg-gray-50/50' : ''}`}></div>
+                    );
+                  })}
+
+                  {tourBookings.map((tb: any, idx: number) => {
+                    if (!tb.date || tb.date.length < 10) return null;
+                    const bDate = new Date(`${tb.date}T00:00:00`);
+                    const monthStart = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1);
+                    const monthEnd = new Date(currentDate.getFullYear(), currentDate.getMonth(), daysInMonth);
+                    if (bDate < monthStart || bDate > monthEnd) return null;
+
+                    const totalDays = daysArray.length;
+                    const leftPercent = ((bDate.getDate() - 1) / totalDays) * 100;
+                    const widthPercent = (1 / totalDays) * 100;
+                    const topPos = idx % 2 === 0 ? 'top-2' : 'bottom-2';
+                    const isPaid = tb.status === 'paid';
+
+                    return (
+                      <div
+                        key={`${tb.code}-${idx}`}
+                        onClick={() => router.push('/admin/trip-bookings')}
+                        className={`absolute ${topPos} h-7 ${isPaid ? 'bg-emerald-500 hover:bg-emerald-600 text-white' : 'bg-amber-400 hover:bg-amber-500 text-gray-900'} rounded border border-white flex items-center px-2 text-xs shadow-md cursor-pointer transition-colors overflow-hidden z-20`}
+                        style={{
+                          left: `${leftPercent}%`,
+                          width: `calc(${widthPercent}% - 4px)`,
+                          marginLeft: '2px',
+                        }}
+                        title={`${tb.code} · ${tb.name} · ${tb.packageName} (${tb.pax} orang) · ${isPaid ? 'Lunas' : 'Belum lunas'}`}
+                      >
+                        <span className="truncate font-bold">
+                          {tb.name} · {tb.packageName}
                         </span>
                       </div>
                     );

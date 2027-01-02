@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { denyUnlessAdmin } from '@/lib/admin-auth';
 import { google } from 'googleapis';
 import { getSpreadsheetId, googleCredentials } from '@/lib/google-sheets';
+import { readBookings } from '@/lib/tours/bookings';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,11 +19,26 @@ export async function GET() {
     });
 
     const sheets = google.sheets({ version: 'v4', auth });
-    
-    const ordersRes = await sheets.spreadsheets.values.get({
-      spreadsheetId: SPREADSHEET_ID,
-      range: 'Orders!A:M',
-    });
+
+    const [ordersRes, rawTourBookings] = await Promise.all([
+      sheets.spreadsheets.values.get({
+        spreadsheetId: SPREADSHEET_ID,
+        range: 'Orders!A:M',
+      }),
+      readBookings().catch(() => []),
+    ]);
+
+    const tourBookings = rawTourBookings
+      .filter((b) => b.status === 'waiting' || b.status === 'unpaid' || b.status === 'paid')
+      .map((b) => ({
+        code: b.code,
+        name: b.name,
+        packageName: b.packageName,
+        date: b.date,
+        pax: b.pax,
+        total: b.total,
+        status: b.status,
+      }));
 
     const ordersRows = ordersRes.data.values || [];
     const ordersData = ordersRows.length > 0 && ordersRows[0][0] === 'Order_ID' ? ordersRows.slice(1) : ordersRows;
@@ -78,7 +94,7 @@ export async function GET() {
     // Sort items alphabetically
     result.sort((a, b) => a.name.localeCompare(b.name));
 
-    return NextResponse.json({ success: true, data: result });
+    return NextResponse.json({ success: true, data: result, tourBookings });
   } catch (error: any) {
     console.error('Error fetching schedule API:', error);
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
