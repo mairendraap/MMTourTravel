@@ -145,9 +145,9 @@ export function Hero() {
           {layers("front")}
         </div>
 
-        {/* Ringkasan perusahaan / Banyuwangi di atas gambar hero, tepat di bawah tulisan Banyuwangi. */}
-        <div className="px-gutter pointer-events-none absolute inset-x-0 bottom-2.5 z-4 text-center md:bottom-[18%]">
-          <p className="mx-auto max-w-3xl text-[10px]/[1.35] font-medium text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.75)] sm:text-[11px]/[1.4] md:text-base/[1.6] lg:text-[17px]/[1.6]">
+        {/* Ringkasan perusahaan / Banyuwangi di atas gambar hero, di bawah tulisan Banyuwangi. */}
+        <div className="px-gutter pointer-events-none absolute inset-x-0 bottom-1.5 z-4 text-center md:bottom-5 lg:bottom-7">
+          <p className="mx-auto max-w-3xl text-[10px]/[1.35] font-medium text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.75)] sm:text-[11px]/[1.4] md:text-[15px]/[1.55] lg:text-base/[1.6]">
             {t(summary.body)}
           </p>
           <EditButton target={{ section: "summary", id: "utama" }} className="pointer-events-auto mt-1.5 md:mt-2">
