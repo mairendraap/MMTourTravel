@@ -167,7 +167,9 @@ app.get('/status', (req, res) => {
 
 // API: Send Message
 app.post('/send', async (req, res) => {
-    const { target, message, filename, file_base64, mimetype } = req.body || {};
+    const body = req.body || {};
+    const target = body.target ?? body.phone;
+    const { message, filename, file_base64, mimetype } = body;
 
     if (clientStatus !== 'CONNECTED') {
         return res.status(400).json({ success: false, error: 'WhatsApp belum terhubung (belum scan QR). Pastikan QR code telah discan di http://localhost:3001.' });

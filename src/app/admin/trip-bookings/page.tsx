@@ -127,7 +127,7 @@ export default function TripBookingsPage() {
       const response = await fetch('/api/wa/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone, message }),
+        body: JSON.stringify({ target: phone, message }),
       });
       const data = await response.json();
       if (!data.success) throw new Error(data.error || 'Gagal mengirim WhatsApp.');

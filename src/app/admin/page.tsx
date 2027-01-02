@@ -216,7 +216,7 @@ export default function Home() {
       const res = await fetch('/api/wa/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone: formattedPhone, message: result.value.trim() }),
+        body: JSON.stringify({ target: formattedPhone, message: result.value.trim() }),
       });
       const resData = await res.json();
       if (!resData.success) throw new Error(resData.error || 'Gagal mengirim WhatsApp.');
